@@ -1,0 +1,241 @@
+name: Build Android APK (Bubblewrap)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pages_url:
+        description: 'رابط GitHub Pages (اتركه فارغاً للكشف التلقائي)'
+        required: false
+        type: string
+  workflow_run:
+    workflows: ['Deploy to GitHub Pages']
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
+jobs:
+  build-apk:
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Resolve GitHub Pages URL
+        id: pages
+        env:
+          INPUT_URL: ${{ inputs.pages_url }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+        run: |
+          OWNER_LOWER="$(echo "${REPO_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          DEFAULT_HOST="${OWNER_LOWER}.github.io"
+
+          if [ -n "${INPUT_URL}" ]; then
+            BASE_URL="${INPUT_URL%/}"
+          elif [ "${REPO_NAME}" = "${DEFAULT_HOST}" ]; then
+            BASE_URL="https://${DEFAULT_HOST}"
+          else
+            BASE_URL="https://${DEFAULT_HOST}/${REPO_NAME}"
+          fi
+
+          HOST="$(node -e "console.log(new URL(process.argv[1]).host)" "${BASE_URL}")"
+          START_PATH="$(node -e "const p = new URL(process.argv[1]).pathname; console.log(p.endsWith('/') ? p : p + '/')" "${BASE_URL}")"
+          MANIFEST_URL="${BASE_URL}/manifest.json"
+
+          echo "base_url=${BASE_URL}" >> "$GITHUB_OUTPUT"
+          echo "host=${HOST}" >> "$GITHUB_OUTPUT"
+          echo "start_url=${START_PATH}" >> "$GITHUB_OUTPUT"
+          echo "manifest_url=${MANIFEST_URL}" >> "$GITHUB_OUTPUT"
+          echo "Resolved Pages URL: ${BASE_URL}"
+          echo "Resolved Manifest URL: ${MANIFEST_URL}"
+
+      - name: Wait for GitHub Pages manifest
+        env:
+          MANIFEST_URL: ${{ steps.pages.outputs.manifest_url }}
+        run: |
+          for i in $(seq 1 12); do
+            if curl -fsSL "${MANIFEST_URL}" -o /tmp/web-manifest.json; then
+              echo "Fetched manifest.json successfully on attempt ${i}."
+              cat /tmp/web-manifest.json
+              exit 0
+            fi
+            echo "Attempt ${i}/12: manifest.json not ready yet, waiting 10s..."
+            sleep 10
+          done
+          echo "::error::تعذّر الوصول إلى ${MANIFEST_URL}. تأكد من تفعيل GitHub Pages ونجاح نشر deploy-pages.yml أولاً."
+          exit 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Setup Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools build-tools;34.0.0 platforms;android-34'
+
+      - name: Install Bubblewrap CLI and configure paths
+        run: |
+          npm install -g @bubblewrap/cli
+          mkdir -p "${HOME}/.bubblewrap"
+          cat <<EOF > "${HOME}/.bubblewrap/config.json"
+          {
+            "jdkPath": "${JAVA_HOME}",
+            "androidSdkPath": "${ANDROID_HOME}"
+          }
+          EOF
+          cat "${HOME}/.bubblewrap/config.json"
+
+      - name: Prepare signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS_SECRET: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          mkdir -p twa-build
+          if [ -n "${KEYSTORE_B64}" ] && [ -n "${KEYSTORE_PASS}" ] && [ -n "${KEY_ALIAS_SECRET}" ] && [ -n "${KEY_PASS}" ]; then
+            echo "Using repository signing secrets."
+            echo "${KEYSTORE_B64}" | base64 --decode > twa-build/android.keystore
+            echo "KS_PASS=${KEYSTORE_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${KEY_ALIAS_SECRET}" >> "$GITHUB_ENV"
+            echo "KEY_PASS=${KEY_PASS}" >> "$GITHUB_ENV"
+          else
+            echo "No signing secrets found; generating a fresh keystore for sideloading APK."
+            KS_PASS="dhamani-release-key"
+            KEY_ALIAS="dhamani"
+            keytool -genkeypair \
+              -v \
+              -keystore twa-build/android.keystore \
+              -alias "${KEY_ALIAS}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "${KS_PASS}" \
+              -keypass "${KS_PASS}" \
+              -dname "CN=Smart Dhamani, OU=Mobile, O=Smart Dhamani, L=Riyadh, S=Riyadh, C=SA"
+            echo "KS_PASS=${KS_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "KEY_PASS=${KS_PASS}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Generate twa-manifest.json from GitHub Pages manifest
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          HOST: ${{ steps.pages.outputs.host }}
+          START_URL: ${{ steps.pages.outputs.start_url }}
+          MANIFEST_URL: ${{ steps.pages.outputs.manifest_url }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const web = JSON.parse(fs.readFileSync("/tmp/web-manifest.json", "utf8"));
+            const baseUrl = process.env.BASE_URL;
+            const host = process.env.HOST;
+            const startUrl = process.env.START_URL;
+            const manifestUrl = process.env.MANIFEST_URL;
+            const keyAlias = process.env.KEY_ALIAS;
+
+            const iconAny = (web.icons || []).find(i => (i.purpose || "any").includes("any") && (i.sizes || "").includes("512")) || {};
+            const iconMask = (web.icons || []).find(i => (i.purpose || "").includes("maskable")) || {};
+            const resolveIcon = (src, fallback) => new URL(src || fallback, baseUrl + "/").toString();
+
+            const twaManifest = {
+              packageId: "com.smartdhamani.app",
+              host,
+              name: web.name || "ضماني الذكي | Smart Dhamani",
+              launcherName: web.short_name || "ضماني الذكي",
+              display: web.display || "standalone",
+              themeColor: web.theme_color || "#0f5132",
+              themeColorDark: "#0a3622",
+              navigationColor: web.theme_color || "#0f5132",
+              navigationColorDark: "#0a3622",
+              navigationDividerColor: web.theme_color || "#0f5132",
+              navigationDividerColorDark: "#0a3622",
+              backgroundColor: web.background_color || "#ffffff",
+              enableNotifications: true,
+              startUrl,
+              iconUrl: resolveIcon(iconAny.src, "./icon-512.png"),
+              maskableIconUrl: resolveIcon(iconMask.src, "./icon-maskable-512.png"),
+              splashScreenFadeOutDuration: 300,
+              signingKey: {
+                path: "./android.keystore",
+                alias: keyAlias
+              },
+              appVersionName: "1.0.0",
+              appVersionCode: 1,
+              shortcuts: [],
+              generatorApp: "bubblewrap-cli",
+              webManifestUrl: manifestUrl,
+              fallbackType: "customtabs",
+              features: {},
+              alphaDependencies: {
+                enabled: false
+              },
+              enableSiteSettingsShortcut: true,
+              isChromeOSOnly: false,
+              isMetaQuest: false,
+              fullScopeUrl: baseUrl + "/",
+              minSdkVersion: 21,
+              orientation: web.orientation || "portrait-primary",
+              fingerprints: [],
+              additionalTrustedOrigins: [],
+              retainedBundles: [],
+              protocolHandlers: [],
+              fileHandlers: [],
+              launchHandlerClientMode: "",
+              appVersion: "1.0.0"
+            };
+
+            fs.writeFileSync("twa-build/twa-manifest.json", JSON.stringify(twaManifest, null, 2));
+            console.log(JSON.stringify(twaManifest, null, 2));
+          '
+
+      - name: Generate and build APK with Bubblewrap
+        working-directory: twa-build
+        run: |
+          (yes || true) | bubblewrap update --skipVersionUpgrade
+          bubblewrap build --skipPwaValidation --skipSigning
+
+      - name: Align and sign APK
+        working-directory: twa-build
+        run: |
+          BUILD_TOOLS="$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -n 1)"
+          UNSIGNED_APK="$(ls -1 app-release-unsigned*.apk 2>/dev/null | head -n 1 || true)"
+          if [ -z "${UNSIGNED_APK}" ]; then
+            UNSIGNED_APK="$(find app/build/outputs/apk -name '*.apk' | head -n 1 || true)"
+          fi
+          if [ -z "${UNSIGNED_APK}" ]; then
+            echo "::error::لم يتم العثور على ملف APK الناتج عن البناء."
+            exit 1
+          fi
+          echo "Found APK: ${UNSIGNED_APK}"
+          "${BUILD_TOOLS}/zipalign" -f -v 4 "${UNSIGNED_APK}" app-release-aligned.apk >/dev/null
+          "${BUILD_TOOLS}/apksigner" sign \
+            --ks ./android.keystore \
+            --ks-key-alias "${KEY_ALIAS}" \
+            --ks-pass "pass:${KS_PASS}" \
+            --key-pass "pass:${KEY_PASS}" \
+            --out smart-dhamani-release-signed.apk \
+            app-release-aligned.apk
+          "${BUILD_TOOLS}/apksigner" verify smart-dhamani-release-signed.apk
+          ls -lh smart-dhamani-release-signed.apk
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-dhamani-apk
+          path: twa-build/smart-dhamani-release-signed.apk
+          if-no-files-found: error
+          retention-days: 30
