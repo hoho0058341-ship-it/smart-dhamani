@@ -1,0 +1,238 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  addMonthsClamped,
+  buildWarrantiesCSV,
+  computeDashboardStats,
+  escapeCSVField,
+  filterAndSortWarranties,
+  generateClaimRef,
+  getReturnWindowStatus,
+  getWarrantyStatus,
+  toISODateUTC,
+  validateWarrantyForm,
+} from './warrantyLogic';
+import type { Claim, Warranty, WarrantyFormValues } from '../types/warranty';
+
+const refDate = new Date(Date.UTC(2026, 11, 23)); // 2026-12-23
+
+const sampleWarranties: Warranty[] = [
+  {
+    id: 'w1',
+    product: 'هاتف آيفون 15 برو',
+    brand: 'Apple',
+    store: 'آي ستور الرياض',
+    invoice: 'INV-2026-1842',
+    purchase: '2026-09-12',
+    months: 12,
+    price: '5999',
+    category: 'إلكترونيات',
+    notes: '',
+    createdAt: '2026-09-12',
+  },
+  {
+    id: 'w2',
+    product: 'غسالة سامسونج',
+    brand: 'Samsung',
+    store: 'اكسترا',
+    invoice: 'EXT-88472',
+    purchase: '2026-10-08',
+    months: 24,
+    price: '2899',
+    category: 'أجهزة منزلية',
+    notes: '',
+    createdAt: '2026-10-08',
+  },
+  {
+    id: 'w3',
+    product: 'ماكينة قهوة ديلونجي',
+    brand: "De'Longhi",
+    store: 'ساكو',
+    invoice: 'SACO-44109',
+    purchase: '2026-01-15',
+    months: 12,
+    price: '1149',
+    category: 'أجهزة منزلية',
+    notes: '',
+    createdAt: '2026-01-15',
+  },
+  {
+    id: 'w4',
+    product: 'لابتوب ديل XPS 13',
+    brand: 'Dell',
+    store: 'جرير',
+    invoice: 'JR-30281',
+    purchase: '2025-09-05',
+    months: 12,
+    price: '4799',
+    category: 'إلكترونيات',
+    notes: '',
+    createdAt: '2025-09-05',
+  },
+];
+
+test('addMonthsClamped handles month-end rollover safely', () => {
+  assert.equal(toISODateUTC(addMonthsClamped('2026-01-31', 1)), '2026-02-28');
+  assert.equal(toISODateUTC(addMonthsClamped('2024-01-31', 1)), '2024-02-29');
+  assert.equal(toISODateUTC(addMonthsClamped('2026-09-12', 12)), '2027-09-12');
+});
+
+test('getWarrantyStatus computes active, warning, expired, and exact boundaries', () => {
+  const active = getWarrantyStatus(sampleWarranties[0], 60, refDate);
+  assert.equal(active.key, 'active');
+  assert.equal(active.label, 'نشط');
+  assert.ok(active.remainDays > 60);
+
+  const warning = getWarrantyStatus(sampleWarranties[2], 60, refDate);
+  assert.equal(warning.key, 'warning');
+  assert.equal(warning.label, 'ينتهي قريباً');
+  assert.equal(warning.remainDays, 23);
+
+  const expired = getWarrantyStatus(sampleWarranties[3], 60, refDate);
+  assert.equal(expired.key, 'expired');
+  assert.equal(expired.label, 'منتهي');
+  assert.equal(expired.progress, 100);
+  assert.ok(expired.remainDays < 0);
+
+  // Exact day 0 boundary should still be warning (expires today)
+  const todayBoundary = getWarrantyStatus(
+    { purchase: '2025-12-23', months: 12 },
+    60,
+    refDate
+  );
+  assert.equal(todayBoundary.key, 'warning');
+  assert.equal(todayBoundary.remainDays, 0);
+});
+
+test('filterAndSortWarranties filters by query, status, category, and sorts properly', () => {
+  const byQuery = filterAndSortWarranties(sampleWarranties, {
+    query: 'EXT-88472',
+    referenceDate: refDate,
+  });
+  assert.equal(byQuery.length, 1);
+  assert.equal(byQuery[0].id, 'w2');
+
+  const byWarning = filterAndSortWarranties(sampleWarranties, {
+    status: 'warning',
+    referenceDate: refDate,
+  });
+  assert.equal(byWarning.length, 1);
+  assert.equal(byWarning[0].id, 'w3');
+
+  const byCategory = filterAndSortWarranties(sampleWarranties, {
+    category: 'أجهزة منزلية',
+    sort: 'price_desc',
+    referenceDate: refDate,
+  });
+  assert.deepEqual(
+    byCategory.map((w) => w.id),
+    ['w2', 'w3']
+  );
+
+  const byExpiryAsc = filterAndSortWarranties(sampleWarranties, {
+    sort: 'expiry_asc',
+    referenceDate: refDate,
+  });
+  assert.equal(byExpiryAsc[0].id, 'w3');
+  assert.equal(byExpiryAsc[byExpiryAsc.length - 1].id, 'w4');
+});
+
+test('computeDashboardStats tallies counts, protected value, and categories', () => {
+  const stats = computeDashboardStats(sampleWarranties, 60, refDate);
+  assert.equal(stats.total, 4);
+  assert.equal(stats.active, 2);
+  assert.equal(stats.warning, 1);
+  assert.equal(stats.expired, 1);
+  assert.equal(stats.totalProtectedValue, 5999 + 2899 + 1149);
+  assert.equal(stats.totalPortfolioValue, 5999 + 2899 + 1149 + 4799);
+  assert.equal(stats.categoryBreakdown.length, 2);
+});
+
+test('validateWarrantyForm rejects empty or invalid inputs', () => {
+  const empty: WarrantyFormValues = {
+    product: '',
+    brand: '  ',
+    store: '',
+    branch: '',
+    invoice: '',
+    serialNumber: '',
+    storePhone: '',
+    purchase: '',
+    months: '0',
+    price: '-10',
+    category: 'إلكترونيات',
+    notes: '',
+    returnReminderEnabled: false,
+  };
+  const errors = validateWarrantyForm(empty);
+  assert.ok(errors.product);
+  assert.ok(errors.brand);
+  assert.ok(errors.store);
+  assert.ok(errors.purchase);
+  assert.ok(errors.months);
+  assert.ok(errors.price);
+
+  const valid: WarrantyFormValues = {
+    ...empty,
+    product: 'شاشة LG',
+    brand: 'LG',
+    store: 'جرير',
+    purchase: '2026-11-01',
+    months: '24',
+    price: '1850',
+  };
+  assert.deepEqual(validateWarrantyForm(valid), {});
+});
+
+test('generateClaimRef increments sequence per year', () => {
+  const claims: Claim[] = [
+    {
+      id: 'c1',
+      refNumber: 'CLM-2026-104',
+      warrantyId: 'w1',
+      warrantyProduct: 'هاتف',
+      warrantyBrand: 'Apple',
+      store: 'آي ستور',
+      invoice: 'INV-1',
+      type: 'repair',
+      status: 'under_review',
+      issueDescription: 'عطل',
+      contactPhone: '0500000000',
+      createdAt: '2026-12-01',
+      updatedAt: '2026-12-01',
+    },
+  ];
+  assert.equal(generateClaimRef(claims, 2026), 'CLM-2026-105');
+  assert.equal(generateClaimRef(claims, 2027), 'CLM-2027-101');
+});
+
+test('escapeCSVField and buildWarrantiesCSV handle quoting and formula safety', () => {
+  assert.equal(escapeCSVField('=SUM(A1)'), "'=SUM(A1)");
+  assert.equal(escapeCSVField('جهاز, حديث'), '"جهاز, حديث"');
+  const csv = buildWarrantiesCSV(sampleWarranties.slice(0, 1), 60, refDate);
+  assert.ok(csv.startsWith('\uFEFF'));
+  assert.ok(csv.includes('هاتف آيفون 15 برو'));
+  assert.ok(csv.includes('INV-2026-1842'));
+});
+
+test('getReturnWindowStatus handles active window, disabled flag, and expired dates', () => {
+  const active = getReturnWindowStatus(
+    { purchase: '2026-12-20', returnReminderEnabled: true },
+    refDate
+  );
+  assert.equal(active.active, true);
+  assert.equal(active.remainDays, 4);
+
+  const disabled = getReturnWindowStatus(
+    { purchase: '2026-12-20', returnReminderEnabled: false },
+    refDate
+  );
+  assert.equal(disabled.active, false);
+
+  const expired = getReturnWindowStatus(
+    { purchase: '2026-12-10', returnReminderEnabled: true },
+    refDate
+  );
+  assert.equal(expired.active, false);
+  assert.ok(expired.remainDays < 0);
+});

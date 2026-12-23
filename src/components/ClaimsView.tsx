@@ -1,0 +1,214 @@
+import { useState } from 'react';
+import { ChevronDown, Copy, FilePlus2, FileText, Share2, Trash2 } from 'lucide-react';
+import type { Claim, ClaimStatusKey } from '../types/warranty';
+import {
+  CLAIM_STATUS_META,
+  CLAIM_TYPE_LABELS,
+  formatArabicDate,
+} from '../utils/warrantyLogic';
+
+interface ClaimsViewProps {
+  claims: Claim[];
+  onCreateNewClaim: () => void;
+  onUpdateClaimStatus: (claimId: string, status: ClaimStatusKey) => void;
+  onShareOrPrintClaim: (claim: Claim) => void;
+  onCopyComplaintForClaim: (claim: Claim) => void;
+  onRequestDeleteClaim: (claim: Claim) => void;
+}
+
+export function ClaimsView({
+  claims,
+  onCreateNewClaim,
+  onUpdateClaimStatus,
+  onShareOrPrintClaim,
+  onCopyComplaintForClaim,
+  onRequestDeleteClaim,
+}: ClaimsViewProps) {
+  const [statusFilter, setStatusFilter] = useState<ClaimStatusKey | 'all'>('all');
+
+  const counts = {
+    all: claims.length,
+    under_review: claims.filter((c) => c.status === 'under_review').length,
+    approved: claims.filter((c) => c.status === 'approved').length,
+    completed: claims.filter((c) => c.status === 'completed').length,
+    rejected: claims.filter((c) => c.status === 'rejected').length,
+  };
+
+  const filtered = statusFilter === 'all'
+    ? claims
+    : claims.filter((c) => c.status === statusFilter);
+
+  const tabs: Array<{ id: ClaimStatusKey | 'all'; label: string; count: number }> = [
+    { id: 'all', label: 'الكل', count: counts.all },
+    { id: 'under_review', label: 'قيد المراجعة', count: counts.under_review },
+    { id: 'approved', label: 'مقبولة', count: counts.approved },
+    { id: 'completed', label: 'مكتملة', count: counts.completed },
+    { id: 'rejected', label: 'مرفوضة', count: counts.rejected },
+  ];
+
+  return (
+    <section className="rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#dcebe2] p-4 sm:flex-row sm:items-center sm:p-5">
+        <div
+          role="tablist"
+          aria-label="تصفية المطالبات حسب الحالة"
+          className="inline-flex w-full overflow-x-auto rounded-xl bg-[#e8f5ee] p-1 sm:w-auto"
+        >
+          {tabs.map((tab) => {
+            const active = statusFilter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setStatusFilter(tab.id)}
+                className={`flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[12px] font-semibold transition-colors ${
+                  active
+                    ? 'bg-white text-[#0f5132] shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span className="font-mono text-[11px] tabular-nums opacity-75">{tab.count}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={onCreateNewClaim}
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+        >
+          <FilePlus2 className="h-4 w-4" />
+          <span>إنشاء مطالبة جديدة</span>
+        </button>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <FileText className="mb-3 h-10 w-10 text-[#8aa998]" />
+          <h3 className="text-[15px] font-semibold text-[#0f5132]">
+            {claims.length === 0 ? 'لا توجد مطالبات مسجلة بعد' : 'لا توجد مطالبات بهذه الحالة'}
+          </h3>
+          <p className="mt-1 max-w-sm text-[13px] text-[#5d786a]">
+            يمكنك إنشاء ملف مطالبة رسمي جاهز للطباعة أو نسخ نص شكوى وزارة التجارة (1900).
+          </p>
+          {claims.length === 0 && (
+            <button
+              type="button"
+              onClick={onCreateNewClaim}
+              className="mt-5 min-h-[44px] rounded-xl bg-[#198754] px-5 text-[13px] font-semibold text-white hover:bg-[#146c43]"
+            >
+              تقديم أول مطالبة
+            </button>
+          )}
+        </div>
+      ) : (
+        <ul className="divide-y divide-[#e8f2ec]">
+          {filtered.map((claim) => {
+            const st = CLAIM_STATUS_META[claim.status];
+
+            return (
+              <li
+                key={claim.id}
+                className="flex flex-col justify-between gap-4 p-4 transition-colors hover:bg-[#fbfefd] sm:p-5 lg:flex-row lg:items-center"
+              >
+                <div className="flex min-w-0 items-start gap-3.5">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                    <FileText className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                      <h3 className="text-[15px] font-bold text-[#0f5132]">
+                        {claim.warrantyProduct}
+                      </h3>
+                      <span className="font-mono text-[11px] font-medium text-[#5d786a]" dir="ltr">
+                        {claim.refNumber}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[12px] text-[#5d786a]">
+                      {CLAIM_TYPE_LABELS[claim.type]}
+                      <span className="mx-1.5 text-[#c2dccd]" aria-hidden="true">
+                        ·
+                      </span>
+                      {claim.warrantyBrand} / {claim.store}
+                      {claim.invoice && (
+                        <>
+                          <span className="mx-1.5 text-[#c2dccd]" aria-hidden="true">
+                            ·
+                          </span>
+                          <span className="font-mono" dir="ltr">
+                            {claim.invoice}
+                          </span>
+                        </>
+                      )}
+                      <span className="mx-1.5 text-[#c2dccd]" aria-hidden="true">
+                        ·
+                      </span>
+                      {formatArabicDate(claim.createdAt)}
+                    </p>
+                    <p className="mt-2 text-[13px] leading-relaxed text-[#0f2e20]">
+                      {claim.issueDescription}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex shrink-0 flex-wrap items-center gap-2 lg:flex-nowrap">
+                  <div className="relative">
+                    <label className="sr-only" htmlFor={`claim-status-${claim.id}`}>
+                      تغيير حالة المطالبة {claim.refNumber}
+                    </label>
+                    <select
+                      id={`claim-status-${claim.id}`}
+                      value={claim.status}
+                      onChange={(e) => onUpdateClaimStatus(claim.id, e.target.value as ClaimStatusKey)}
+                      className={`min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] pl-8 pr-3 text-[12px] font-semibold ${st.bgClass} ${st.colorClass}`}
+                    >
+                      {(Object.keys(CLAIM_STATUS_META) as ClaimStatusKey[]).map((key) => (
+                        <option key={key} value={key} className="bg-white text-[#0f2e20]">
+                          {CLAIM_STATUS_META[key].label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className={`pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 ${st.colorClass}`} />
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onCopyComplaintForClaim(claim)}
+                    title="نسخ نص شكوى وزارة التجارة (1900)"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                  >
+                    <Copy className="h-3.5 w-3.5 text-[#198754]" />
+                    <span>شكوى 1900</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onShareOrPrintClaim(claim)}
+                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+                  >
+                    <Share2 className="h-3.5 w-3.5" />
+                    <span>تصدير / طباعة</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onRequestDeleteClaim(claim)}
+                    aria-label={`حذف المطالبة ${claim.refNumber}`}
+                    title="حذف المطالبة"
+                    className="grid h-11 w-11 place-items-center rounded-xl border border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#f5d0d0] hover:bg-[#fceeee] hover:text-[#c84b4b]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}

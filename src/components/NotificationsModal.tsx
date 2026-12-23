@@ -1,0 +1,196 @@
+import { useEffect } from 'react';
+import {
+  AlertTriangle,
+  Bell,
+  Check,
+  Clock,
+  FilePlus2,
+  FileText,
+  RefreshCw,
+  X,
+  XCircle,
+} from 'lucide-react';
+import type { NotificationItem } from '../types/warranty';
+
+interface NotificationsModalProps {
+  open: boolean;
+  items: NotificationItem[];
+  onClose: () => void;
+  onSelectWarranty: (warrantyId: string) => void;
+  onStartClaimForWarranty: (warrantyId: string) => void;
+  onOpenClaims: () => void;
+  onSnooze: (notificationId: string) => void;
+  onMarkRead: (notificationId: string) => void;
+  onMarkAllRead: () => void;
+}
+
+export function NotificationsModal({
+  open,
+  items,
+  onClose,
+  onSelectWarranty,
+  onStartClaimForWarranty,
+  onOpenClaims,
+  onSnooze,
+  onMarkRead,
+  onMarkAllRead,
+}: NotificationsModalProps) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const visibleItems = items.filter((item) => !item.isSnoozed);
+  const unreadCount = visibleItems.filter((item) => !item.isRead).length;
+
+  return (
+    <div
+      className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/50 p-4 backdrop-blur-[1px]"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notifications-modal-title"
+        className="animate-modal-in flex max-h-[85vh] w-full max-w-[540px] flex-col overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-2xl"
+      >
+        <div className="flex items-center justify-between border-b border-[#dcebe2] px-5 py-4">
+          <div className="flex items-center gap-2">
+            <h2 id="notifications-modal-title" className="text-[16px] font-bold text-[#0f5132]">
+              التنبيهات والمتابعة
+            </h2>
+            {unreadCount > 0 && (
+              <span className="font-mono text-[12px] font-semibold text-[#c84b4b] tabular-nums">
+                ({unreadCount} جديد)
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5">
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                onClick={onMarkAllRead}
+                className="min-h-[36px] rounded-lg px-2.5 text-[12px] font-semibold text-[#198754] hover:bg-[#e8f5ee]"
+              >
+                قراءة الكل
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="إغلاق التنبيهات"
+              className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f5132]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto p-3">
+          {visibleItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+              <Bell className="mb-3 h-9 w-9 text-[#8aa998]" />
+              <p className="text-[14px] font-semibold text-[#0f5132]">كل ضماناتك في وضع ممتاز</p>
+              <p className="mt-1 text-[12px] text-[#5d786a]">
+                لا توجد تنبيهات نشطة حالياً (أو تم تأجيلها للغد).
+              </p>
+            </div>
+          ) : (
+            <ul className="space-y-2.5">
+              {visibleItems.map((item) => {
+                const style =
+                  item.kind === 'warning'
+                    ? { bg: 'bg-[#fff4e6]', text: 'text-[#e88b32]', Icon: AlertTriangle }
+                    : item.kind === 'expired'
+                      ? { bg: 'bg-[#fceeee]', text: 'text-[#c84b4b]', Icon: XCircle }
+                      : item.kind === 'return_window'
+                        ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
+                        : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f5132]', Icon: FileText };
+                const Icon = style.Icon;
+
+                return (
+                  <li
+                    key={item.id}
+                    className={`rounded-xl border p-3.5 transition-colors ${
+                      item.isRead
+                        ? 'border-[#e8f2ec] bg-[#fafdfb] opacity-80'
+                        : 'border-[#dcebe2] bg-white'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        if (item.warrantyId) onSelectWarranty(item.warrantyId);
+                        else onOpenClaims();
+                      }}
+                      className="flex w-full items-start gap-3 text-right"
+                    >
+                      <span
+                        className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${style.bg} ${style.text}`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-bold text-[#0f5132]">
+                          {item.title}
+                        </span>
+                        <span className="mt-0.5 block text-[12px] text-[#3f5c4d]">
+                          {item.subtitle}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#eff5f1] pt-2.5">
+                      {item.warrantyId && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onClose();
+                            onStartClaimForWarranty(item.warrantyId!);
+                          }}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-semibold text-white hover:bg-[#146c43]"
+                        >
+                          <FilePlus2 className="h-3.5 w-3.5" />
+                          <span>تقديم مطالبة</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => onSnooze(item.id)}
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#3f5c4d] hover:bg-[#f4faf6]"
+                      >
+                        <Clock className="h-3.5 w-3.5" />
+                        <span>تذكيري غداً</span>
+                      </button>
+
+                      {!item.isRead && (
+                        <button
+                          type="button"
+                          onClick={() => onMarkRead(item.id)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#0f5132] hover:bg-[#e8f5ee]"
+                        >
+                          <Check className="h-3.5 w-3.5" />
+                          <span>تحديد كمقروء</span>
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

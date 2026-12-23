@@ -1,0 +1,461 @@
+import type {
+  Claim,
+  ClaimStatusKey,
+  ClaimTypeKey,
+  DashboardStats,
+  ReturnWindowInfo,
+  Warranty,
+  WarrantyCategory,
+  WarrantyFormErrors,
+  WarrantyFormValues,
+  WarrantySortKey,
+  WarrantyStatusInfo,
+  WarrantyStatusKey,
+} from '../types/warranty';
+
+export const WARRANTY_CATEGORIES: WarrantyCategory[] = [
+  'إلكترونيات',
+  'أجهزة منزلية',
+  'أثاث',
+  'سيارات ومركبات',
+  'أخرى',
+];
+
+export const CLAIM_STATUS_META: Record<
+  ClaimStatusKey,
+  { label: string; colorClass: string; bgClass: string }
+> = {
+  under_review: {
+    label: 'قيد المراجعة',
+    colorClass: 'text-[#0f5132]',
+    bgClass: 'bg-[#e8f5ee]',
+  },
+  approved: {
+    label: 'مقبولة',
+    colorClass: 'text-[#198754]',
+    bgClass: 'bg-[#e8f5ee]',
+  },
+  completed: {
+    label: 'مكتملة',
+    colorClass: 'text-[#3f5c4d]',
+    bgClass: 'bg-[#eef4f0]',
+  },
+  rejected: {
+    label: 'مرفوضة',
+    colorClass: 'text-[#c84b4b]',
+    bgClass: 'bg-[#fceeee]',
+  },
+};
+
+export const CLAIM_TYPE_LABELS: Record<ClaimTypeKey, string> = {
+  repair: 'صيانة وإصلاح',
+  replacement: 'استبدال المنتج',
+  refund: 'استرجاع المبلغ',
+};
+
+const MS_PER_DAY = 86_400_000;
+
+export function parseISODateUTC(dateStr: string): Date {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!match) {
+    const fallback = new Date(dateStr);
+    if (Number.isNaN(fallback.getTime())) {
+      return new Date(Date.UTC(2026, 0, 1));
+    }
+    return new Date(
+      Date.UTC(fallback.getUTCFullYear(), fallback.getUTCMonth(), fallback.getUTCDate())
+    );
+  }
+  return new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+}
+
+export function toISODateUTC(date: Date): string {
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
+  const d = String(date.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTodayISODate(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function getTomorrowISODate(now: Date = new Date()): string {
+  const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return getTodayISODate(next);
+}
+
+/**
+ * Adds months without overflowing month-end dates (e.g. Jan 31 + 1 month => Feb 28/29).
+ */
+export function addMonthsClamped(dateStr: string, months: number): Date {
+  const base = parseISODateUTC(dateStr);
+  const safeMonths = Number.isFinite(months) ? Math.trunc(months) : 0;
+  const totalMonths = base.getUTCFullYear() * 12 + base.getUTCMonth() + safeMonths;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonth = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  const clampedDay = Math.min(base.getUTCDate(), maxDay);
+  return new Date(Date.UTC(targetYear, targetMonth, clampedDay));
+}
+
+export function daysBetweenUTC(first: Date, second: Date): number {
+  const startMs = Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), first.getUTCDate());
+  const endMs = Date.UTC(second.getUTCFullYear(), second.getUTCMonth(), second.getUTCDate());
+  return Math.round((endMs - startMs) / MS_PER_DAY);
+}
+
+export function getWarrantyStatus(
+  warranty: Pick<Warranty, 'purchase' | 'months'>,
+  warningThresholdDays = 30,
+  referenceDate?: Date
+): WarrantyStatusInfo {
+  const nowUTC = referenceDate
+    ? new Date(
+        Date.UTC(
+          referenceDate.getUTCFullYear(),
+          referenceDate.getUTCMonth(),
+          referenceDate.getUTCDate()
+        )
+      )
+    : parseISODateUTC(getTodayISODate());
+
+  const start = parseISODateUTC(warranty.purchase);
+  const end = addMonthsClamped(warranty.purchase, warranty.months);
+  const totalDays = Math.max(1, daysBetweenUTC(start, end));
+  const rawRemain = daysBetweenUTC(nowUTC, end);
+  const elapsedDays = Math.max(0, Math.min(totalDays, daysBetweenUTC(start, nowUTC)));
+  const progress = Math.max(0, Math.min(100, Math.round((elapsedDays / totalDays) * 100)));
+
+  if (rawRemain < 0) {
+    return {
+      key: 'expired',
+      label: 'منتهي',
+      remainDays: rawRemain,
+      elapsedDays: totalDays,
+      totalDays,
+      endDate: end,
+      endDateIso: toISODateUTC(end),
+      progress: 100,
+    };
+  }
+
+  if (rawRemain <= warningThresholdDays) {
+    return {
+      key: 'warning',
+      label: 'ينتهي قريباً',
+      remainDays: rawRemain,
+      elapsedDays,
+      totalDays,
+      endDate: end,
+      endDateIso: toISODateUTC(end),
+      progress,
+    };
+  }
+
+  return {
+    key: 'active',
+    label: 'نشط',
+    remainDays: rawRemain,
+    elapsedDays,
+    totalDays,
+    endDate: end,
+    endDateIso: toISODateUTC(end),
+    progress,
+  };
+}
+
+/**
+ * Calculates the 7-day Saudi consumer exchange & return window from purchase date.
+ */
+export function getReturnWindowStatus(
+  warranty: Pick<Warranty, 'purchase' | 'returnReminderEnabled'>,
+  referenceDate?: Date
+): ReturnWindowInfo {
+  const nowUTC = referenceDate
+    ? new Date(
+        Date.UTC(
+          referenceDate.getUTCFullYear(),
+          referenceDate.getUTCMonth(),
+          referenceDate.getUTCDate()
+        )
+      )
+    : parseISODateUTC(getTodayISODate());
+
+  const start = parseISODateUTC(warranty.purchase);
+  const end = new Date(start.getTime() + 7 * MS_PER_DAY);
+  const remainDays = daysBetweenUTC(nowUTC, end);
+  const active = Boolean(warranty.returnReminderEnabled) && remainDays >= 0 && remainDays <= 7;
+
+  return {
+    active,
+    remainDays,
+    endDate: end,
+    endDateIso: toISODateUTC(end),
+  };
+}
+
+export function formatRemainingText(status: WarrantyStatusInfo): string {
+  if (status.key === 'expired') {
+    const ago = Math.abs(status.remainDays);
+    if (ago === 0) return 'انتهى اليوم';
+    if (ago === 1) return 'منتهي منذ يوم';
+    if (ago === 2) return 'منتهي منذ يومين';
+    if (ago <= 10) return `منتهي منذ ${ago} أيام`;
+    return `منتهي منذ ${ago} يوماً`;
+  }
+  if (status.remainDays === 0) return 'ينتهي اليوم';
+  if (status.remainDays === 1) return 'متبقي يوم واحد';
+  if (status.remainDays === 2) return 'متبقي يومان';
+  if (status.remainDays <= 10) return `متبقي ${status.remainDays} أيام`;
+  return `متبقي ${status.remainDays} يوماً`;
+}
+
+export function formatArabicDate(dateInput: Date | string): string {
+  const date = typeof dateInput === 'string' ? parseISODateUTC(dateInput) : dateInput;
+  return date.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export function formatSAR(amount: number | string): string {
+  const numeric = typeof amount === 'string' ? Number.parseFloat(amount) : amount;
+  if (!Number.isFinite(numeric) || numeric <= 0) return '—';
+  return `${numeric.toLocaleString('en-US', {
+    minimumFractionDigits: numeric % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  })} ر.س`;
+}
+
+export function formatDurationArabic(months: number): string {
+  if (months === 1) return 'شهر واحد';
+  if (months === 2) return 'شهران';
+  if (months >= 3 && months <= 10) return `${months} أشهر`;
+  if (months === 12) return 'سنة واحدة (12 شهراً)';
+  if (months === 24) return 'سنتان (24 شهراً)';
+  if (months === 36) return '3 سنوات (36 شهراً)';
+  return `${months} شهراً`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+export function filterAndSortWarranties(
+  warranties: Warranty[],
+  options: {
+    query?: string;
+    status?: WarrantyStatusKey | 'all';
+    category?: WarrantyCategory | 'all';
+    sort?: WarrantySortKey;
+    warningThresholdDays?: number;
+    referenceDate?: Date;
+  }
+): Warranty[] {
+  const {
+    query = '',
+    status = 'all',
+    category = 'all',
+    sort = 'expiry_asc',
+    warningThresholdDays = 30,
+    referenceDate,
+  } = options;
+
+  const normalizedQuery = query.trim().toLowerCase();
+
+  const filtered = warranties.filter((w) => {
+    if (category !== 'all' && w.category !== category) return false;
+    if (status !== 'all') {
+      const st = getWarrantyStatus(w, warningThresholdDays, referenceDate);
+      if (st.key !== status) return false;
+    }
+    if (normalizedQuery) {
+      const haystack = `${w.product} ${w.brand} ${w.store} ${w.branch ?? ''} ${w.invoice} ${w.serialNumber ?? ''} ${w.category}`.toLowerCase();
+      if (!haystack.includes(normalizedQuery)) return false;
+    }
+    return true;
+  });
+
+  return [...filtered].sort((a, b) => {
+    switch (sort) {
+      case 'expiry_asc': {
+        const stA = getWarrantyStatus(a, warningThresholdDays, referenceDate);
+        const stB = getWarrantyStatus(b, warningThresholdDays, referenceDate);
+        const expiredA = stA.key === 'expired';
+        const expiredB = stB.key === 'expired';
+        if (expiredA !== expiredB) return expiredA ? 1 : -1;
+        return stA.remainDays - stB.remainDays;
+      }
+      case 'purchase_desc':
+        return parseISODateUTC(b.purchase).getTime() - parseISODateUTC(a.purchase).getTime();
+      case 'price_desc': {
+        const pA = Number.parseFloat(a.price) || 0;
+        const pB = Number.parseFloat(b.price) || 0;
+        return pB - pA;
+      }
+      case 'name_asc':
+        return a.product.localeCompare(b.product, 'ar');
+      default:
+        return 0;
+    }
+  });
+}
+
+export function computeDashboardStats(
+  warranties: Warranty[],
+  warningThresholdDays = 30,
+  referenceDate?: Date
+): DashboardStats {
+  let active = 0;
+  let warning = 0;
+  let expired = 0;
+  let totalProtectedValue = 0;
+  let totalPortfolioValue = 0;
+
+  const categoryMap = new Map<WarrantyCategory, { count: number; value: number }>();
+
+  for (const w of warranties) {
+    const st = getWarrantyStatus(w, warningThresholdDays, referenceDate);
+    const val = Number.parseFloat(w.price);
+    const numericVal = Number.isFinite(val) && val > 0 ? val : 0;
+    totalPortfolioValue += numericVal;
+
+    if (st.key === 'active') {
+      active += 1;
+      totalProtectedValue += numericVal;
+    } else if (st.key === 'warning') {
+      warning += 1;
+      totalProtectedValue += numericVal;
+    } else {
+      expired += 1;
+    }
+
+    const prev = categoryMap.get(w.category) ?? { count: 0, value: 0 };
+    categoryMap.set(w.category, {
+      count: prev.count + 1,
+      value: prev.value + numericVal,
+    });
+  }
+
+  const total = warranties.length;
+  const categoryBreakdown = Array.from(categoryMap.entries())
+    .map(([category, info]) => ({
+      category,
+      count: info.count,
+      value: info.value,
+      percentage: total > 0 ? Math.round((info.count / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.count - a.count || b.value - a.value);
+
+  return {
+    total,
+    active,
+    warning,
+    expired,
+    totalProtectedValue,
+    totalPortfolioValue,
+    categoryBreakdown,
+  };
+}
+
+export function validateWarrantyForm(values: WarrantyFormValues): WarrantyFormErrors {
+  const errors: WarrantyFormErrors = {};
+
+  if (!values.product.trim()) errors.product = 'يرجى إدخال اسم المنتج';
+  if (!values.brand.trim()) errors.brand = 'يرجى إدخال العلامة التجارية';
+  if (!values.store.trim()) errors.store = 'يرجى إدخال اسم المتجر أو الوكيل';
+  if (!values.purchase.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(values.purchase.trim())) {
+    errors.purchase = 'يرجى تحديد تاريخ شراء صحيح';
+  }
+
+  const months = Number(values.months);
+  if (!values.months.trim() || !Number.isInteger(months) || months < 1 || months > 240) {
+    errors.months = 'مدة الضمان يجب أن تكون بين 1 و 240 شهراً';
+  }
+
+  if (values.price.trim()) {
+    const price = Number(values.price);
+    if (!Number.isFinite(price) || price < 0) {
+      errors.price = 'يرجى إدخال قيمة شراء صحيحة';
+    }
+  }
+
+  return errors;
+}
+
+export function generateClaimRef(existingClaims: Claim[], year = new Date().getFullYear()): string {
+  const prefix = `CLM-${year}-`;
+  let maxNum = 100;
+  for (const c of existingClaims) {
+    if (c.refNumber.startsWith(prefix)) {
+      const n = Number.parseInt(c.refNumber.slice(prefix.length), 10);
+      if (Number.isFinite(n) && n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+export function escapeCSVField(value: string | number | undefined | null): string {
+  const raw = String(value ?? '');
+  const trimmed = raw.replace(/\r?\n/g, ' ');
+  const safe = /^[=+\-@\t\r]/.test(trimmed) ? `'${trimmed}` : trimmed;
+  if (/[",]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
+  }
+  return safe;
+}
+
+export function buildWarrantiesCSV(
+  warranties: Warranty[],
+  warningThresholdDays = 30,
+  referenceDate?: Date
+): string {
+  const headers = [
+    'المنتج',
+    'العلامة التجارية',
+    'المتجر',
+    'الفرع',
+    'رقم الفاتورة',
+    'الرقم التسلسلي',
+    'التصنيف',
+    'تاريخ الشراء',
+    'مدة الضمان (شهر)',
+    'تاريخ الانتهاء',
+    'الحالة',
+    'تذكير الاستبدال 7 أيام',
+    'القيمة (ر.س)',
+    'ملاحظات',
+  ];
+
+  const rows = warranties.map((w) => {
+    const status = getWarrantyStatus(w, warningThresholdDays, referenceDate);
+    return [
+      w.product,
+      w.brand,
+      w.store,
+      w.branch ?? '',
+      w.invoice,
+      w.serialNumber ?? '',
+      w.category,
+      w.purchase,
+      w.months,
+      status.endDateIso,
+      status.label,
+      w.returnReminderEnabled ? 'مفعل' : 'غير مفعل',
+      w.price,
+      w.notes,
+    ]
+      .map(escapeCSVField)
+      .join(',');
+  });
+
+  return `\uFEFF${[headers.map(escapeCSVField).join(','), ...rows].join('\r\n')}`;
+}
