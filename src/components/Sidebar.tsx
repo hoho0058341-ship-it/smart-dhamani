@@ -79,7 +79,7 @@ export function Sidebar({
               className="flex w-full flex-col items-center justify-center rounded-2xl bg-white px-4 py-3 shadow-sm transition-transform hover:scale-[1.01] focus-visible:outline-white"
             >
               <img
-                src="/logo-full-trimmed.png"
+                src={`${import.meta.env.BASE_URL}logo-full-trimmed.png`}
                 alt="شعار ضماني الذكي | Smart Dhamani"
                 className="h-[92px] w-auto object-contain"
               />

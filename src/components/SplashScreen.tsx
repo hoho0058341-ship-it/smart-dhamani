@@ -44,7 +44,7 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
     >
       <div className="flex flex-col items-center px-6">
         <img
-          src="/logo-full-trimmed.png"
+          src={`${import.meta.env.BASE_URL}logo-full-trimmed.png`}
           alt="شعار ضماني الذكي | Smart Dhamani"
           className="h-auto w-[178px] select-none object-contain sm:w-[210px]"
         />

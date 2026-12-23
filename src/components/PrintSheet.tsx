@@ -35,7 +35,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
       <div className="mb-8 flex items-start justify-between border-b-2 border-[#0f5132] pb-5">
         <div className="flex items-center gap-3">
           <img
-            src="/logo-shield.png"
+            src={`${import.meta.env.BASE_URL}logo-shield.png`}
             alt="شعار ضماني الذكي"
             className="h-12 w-12 object-contain"
           />

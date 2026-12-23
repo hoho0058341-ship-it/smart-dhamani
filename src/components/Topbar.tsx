@@ -67,7 +67,7 @@ export function Topbar({
         >
           <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
             <img
-              src="/logo-shield.png"
+              src={`${import.meta.env.BASE_URL}logo-shield.png`}
               alt="درع ضماني الذكي"
               className="h-full w-full object-contain"
             />
@@ -87,7 +87,7 @@ export function Topbar({
           >
             <span className="grid h-7 w-7 place-items-center rounded-lg bg-white p-0.5">
               <img
-                src="/logo-shield.png"
+                src={`${import.meta.env.BASE_URL}logo-shield.png`}
                 alt="شعار ضماني الذكي"
                 className="h-full w-full object-contain"
               />

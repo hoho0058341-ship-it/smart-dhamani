@@ -7,6 +7,11 @@ function relativeISO(daysFromToday: number): string {
   return toISODateUTC(new Date(base));
 }
 
+function assetUrl(relativePath: string): string {
+  const base = import.meta.env?.BASE_URL ?? '/';
+  return `${base}${relativePath.replace(/^\//, '')}`;
+}
+
 export const DEFAULT_PROFILE: UserProfile = {
   name: 'محمد السعيد',
   email: 'mohammed@email.com',
@@ -14,7 +19,7 @@ export const DEFAULT_PROFILE: UserProfile = {
   city: 'الرياض',
   warningThresholdDays: 30,
   notificationsEnabled: true,
-  avatarUrl: '/src/assets/images/avatar_mohammed_1798014397475.jpg',
+  avatarUrl: assetUrl('src/assets/images/avatar_mohammed_1798014397475.jpg'),
 };
 
 export function createSeedWarranties(): Warranty[] {
@@ -33,7 +38,7 @@ export function createSeedWarranties(): Warranty[] {
       price: '5999',
       category: 'إلكترونيات',
       notes: 'يشمل ضمان الوكيل المعتمد لمدة سنة كاملة مع البطارية.',
-      imageUrl: '/src/assets/images/product_smartphone_1798014397541.jpg',
+      imageUrl: assetUrl('src/assets/images/product_smartphone_1798014397541.jpg'),
       returnReminderEnabled: true,
       verifiedStore: true,
       createdAt: relativeISO(-3),
@@ -52,7 +57,7 @@ export function createSeedWarranties(): Warranty[] {
       price: '2899',
       category: 'أجهزة منزلية',
       notes: 'الصيانة تشمل القطع والعمالة، وضمان المحرك 10 سنوات منفصل.',
-      imageUrl: '/src/assets/images/product_washer_1798014398419.jpg',
+      imageUrl: assetUrl('src/assets/images/product_washer_1798014398419.jpg'),
       verifiedStore: true,
       createdAt: relativeISO(-72),
     },
@@ -70,7 +75,7 @@ export function createSeedWarranties(): Warranty[] {
       price: '1149',
       category: 'أجهزة منزلية',
       notes: 'يجب الاحتفاظ بالفاتورة الأصلية لتغطية استبدال المضخة.',
-      imageUrl: '/src/assets/images/product_espresso_1798014399289.jpg',
+      imageUrl: assetUrl('src/assets/images/product_espresso_1798014399289.jpg'),
       verifiedStore: true,
       createdAt: relativeISO(-343),
     },
@@ -87,7 +92,7 @@ export function createSeedWarranties(): Warranty[] {
       price: '1299',
       category: 'إلكترونيات',
       notes: 'تغطي عيوب التصنيع والصوت دون سوء الاستخدام.',
-      imageUrl: '/src/assets/images/product_headphones_1798014398417.jpg',
+      imageUrl: assetUrl('src/assets/images/product_headphones_1798014398417.jpg'),
       createdAt: relativeISO(-188),
     },
     {
@@ -104,7 +109,7 @@ export function createSeedWarranties(): Warranty[] {
       price: '4799',
       category: 'إلكترونيات',
       notes: 'تم تفعيل الضمان الدولي عبر موقع الشركة عند الشراء.',
-      imageUrl: '/src/assets/images/product_laptop_1798014398883.jpg',
+      imageUrl: assetUrl('src/assets/images/product_laptop_1798014398883.jpg'),
       createdAt: relativeISO(-472),
     },
     {
