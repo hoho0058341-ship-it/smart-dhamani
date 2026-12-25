@@ -6,6 +6,7 @@ import {
   Clock,
   FilePlus2,
   FileText,
+  Megaphone,
   RefreshCw,
   X,
   XCircle,
@@ -19,6 +20,7 @@ interface NotificationsModalProps {
   onSelectWarranty: (warrantyId: string) => void;
   onStartClaimForWarranty: (warrantyId: string) => void;
   onOpenClaims: () => void;
+  onOpenOffers?: () => void;
   onSnooze: (notificationId: string) => void;
   onMarkRead: (notificationId: string) => void;
   onMarkAllRead: () => void;
@@ -31,6 +33,7 @@ export function NotificationsModal({
   onSelectWarranty,
   onStartClaimForWarranty,
   onOpenClaims,
+  onOpenOffers,
   onSnooze,
   onMarkRead,
   onMarkAllRead,
@@ -111,8 +114,10 @@ export function NotificationsModal({
                     ? { bg: 'bg-[#fff4e6]', text: 'text-[#e88b32]', Icon: AlertTriangle }
                     : item.kind === 'expired'
                       ? { bg: 'bg-[#fceeee]', text: 'text-[#c84b4b]', Icon: XCircle }
-                      : item.kind === 'return_window'
-                        ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
+                    : item.kind === 'return_window'
+                      ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
+                      : item.kind === 'offer'
+                        ? { bg: 'bg-[#e6f5ed]', text: 'text-[#0f5132]', Icon: Megaphone }
                         : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f5132]', Icon: FileText };
                 const Icon = style.Icon;
 
@@ -129,7 +134,8 @@ export function NotificationsModal({
                       type="button"
                       onClick={() => {
                         onClose();
-                        if (item.warrantyId) onSelectWarranty(item.warrantyId);
+                        if (item.kind === 'offer') onOpenOffers?.();
+                        else if (item.warrantyId) onSelectWarranty(item.warrantyId);
                         else onOpenClaims();
                       }}
                       className="flex w-full items-start gap-3 text-right"

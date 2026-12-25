@@ -2,14 +2,17 @@ import { useState } from 'react';
 import {
   FileText,
   LayoutDashboard,
+  LogOut,
+  Megaphone,
   PlusCircle,
   Scale,
   ScanLine,
   Settings,
   ShieldCheck,
+  Store,
   X,
 } from 'lucide-react';
-import type { NavView, UserProfile } from '../types/warranty';
+import type { NavView, PortalSession, UserProfile } from '../types/warranty';
 
 interface SidebarProps {
   activeView: NavView;
@@ -17,8 +20,12 @@ interface SidebarProps {
   profile: UserProfile;
   openClaimsCount: number;
   warrantiesCount: number;
+  activeOffersCount?: number;
   mobileOpen: boolean;
   onCloseMobile: () => void;
+  onOpenPortal: () => void;
+  onLogout: () => void;
+  portalSession: PortalSession | null;
 }
 
 export function Sidebar({
@@ -27,8 +34,12 @@ export function Sidebar({
   profile,
   openClaimsCount,
   warrantiesCount,
+  activeOffersCount = 0,
   mobileOpen,
   onCloseMobile,
+  onOpenPortal,
+  onLogout,
+  portalSession,
 }: SidebarProps) {
   const [avatarFailed, setAvatarFailed] = useState(false);
 
@@ -43,6 +54,7 @@ export function Sidebar({
     { id: 'warranties', label: 'ضماناتي', icon: ShieldCheck, count: warrantiesCount },
     { id: 'add', label: 'إضافة ضمان', icon: PlusCircle },
     { id: 'claims', label: 'المطالبات', icon: FileText, count: openClaimsCount || undefined },
+    { id: 'offers', label: 'عروض المتاجر', icon: Megaphone, count: activeOffersCount || undefined },
     { id: 'rights', label: 'اعرف حقك', icon: Scale },
     { id: 'settings', label: 'الإعدادات', icon: Settings },
   ];
@@ -134,7 +146,23 @@ export function Sidebar({
           })}
         </nav>
 
-        <div className="mt-auto border-t border-white/15 p-4">
+        <div className="mt-auto space-y-2 border-t border-white/15 p-4">
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onOpenPortal();
+            }}
+            className="flex min-h-[42px] w-full items-center gap-2.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12.5px] font-bold text-white transition-colors hover:bg-white/20"
+          >
+            <Store className="h-4 w-4 shrink-0 text-[#a7f3d0]" />
+            <span className="truncate">
+              {!portalSession || portalSession.isGuest
+                ? 'تسجيل الدخول (أفراد / شركات)'
+                : 'تبديل الحساب (أفراد / شركات)'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleSelect('settings')}
@@ -154,13 +182,30 @@ export function Sidebar({
               </span>
             )}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-semibold text-white">
-                {profile.name}
+              <span className="flex items-center gap-1.5">
+                <span className="truncate text-[13px] font-semibold text-white">
+                  {portalSession?.fullName || profile.name}
+                </span>
+                <span className="shrink-0 rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold text-[#a7f3d0]">
+                  {portalSession?.isGuest ? 'زائر' : 'أفراد'}
+                </span>
               </span>
               <span className="block truncate text-[11px] text-[#bfe3d0]" dir="ltr">
-                {profile.email}
+                {portalSession?.phone || profile.phone || profile.email}
               </span>
             </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onCloseMobile();
+              onLogout();
+            }}
+            className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl text-[12px] font-bold text-[#d8efe2]/90 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>{portalSession?.isGuest ? 'العودة لشاشة الدخول' : 'تسجيل الخروج'}</span>
           </button>
         </div>
       </aside>

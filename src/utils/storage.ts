@@ -1,11 +1,23 @@
 import type {
   AppBackupData,
   Claim,
+  MerchantBranch,
+  MerchantOffer,
+  MerchantSettings,
   NotificationState,
+  PortalSession,
+  StoredPortalAccount,
   UserProfile,
   Warranty,
 } from '../types/warranty';
-import { createSeedClaims, createSeedWarranties, DEFAULT_PROFILE } from './seedData';
+import {
+  createSeedBranches,
+  createSeedClaims,
+  createSeedOffers,
+  createSeedWarranties,
+  DEFAULT_MERCHANT_SETTINGS,
+  DEFAULT_PROFILE,
+} from './seedData';
 
 const STORAGE_KEYS = {
   warranties: 'dhamani-warranties-v3',
@@ -13,6 +25,11 @@ const STORAGE_KEYS = {
   profile: 'dhamani-profile-v3',
   notificationStates: 'dhamani-notif-states-v3',
   alertedToday: 'dhamani-alerted-date-v3',
+  portalSession: 'dhamani-portal-session-v1',
+  portalAccounts: 'dhamani-portal-accounts-v1',
+  merchantOffers: 'dhamani-merchant-offers-v1',
+  merchantBranches: 'dhamani-merchant-branches-v1',
+  merchantSettings: 'dhamani-merchant-settings-v1',
 } as const;
 
 export function loadWarranties(): Warranty[] {
@@ -140,6 +157,135 @@ export function saveAlertedMap(map: Record<string, string>): void {
     localStorage.setItem(STORAGE_KEYS.alertedToday, JSON.stringify(map));
   } catch {
     // Ignore storage errors
+  }
+}
+
+export function loadPortalSession(): PortalSession | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.portalSession);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || (parsed.role !== 'consumer' && parsed.role !== 'merchant')) {
+      return null;
+    }
+    return parsed as PortalSession;
+  } catch {
+    return null;
+  }
+}
+
+export function savePortalSession(session: PortalSession | null): void {
+  try {
+    if (!session) {
+      localStorage.removeItem(STORAGE_KEYS.portalSession);
+    } else {
+      localStorage.setItem(STORAGE_KEYS.portalSession, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadPortalAccounts(): StoredPortalAccount[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.portalAccounts);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredPortalAccount[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePortalAccounts(accounts: StoredPortalAccount[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.portalAccounts, JSON.stringify(accounts));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function hashPortalSecret(secret: string): Promise<string> {
+  const normalized = secret.trim();
+  if (!normalized) return '';
+  if (typeof crypto !== 'undefined' && crypto.subtle) {
+    try {
+      const encoded = new TextEncoder().encode(`dhamani-v1:${normalized}`);
+      const digest = await crypto.subtle.digest('SHA-256', encoded);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, '0'))
+        .join('');
+    } catch {
+      // Fallback below
+    }
+  }
+  let h = 2166136261;
+  for (let i = 0; i < normalized.length; i++) {
+    h ^= normalized.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fnv-${(h >>> 0).toString(16)}`;
+}
+
+export function loadMerchantOffers(): MerchantOffer[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.merchantOffers);
+    if (!raw) return createSeedOffers();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MerchantOffer[]) : createSeedOffers();
+  } catch {
+    return createSeedOffers();
+  }
+}
+
+export function saveMerchantOffers(offers: MerchantOffer[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.merchantOffers, JSON.stringify(offers));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadMerchantBranches(): MerchantBranch[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.merchantBranches);
+    if (!raw) return createSeedBranches();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MerchantBranch[]) : createSeedBranches();
+  } catch {
+    return createSeedBranches();
+  }
+}
+
+export function saveMerchantBranches(branches: MerchantBranch[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.merchantBranches, JSON.stringify(branches));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadMerchantSettings(): MerchantSettings {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.merchantSettings);
+    if (!raw) return DEFAULT_MERCHANT_SETTINGS;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return DEFAULT_MERCHANT_SETTINGS;
+    return { ...DEFAULT_MERCHANT_SETTINGS, ...parsed };
+  } catch {
+    return DEFAULT_MERCHANT_SETTINGS;
+  }
+}
+
+export function saveMerchantSettings(settings: MerchantSettings): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.merchantSettings, JSON.stringify(settings));
+    return true;
+  } catch {
+    return false;
   }
 }
 

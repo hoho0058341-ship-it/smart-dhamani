@@ -17,8 +17,89 @@ export type NavView =
   | 'warranties'
   | 'add'
   | 'claims'
+  | 'offers'
   | 'rights'
   | 'settings';
+
+export type PortalRole = 'consumer' | 'merchant';
+
+export type AccountAuthMode = 'login' | 'register';
+
+export interface PortalSession {
+  role: PortalRole;
+  accountId?: string;
+  fullName?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  merchantName?: string;
+  merchantCR?: string;
+  branch?: string;
+  isGuest?: boolean;
+  rememberMe?: boolean;
+  loggedInAt?: string;
+}
+
+export interface StoredPortalAccount {
+  id: string;
+  role: PortalRole;
+  fullName?: string;
+  merchantName?: string;
+  merchantCR?: string;
+  branch?: string;
+  city?: string;
+  phone: string;
+  email?: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+export type OfferTypeKey = 'discount' | 'extended_warranty' | 'maintenance' | 'bundle';
+
+export type OfferAudienceKey = 'all' | 'expiring_soon' | 'specific_phone';
+
+export interface MerchantOffer {
+  id: string;
+  merchantName: string;
+  merchantCR: string;
+  title: string;
+  description: string;
+  offerType: OfferTypeKey;
+  discountValue: string;
+  promoCode: string;
+  targetAudience: OfferAudienceKey;
+  targetPhone?: string;
+  category?: WarrantyCategory;
+  validUntil: string; // YYYY-MM-DD
+  status: 'active' | 'paused';
+  createdAt: string;
+}
+
+export interface MerchantBranch {
+  id: string;
+  merchantName: string;
+  name: string;
+  city: string;
+  address: string;
+  phone: string;
+  workingHours: string;
+  isMain?: boolean;
+}
+
+export interface MerchantSettings {
+  defaultWarrantyMonths: number;
+  autoReturnWindowDays: number;
+  autoNotifyOnIssue: boolean;
+  autoNotifyExpiringDays: number;
+  vatNumber: string;
+  invoicePrefix: string;
+  receiptFooterNote: string;
+  supportEmail: string;
+  supportPhone: string;
+  whatsappNumber: string;
+  website: string;
+  logoTagline: string;
+}
 
 export type WarrantySortKey =
   | 'expiry_asc'
@@ -61,6 +142,12 @@ export interface Warranty {
   returnReminderEnabled?: boolean;
   /** True when extracted via ZATCA/scanner verified flow */
   verifiedStore?: boolean;
+  /** Optional consumer mobile number linked by merchant portal */
+  consumerPhone?: string;
+  /** Optional merchant Commercial Registration number */
+  merchantCR?: string;
+  /** True when issued digitally from the business portal */
+  issuedByMerchant?: boolean;
   createdAt: string;
 }
 
@@ -115,12 +202,13 @@ export interface NotificationState {
 }
 
 export interface NotificationItem {
-  id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>
-  kind: 'warning' | 'expired' | 'return_window' | 'claim';
+  id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>, offer:<id>
+  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer';
   title: string;
   subtitle: string;
   warrantyId?: string;
   claimId?: string;
+  offerId?: string;
   isRead: boolean;
   isSnoozed: boolean;
 }

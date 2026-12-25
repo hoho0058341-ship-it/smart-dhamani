@@ -4,9 +4,14 @@ import type {
   Claim,
   ClaimStatusKey,
   ClaimTypeKey,
+  MerchantBranch,
+  MerchantOffer,
+  MerchantSettings,
   NavView,
   NotificationItem,
   NotificationState,
+  PortalRole,
+  PortalSession,
   ReceiptAttachment,
   UserProfile,
   ViewMode,
@@ -34,13 +39,21 @@ import {
   createBackupPayload,
   loadAlertedMap,
   loadClaims,
+  loadMerchantBranches,
+  loadMerchantOffers,
+  loadMerchantSettings,
   loadNotificationStates,
+  loadPortalSession,
   loadProfile,
   loadWarranties,
   parseBackupPayload,
   saveAlertedMap,
   saveClaims,
+  saveMerchantBranches,
+  saveMerchantOffers,
+  saveMerchantSettings,
   saveNotificationStates,
+  savePortalSession,
   saveProfile,
   saveWarranties,
   triggerFileDownload,
@@ -63,6 +76,7 @@ import { ScanInvoiceView } from './components/ScanInvoiceView';
 import { WarrantiesView } from './components/WarrantiesView';
 import { WarrantyFormView } from './components/WarrantyFormView';
 import { ClaimsView } from './components/ClaimsView';
+import { OffersView } from './components/OffersView';
 import { ConsumerRightsView } from './components/ConsumerRightsView';
 import { SettingsView } from './components/SettingsView';
 import { WarrantyDetailModal } from './components/WarrantyDetailModal';
@@ -72,6 +86,9 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { PrintSheet, type PrintPayload } from './components/PrintSheet';
 import { SplashScreen } from './components/SplashScreen';
 import { BottomNav } from './components/BottomNav';
+import { AuthPortalScreen } from './components/AuthPortalScreen';
+import { PortalAuthModal } from './components/PortalAuthModal';
+import { MerchantPortalView } from './components/MerchantPortalView';
 
 function emptyFormValues(): WarrantyFormValues {
   return {
@@ -135,6 +152,18 @@ export default function App() {
     Record<string, NotificationState>
   >(() => loadNotificationStates());
 
+  const [portalSession, setPortalSession] = useState<PortalSession | null>(() =>
+    loadPortalSession()
+  );
+  const [offers, setOffers] = useState<MerchantOffer[]>(() => loadMerchantOffers());
+  const [branches, setBranches] = useState<MerchantBranch[]>(() => loadMerchantBranches());
+  const [merchantSettings, setMerchantSettings] = useState<MerchantSettings>(() =>
+    loadMerchantSettings()
+  );
+  const [portalAuthOpen, setPortalAuthOpen] = useState(false);
+  const [portalAuthInitialRole, setPortalAuthInitialRole] = useState<PortalRole>('merchant');
+  const [showFullAuth, setShowFullAuth] = useState(false);
+
   const [activeView, setActiveView] = useState<NavView>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -197,6 +226,22 @@ export default function App() {
   useEffect(() => {
     saveNotificationStates(notificationStates);
   }, [notificationStates]);
+
+  useEffect(() => {
+    savePortalSession(portalSession);
+  }, [portalSession]);
+
+  useEffect(() => {
+    saveMerchantOffers(offers);
+  }, [offers]);
+
+  useEffect(() => {
+    saveMerchantBranches(branches);
+  }, [branches]);
+
+  useEffect(() => {
+    saveMerchantSettings(merchantSettings);
+  }, [merchantSettings]);
 
   const threshold = profile.warningThresholdDays;
   const todayISO = getTodayISODate();
@@ -300,16 +345,39 @@ export default function App() {
       });
     }
 
+    for (const offer of offers) {
+      if (offer.status !== 'active' || (offer.validUntil && offer.validUntil < todayISO)) continue;
+      if (
+        offer.targetAudience === 'specific_phone' &&
+        (!portalSession?.phone ||
+          offer.targetPhone?.replace(/\s+/g, '') !== portalSession.phone.replace(/\s+/g, ''))
+      ) {
+        continue;
+      }
+      const id = `offer:${offer.id}`;
+      const st = notificationStates[id] ?? {};
+      items.push({
+        id,
+        kind: 'offer',
+        title: `عرض من ${offer.merchantName}: ${offer.title}`,
+        subtitle: `كود الخصم: ${offer.promoCode} — ساري حتى ${formatArabicDate(offer.validUntil)}`,
+        offerId: offer.id,
+        isRead: Boolean(st.read),
+        isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+      });
+    }
+
     return items;
-  }, [warrantiesWithStatus, openClaims, notificationStates, todayISO]);
+  }, [warrantiesWithStatus, openClaims, offers, notificationStates, todayISO, portalSession?.phone]);
 
   const unreadAlertsCount = useMemo(
     () => notificationItems.filter((item) => !item.isSnoozed && !item.isRead).length,
     [notificationItems]
   );
 
-  // Automatic daily reminder check on app open (local timezone)
+  // Automatic daily reminder check on consumer app open (local timezone)
   useEffect(() => {
+    if (!portalSession || showFullAuth || portalSession.role !== 'consumer') return;
     if (autoAlertRanRef.current) return;
     autoAlertRanRef.current = true;
     if (!profile.notificationsEnabled) return;
@@ -348,7 +416,14 @@ export default function App() {
         // Ignore restricted notification environments
       }
     }
-  }, [notificationItems, profile.notificationsEnabled, showToast, todayISO]);
+  }, [
+    portalSession,
+    showFullAuth,
+    notificationItems,
+    profile.notificationsEnabled,
+    showToast,
+    todayISO,
+  ]);
 
   const filteredWarrantyItems = useMemo(() => {
     const filtered = filterAndSortWarranties(warranties, {
@@ -830,30 +905,294 @@ export default function App() {
     setActiveView('warranties');
   };
 
-  return (
-    <div className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
-      <SplashScreen />
-      <Sidebar
-        activeView={activeView}
-        onNavigate={handleNavigate}
-        profile={profile}
-        openClaimsCount={openClaims.length}
-        warrantiesCount={warranties.length}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+  const handleOpenPortal = (initialRole: PortalRole = 'merchant') => {
+    setPortalAuthInitialRole(initialRole);
+    setPortalAuthOpen(true);
+  };
 
-      <div className="no-print flex min-h-screen flex-col lg:mr-[262px]">
-        <Topbar
+  const handleOpenFullAuth = (role: PortalRole) => {
+    setPortalAuthOpen(false);
+    setPortalAuthInitialRole(role);
+    setShowFullAuth(true);
+  };
+
+  const handlePortalLogin = (session: PortalSession) => {
+    setPortalSession(session);
+    setPortalAuthOpen(false);
+    setShowFullAuth(false);
+
+    if (session.role === 'merchant') {
+      showToast(`تم الدخول إلى بوابة الشركات: ${session.merchantName}`);
+    } else {
+      if (!session.isGuest && (session.fullName || session.phone || session.email || session.city)) {
+        setProfile((prev) => ({
+          ...prev,
+          name: session.fullName || prev.name,
+          phone: session.phone || prev.phone,
+          email: session.email || prev.email,
+          city: session.city || prev.city,
+        }));
+      }
+      if (session.isGuest) {
+        setActiveView('dashboard');
+        showToast('تم الدخول في وضع التصفح كزائر');
+      } else {
+        const linkedCount = warranties.filter((w) => w.consumerPhone === session.phone).length;
+        showToast(
+          linkedCount > 0
+            ? `مرحباً ${session.fullName || ''} — لديك ${linkedCount} ضمانات رقمية مرتبطة برقمك`
+            : `مرحباً ${session.fullName || ''} — تم تسجيل دخولك كأفراد`
+        );
+        setActiveView('dashboard');
+      }
+    }
+  };
+
+  const handleLogoutPortal = () => {
+    setPortalAuthOpen(false);
+    setPortalSession(null);
+    setPortalAuthInitialRole('consumer');
+    setShowFullAuth(true);
+    showToast('تم تسجيل الخروج بنجاح');
+  };
+
+  const handleContinueAsGuest = () => {
+    handlePortalLogin({
+      role: 'consumer',
+      fullName: profile.name,
+      phone: profile.phone,
+      isGuest: true,
+      loggedInAt: new Date().toISOString(),
+    });
+  };
+
+  const handleIssueMerchantWarranty = (payload: {
+    consumerPhone: string;
+    product: string;
+    invoice: string;
+    months: number;
+    category: WarrantyCategory;
+    price: string;
+    brand: string;
+    serialNumber?: string;
+    branch?: string;
+    notes?: string;
+  }): Warranty => {
+    const today = getTodayISODate();
+    const merchantName = portalSession?.merchantName || 'متجر النخبة للإلكترونيات';
+    const merchantCR = portalSession?.merchantCR || '4031000000';
+    const newWarranty: Warranty = {
+      id: `W-${Date.now().toString().slice(-5)}`,
+      product: payload.product,
+      brand: payload.brand || merchantName,
+      store: merchantName,
+      branch: payload.branch || portalSession?.branch,
+      storePhone: merchantSettings.supportPhone || portalSession?.phone,
+      invoice: payload.invoice,
+      serialNumber: payload.serialNumber,
+      purchase: today,
+      months: payload.months,
+      price: payload.price,
+      category: payload.category,
+      notes:
+        payload.notes ||
+        `ضمان رقمي مُصدر عبر بوابة الشركات — العميل: ${payload.consumerPhone}`,
+      returnReminderEnabled: merchantSettings.autoReturnWindowDays > 0,
+      verifiedStore: true,
+      consumerPhone: payload.consumerPhone,
+      merchantCR,
+      issuedByMerchant: true,
+      createdAt: today,
+    };
+    setWarranties((prev) => [newWarranty, ...prev]);
+    showToast(`تم إصدار الضمان (${newWarranty.id}) وحفظه لحساب العميل`);
+    return newWarranty;
+  };
+
+  const handleCreateOffer = (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => {
+    const newOffer: MerchantOffer = {
+      ...offer,
+      id: `offer-${Date.now()}`,
+      status: 'active',
+      createdAt: getTodayISODate(),
+    };
+    setOffers((prev) => [newOffer, ...prev]);
+    showToast('تم إرسال ونشر العرض للعملاء بنجاح');
+  };
+
+  const handleToggleOfferStatus = (offerId: string) => {
+    setOffers((prev) =>
+      prev.map((o) =>
+        o.id === offerId ? { ...o, status: o.status === 'active' ? 'paused' : 'active' } : o
+      )
+    );
+    showToast('تم تحديث حالة العرض');
+  };
+
+  const handleDeleteOffer = (offerId: string) => {
+    setOffers((prev) => prev.filter((o) => o.id !== offerId));
+    showToast('تم حذف العرض');
+  };
+
+  const handleAddBranch = (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => {
+    const merchantName = portalSession?.merchantName || 'متجر النخبة للإلكترونيات';
+    const created: MerchantBranch = {
+      ...branch,
+      id: `br-${Date.now()}`,
+      merchantName,
+    };
+    setBranches((prev) =>
+      created.isMain
+        ? [created, ...prev.map((b) => ({ ...b, isMain: false }))]
+        : [...prev, created]
+    );
+    showToast(`تمت إضافة فرع: ${created.name}`);
+  };
+
+  const handleDeleteBranch = (branchId: string) => {
+    setBranches((prev) => prev.filter((b) => b.id !== branchId));
+    showToast('تم حذف الفرع');
+  };
+
+  const handleSetMainBranch = (branchId: string) => {
+    setBranches((prev) => prev.map((b) => ({ ...b, isMain: b.id === branchId })));
+    showToast('تم تعيين الفرع الرئيسي');
+  };
+
+  const activeOffersForConsumerCount = useMemo(() => {
+    return offers.filter((o) => {
+      if (o.status !== 'active' || (o.validUntil && o.validUntil < todayISO)) return false;
+      if (
+        o.targetAudience === 'specific_phone' &&
+        (!portalSession?.phone ||
+          o.targetPhone?.replace(/\s+/g, '') !== portalSession.phone.replace(/\s+/g, ''))
+      ) {
+        return false;
+      }
+      return true;
+    }).length;
+  }, [offers, todayISO, portalSession?.phone]);
+
+  const linkedMerchantWarrantiesCount = useMemo(() => {
+    if (!portalSession || portalSession.isGuest || !portalSession.phone) return 0;
+    return warranties.filter(
+      (w) => w.issuedByMerchant && w.consumerPhone === portalSession.phone
+    ).length;
+  }, [portalSession, warranties]);
+
+  const renderAppContent = () => {
+    if (!portalSession || showFullAuth) {
+      return (
+        <AuthPortalScreen
+          defaultRole={portalAuthInitialRole}
+          defaultPhone={profile.phone}
+          defaultName={profile.name}
+          defaultEmail={profile.email}
+          warrantiesCount={warranties.length}
+          onAuthenticated={handlePortalLogin}
+          onContinueAsGuest={handleContinueAsGuest}
+        />
+      );
+    }
+
+    if (portalSession.role === 'merchant') {
+      return (
+        <>
+          <MerchantPortalView
+            session={portalSession}
+            warranties={warranties}
+            claims={claims}
+            offers={offers}
+            branches={branches}
+            settings={merchantSettings}
+            onIssueWarranty={handleIssueMerchantWarranty}
+            onDeleteWarranty={(w) =>
+              setConfirmAction({ kind: 'delete_warranty', id: w.id, label: w.product })
+            }
+            onUpdateClaimStatus={handleUpdateClaimStatus}
+            onCreateOffer={handleCreateOffer}
+            onToggleOfferStatus={handleToggleOfferStatus}
+            onDeleteOffer={handleDeleteOffer}
+            onAddBranch={handleAddBranch}
+            onDeleteBranch={handleDeleteBranch}
+            onSetMainBranch={handleSetMainBranch}
+            onUpdateSession={(next) => {
+              setPortalSession(next);
+              showToast('تم تحديث بيانات المنشأة');
+            }}
+            onUpdateSettings={setMerchantSettings}
+            onSwitchToConsumer={(phone, targetView = 'warranties') => {
+              setPortalSession({
+                role: 'consumer',
+                fullName: profile.name,
+                phone: phone || profile.phone,
+                isGuest: false,
+                rememberMe: true,
+                loggedInAt: new Date().toISOString(),
+              });
+              setActiveView(targetView);
+              showToast(
+                targetView === 'offers'
+                  ? 'تم التبديل لمعاينة عروض المتاجر عند المستهلك'
+                  : 'تم التبديل إلى حساب المستهلك'
+              );
+            }}
+            onLogout={handleLogoutPortal}
+            onNotify={showToast}
+          />
+          <PortalAuthModal
+            open={portalAuthOpen}
+            initialRole={portalAuthInitialRole}
+            currentSession={portalSession}
+            defaultPhone={profile.phone}
+            defaultName={profile.name}
+            onClose={() => setPortalAuthOpen(false)}
+            onLogin={handlePortalLogin}
+            onOpenFullAuth={handleOpenFullAuth}
+            onLogout={handleLogoutPortal}
+          />
+          <ConfirmModal
+            open={Boolean(confirmDialogConfig)}
+            title={confirmDialogConfig?.title ?? ''}
+            description={confirmDialogConfig?.description ?? ''}
+            confirmLabel={confirmDialogConfig?.confirmLabel}
+            tone={confirmDialogConfig?.tone}
+            onConfirm={executeConfirmedAction}
+            onCancel={() => setConfirmAction(null)}
+          />
+        </>
+      );
+    }
+
+    return (
+      <div className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+        <Sidebar
           activeView={activeView}
-          isEditing={Boolean(editingWarrantyId)}
-          alertsCount={unreadAlertsCount}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onOpenNotifications={() => setNotificationsOpen(true)}
-          onGoHome={() => handleNavigate('dashboard')}
+          onNavigate={handleNavigate}
+          profile={profile}
+          openClaimsCount={openClaims.length}
+          warrantiesCount={warranties.length}
+          activeOffersCount={activeOffersForConsumerCount}
+          mobileOpen={mobileMenuOpen}
+          onCloseMobile={() => setMobileMenuOpen(false)}
+          onOpenPortal={() => handleOpenPortal('merchant')}
+          onLogout={handleLogoutPortal}
+          portalSession={portalSession}
         />
 
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-[96px] pt-4 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">
+        <div className="no-print flex min-h-screen flex-col lg:mr-[262px]">
+          <Topbar
+            activeView={activeView}
+            isEditing={Boolean(editingWarrantyId)}
+            alertsCount={unreadAlertsCount}
+            portalSession={portalSession}
+            onOpenMobileMenu={() => setMobileMenuOpen(true)}
+            onOpenNotifications={() => setNotificationsOpen(true)}
+            onGoHome={() => handleNavigate('dashboard')}
+            onOpenPortal={() => handleOpenPortal('consumer')}
+          />
+
+          <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-[96px] pt-4 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">
           {activeView === 'dashboard' && (
             <DashboardView
               stats={stats}
@@ -872,6 +1211,11 @@ export default function App() {
               onStartClaim={handleStartClaim}
               onViewAllClaims={() => setActiveView('claims')}
               onAddNew={handleOpenAddForm}
+              portalSession={portalSession}
+              linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
+              activeOffersCount={activeOffersForConsumerCount}
+              onOpenPortal={handleOpenPortal}
+              onOpenOffers={() => setActiveView('offers')}
             />
           )}
 
@@ -941,6 +1285,14 @@ export default function App() {
                   label: claim.refNumber,
                 })
               }
+            />
+          )}
+
+          {activeView === 'offers' && (
+            <OffersView
+              offers={offers}
+              consumerPhone={portalSession.phone}
+              onNotify={showToast}
             />
           )}
 
@@ -1014,6 +1366,7 @@ export default function App() {
           handleStartClaim(target);
         }}
         onOpenClaims={() => setActiveView('claims')}
+        onOpenOffers={() => setActiveView('offers')}
         onSnooze={handleSnoozeNotification}
         onMarkRead={handleMarkNotificationRead}
         onMarkAllRead={handleMarkAllNotificationsRead}
@@ -1029,15 +1382,33 @@ export default function App() {
         onCancel={() => setConfirmAction(null)}
       />
 
+      <PortalAuthModal
+        open={portalAuthOpen}
+        initialRole={portalAuthInitialRole}
+        currentSession={portalSession}
+        defaultPhone={profile.phone}
+        defaultName={profile.name}
+        onClose={() => setPortalAuthOpen(false)}
+        onLogin={handlePortalLogin}
+        onOpenFullAuth={handleOpenFullAuth}
+        onLogout={handleLogoutPortal}
+      />
+
       {/* Print-only official document */}
       <PrintSheet payload={printPayload} profile={profile} />
+    </div>
+    );
+  };
 
-      {/* Toast notification */}
+  return (
+    <>
+      <SplashScreen />
+      {renderAppContent()}
       {toast && (
         <div
           role="status"
           aria-live="polite"
-          className={`no-print animate-toast-in fixed right-4 bottom-[88px] left-4 z-[80] mx-auto flex max-w-[360px] items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium text-white shadow-lg sm:right-auto sm:left-5 sm:mx-0 lg:bottom-5 ${
+          className={`no-print animate-toast-in fixed right-4 bottom-[88px] left-4 z-[80] mx-auto flex max-w-[380px] items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium text-white shadow-lg sm:right-auto sm:left-5 sm:mx-0 lg:bottom-5 ${
             toast.tone === 'error' ? 'bg-[#a93b3b]' : 'bg-[#0f5132]'
           }`}
         >
@@ -1049,6 +1420,6 @@ export default function App() {
           <span>{toast.message}</span>
         </div>
       )}
-    </div>
+    </>
   );
 }

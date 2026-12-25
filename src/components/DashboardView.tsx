@@ -1,14 +1,25 @@
 import {
   AlertTriangle,
   ArrowLeft,
+  BadgeCheck,
   CheckCircle2,
   FileText,
+  LogIn,
+  Megaphone,
   ScanBarcode,
   ScanLine,
   ShieldCheck,
+  Store,
   XCircle,
 } from 'lucide-react';
-import type { Claim, DashboardStats, Warranty, WarrantyStatusInfo } from '../types/warranty';
+import type {
+  Claim,
+  DashboardStats,
+  PortalRole,
+  PortalSession,
+  Warranty,
+  WarrantyStatusInfo,
+} from '../types/warranty';
 import {
   CLAIM_STATUS_META,
   CLAIM_TYPE_LABELS,
@@ -32,6 +43,11 @@ interface DashboardViewProps {
   onStartClaim: (warranty: Warranty) => void;
   onViewAllClaims: () => void;
   onAddNew: () => void;
+  portalSession?: PortalSession | null;
+  linkedMerchantWarrantiesCount?: number;
+  activeOffersCount?: number;
+  onOpenPortal?: (role: PortalRole) => void;
+  onOpenOffers?: () => void;
 }
 
 export function DashboardView({
@@ -47,6 +63,11 @@ export function DashboardView({
   onStartClaim,
   onViewAllClaims,
   onAddNew,
+  portalSession,
+  linkedMerchantWarrantiesCount = 0,
+  activeOffersCount = 0,
+  onOpenPortal,
+  onOpenOffers,
 }: DashboardViewProps) {
   const kpis = [
     {
@@ -93,6 +114,70 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
+      {/* Compact Account Portal Strip */}
+      {onOpenPortal && (!portalSession || portalSession.isGuest) && (
+        <section
+          aria-label="تسجيل الدخول أفراد وشركات"
+          className="dhamani-card flex flex-col justify-between gap-3 border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:flex-row sm:items-center sm:px-5"
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+              <LogIn className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+                أنت تتصفح التطبيق كزائر
+              </h2>
+              <p className="text-[12px] text-[#456655]">
+                سجّل دخولك كـ <strong>أفراد</strong> لربط ضماناتك برقم جوالك أو ادخل من{' '}
+                <strong>بوابة الشركات</strong>.
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenPortal('consumer')}
+              className="min-h-[40px] rounded-xl bg-[#198754] px-3.5 text-[12.5px] font-bold text-white transition-colors hover:bg-[#146c43]"
+            >
+              دخول الأفراد
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPortal('merchant')}
+              className="min-h-[40px] rounded-xl border border-[#0f5132]/25 bg-white px-3.5 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+            >
+              بوابة الشركات
+            </button>
+          </div>
+        </section>
+      )}
+
+      {onOpenPortal && portalSession && !portalSession.isGuest && linkedMerchantWarrantiesCount > 0 && (
+        <section
+          aria-label="ضمانات رقمية مرتبطة بحسابك"
+          className="dhamani-card flex flex-wrap items-center justify-between gap-3 border border-[#b7dcc6] bg-[#eef8f2] px-4 py-3 sm:px-5"
+        >
+          <div className="flex items-center gap-2.5 text-[13px] font-bold text-[#0f5132]">
+            <BadgeCheck className="h-5 w-5 shrink-0 text-[#198754]" />
+            <span>
+              لديك {linkedMerchantWarrantiesCount} ضمان رقمي صادر من المتاجر ومرتبط برقمك{' '}
+              <span className="font-mono" dir="ltr">
+                {portalSession.phone}
+              </span>
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onOpenPortal('merchant')}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+          >
+            <Store className="h-3.5 w-3.5 text-[#198754]" />
+            <span>بوابة الشركات</span>
+          </button>
+        </section>
+      )}
+
       {/* KPI cards (2x2 on mobile, 4-column on xl desktop) */}
       <section aria-label="ملخص الضمانات" className="grid grid-cols-2 gap-3.5 sm:gap-4 xl:grid-cols-4">
         {kpis.map((kpi) => {
@@ -168,6 +253,33 @@ export function DashboardView({
           </button>
         </div>
       </section>
+
+      {/* Active Store Offers highlight */}
+      {onOpenOffers && activeOffersCount > 0 && (
+        <section className="dhamani-card flex flex-wrap items-center justify-between gap-3 border border-[#c7e4d3] bg-[#f1faf5] px-4 py-3.5 sm:px-5">
+          <div className="flex items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+              <Megaphone className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+                لديك {activeOffersCount} عروض حصرية من المتاجر المعتمدة
+              </h2>
+              <p className="text-[12px] text-[#4c6f5c]">
+                تمديد ضمان مجاني وخصومات صيانة بأكواد جاهزة للاستخدام.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenOffers}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#198754] px-4 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
+          >
+            <span>تصفح العروض</span>
+            <ArrowLeft className="h-3.5 w-3.5" />
+          </button>
+        </section>
+      )}
 
       {/* Urgent expiring soon alert strip */}
       {expiringSoonItems.length > 0 && (

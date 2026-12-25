@@ -1,0 +1,810 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  BadgeCheck,
+  Building2,
+  ClipboardList,
+  LayoutDashboard,
+  LogOut,
+  MapPin,
+  Megaphone,
+  Menu,
+  Phone,
+  PlusCircle,
+  Settings,
+  ShieldCheck,
+  Store,
+  Tag,
+  User,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import type {
+  Claim,
+  ClaimStatusKey,
+  MerchantBranch,
+  MerchantOffer,
+  MerchantSettings,
+  PortalSession,
+  Warranty,
+  WarrantyCategory,
+} from '../types/warranty';
+import {
+  CLAIM_STATUS_META,
+  CLAIM_TYPE_LABELS,
+  formatArabicDate,
+  formatSAR,
+  getWarrantyStatus,
+} from '../utils/warrantyLogic';
+import { MerchantWarrantiesTab } from './merchant/MerchantWarrantiesTab';
+import { MerchantOffersTab } from './merchant/MerchantOffersTab';
+import { MerchantCustomersTab } from './merchant/MerchantCustomersTab';
+import { MerchantBranchesTab } from './merchant/MerchantBranchesTab';
+import { MerchantSettingsTab } from './merchant/MerchantSettingsTab';
+
+interface MerchantPortalViewProps {
+  session: PortalSession;
+  warranties: Warranty[];
+  claims: Claim[];
+  offers: MerchantOffer[];
+  branches: MerchantBranch[];
+  settings: MerchantSettings;
+  onIssueWarranty: (payload: {
+    consumerPhone: string;
+    product: string;
+    invoice: string;
+    months: number;
+    category: WarrantyCategory;
+    price: string;
+    brand: string;
+    serialNumber?: string;
+    branch?: string;
+    notes?: string;
+  }) => Warranty;
+  onDeleteWarranty: (warranty: Warranty) => void;
+  onUpdateClaimStatus: (claimId: string, status: ClaimStatusKey) => void;
+  onCreateOffer: (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => void;
+  onToggleOfferStatus: (offerId: string) => void;
+  onDeleteOffer: (offerId: string) => void;
+  onAddBranch: (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => void;
+  onDeleteBranch: (branchId: string) => void;
+  onSetMainBranch: (branchId: string) => void;
+  onUpdateSession: (next: PortalSession) => void;
+  onUpdateSettings: (next: MerchantSettings) => void;
+  onSwitchToConsumer: (phone?: string, targetView?: 'warranties' | 'offers') => void;
+  onLogout: () => void;
+  onNotify: (msg: string, tone?: 'success' | 'error') => void;
+}
+
+type MerchantNavSection =
+  | 'overview'
+  | 'warranties'
+  | 'offers'
+  | 'customers'
+  | 'claims'
+  | 'branches'
+  | 'settings';
+
+const CLAIM_ACTIONS: Array<{ status: ClaimStatusKey; label: string }> = [
+  { status: 'under_review', label: 'قيد المراجعة' },
+  { status: 'approved', label: 'مقبولة' },
+  { status: 'completed', label: 'مكتملة' },
+  { status: 'rejected', label: 'مرفوضة' },
+];
+
+const SECTION_TITLES: Record<MerchantNavSection, string> = {
+  overview: 'لوحة تحكم المنشأة',
+  warranties: 'إصدار وإدارة الضمانات',
+  offers: 'إرسال العروض والحملات',
+  customers: 'سجل العملاء',
+  claims: 'المطالبات وخدمة العملاء',
+  branches: 'إدارة الفروع',
+  settings: 'إعدادات المنشأة',
+};
+
+export function MerchantPortalView({
+  session,
+  warranties,
+  claims,
+  offers,
+  branches,
+  settings,
+  onIssueWarranty,
+  onDeleteWarranty,
+  onUpdateClaimStatus,
+  onCreateOffer,
+  onToggleOfferStatus,
+  onDeleteOffer,
+  onAddBranch,
+  onDeleteBranch,
+  onSetMainBranch,
+  onUpdateSession,
+  onUpdateSettings,
+  onSwitchToConsumer,
+  onLogout,
+  onNotify,
+}: MerchantPortalViewProps) {
+  const [activeSection, setActiveSection] = useState<MerchantNavSection>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [claimFilter, setClaimFilter] = useState<ClaimStatusKey | 'all'>('all');
+  const [offerPrefillPhone, setOfferPrefillPhone] = useState('');
+
+  const merchantName = session.merchantName || 'متجر النخبة للإلكترونيات';
+  const merchantCR = session.merchantCR || '4031000000';
+
+  const merchantWarranties = useMemo(
+    () =>
+      warranties
+        .filter((w) => w.store === merchantName)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [warranties, merchantName]
+  );
+
+  const merchantClaims = useMemo(
+    () =>
+      claims
+        .filter((c) => c.store === merchantName)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [claims, merchantName]
+  );
+
+  const filteredClaims = useMemo(() => {
+    if (claimFilter === 'all') return merchantClaims;
+    return merchantClaims.filter((c) => c.status === claimFilter);
+  }, [merchantClaims, claimFilter]);
+
+  const merchantOffers = useMemo(
+    () =>
+      offers
+        .filter((o) => o.merchantName === merchantName)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [offers, merchantName]
+  );
+
+  const merchantBranches = useMemo(
+    () => branches.filter((b) => b.merchantName === merchantName || !b.merchantName),
+    [branches, merchantName]
+  );
+
+  const activeWarrantiesCount = useMemo(
+    () =>
+      merchantWarranties.filter(
+        (w) => getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30).key !== 'expired'
+      ).length,
+    [merchantWarranties, settings.autoNotifyExpiringDays]
+  );
+
+  const totalValue = useMemo(
+    () =>
+      merchantWarranties.reduce((sum, w) => {
+        const parsed = Number.parseFloat(w.price);
+        return Number.isFinite(parsed) && parsed > 0 ? sum + parsed : sum;
+      }, 0),
+    [merchantWarranties]
+  );
+
+  const openClaimsCount = useMemo(
+    () => merchantClaims.filter((c) => c.status === 'under_review').length,
+    [merchantClaims]
+  );
+
+  const activeOffersCount = useMemo(
+    () => merchantOffers.filter((o) => o.status === 'active').length,
+    [merchantOffers]
+  );
+
+  const uniqueCustomersCount = useMemo(
+    () => new Set(merchantWarranties.map((w) => w.consumerPhone).filter(Boolean)).size,
+    [merchantWarranties]
+  );
+
+  const navItems: Array<{
+    id: MerchantNavSection;
+    label: string;
+    icon: typeof LayoutDashboard;
+    count?: number;
+  }> = [
+    { id: 'overview', label: 'لوحة التحكم', icon: LayoutDashboard },
+    {
+      id: 'warranties',
+      label: 'الضمانات الصادرة',
+      icon: ShieldCheck,
+      count: merchantWarranties.length || undefined,
+    },
+    {
+      id: 'offers',
+      label: 'إرسال العروض',
+      icon: Megaphone,
+      count: activeOffersCount || undefined,
+    },
+    {
+      id: 'customers',
+      label: 'سجل العملاء',
+      icon: Users,
+      count: uniqueCustomersCount || undefined,
+    },
+    {
+      id: 'claims',
+      label: 'مطالبات العملاء',
+      icon: ClipboardList,
+      count: openClaimsCount || undefined,
+    },
+    {
+      id: 'branches',
+      label: 'إدارة الفروع',
+      icon: MapPin,
+      count: merchantBranches.length || undefined,
+    },
+    { id: 'settings', label: 'الإعدادات والمنشأة', icon: Settings },
+  ];
+
+  const handleSelectSection = (id: MerchantNavSection) => {
+    setActiveSection(id);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div dir="rtl" className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-[#09291a]/50 backdrop-blur-[1px] lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      {/* Business Portal Sidebar */}
+      <aside
+        aria-label="قائمة بوابة الشركات"
+        className={`fixed inset-y-0 right-0 z-40 flex w-[264px] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
+          mobileMenuOpen ? 'translate-x-0 shadow-2xl' : 'translate-x-full'
+        }`}
+      >
+        <div className="px-4 pt-5 pb-4">
+          <div className="relative rounded-2xl bg-white p-3.5 text-[#0f5132] shadow-sm">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="إغلاق القائمة"
+              className="absolute top-2 left-2 grid h-8 w-8 place-items-center rounded-lg text-[#0f5132]/70 hover:bg-[#e8f5ee] lg:hidden"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <div className="flex items-center gap-2.5">
+              <img
+                src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                alt="شعار ضماني الذكي"
+                className="h-10 w-10 shrink-0 object-contain"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-extrabold text-[#0f5132]">ضماني الذكي</p>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10px] font-bold text-[#198754]">
+                  <Store className="h-2.5 w-2.5" />
+                  <span>بوابة الشركات</span>
+                </span>
+              </div>
+            </div>
+            <p className="mt-2.5 truncate border-t border-[#e8f2ec] pt-2 text-[12px] font-bold text-[#0f2e20]">
+              {merchantName}
+            </p>
+            <p className="font-mono text-[10.5px] text-[#5d786a]" dir="ltr">
+              CR: {merchantCR}
+            </p>
+          </div>
+        </div>
+
+        <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3.5">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => handleSelectSection(item.id)}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-right text-[13.5px] transition-colors ${
+                  active
+                    ? 'bg-white font-bold text-[#0f5132]'
+                    : 'font-medium text-[#d8efe2] hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                <span className="flex items-center gap-3 whitespace-nowrap">
+                  <Icon
+                    className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-[#198754]' : ''}`}
+                  />
+                  <span>{item.label}</span>
+                </span>
+                {typeof item.count === 'number' && (
+                  <span
+                    className={`font-mono text-[11px] tabular-nums ${
+                      active ? 'text-[#0f5132]/75' : 'text-[#b4dcc7]'
+                    }`}
+                  >
+                    {item.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto space-y-2 border-t border-white/15 p-4">
+          <button
+            type="button"
+            onClick={() => onSwitchToConsumer()}
+            className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+          >
+            <User className="h-4 w-4 text-[#198754]" />
+            <span>معاينة حساب المستهلك</span>
+          </button>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white transition-colors hover:bg-white/20"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>تسجيل الخروج</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Wrapper */}
+      <div className="flex min-h-screen flex-col lg:mr-[264px]">
+        {/* Curved emerald topbar */}
+        <header className="sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
+          <div
+            className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
+            aria-hidden="true"
+          />
+          <div className="relative flex h-[72px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="فتح قائمة بوابة الشركات"
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white hover:bg-white/20 lg:hidden"
+              >
+                <Menu className="h-5 w-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="truncate text-[17px] font-extrabold sm:text-[20px]">
+                  {SECTION_TITLES[activeSection]}
+                </h1>
+                <p className="hidden truncate text-[11.5px] text-[#bfe3d0] sm:block">
+                  {merchantName} • الرقم الضريبي:{' '}
+                  <span className="font-mono" dir="ltr">
+                    {settings.vatNumber || 'غير مسجل'}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveSection('offers')}
+                className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white hover:bg-white/20 sm:flex"
+              >
+                <Megaphone className="h-4 w-4 text-[#a7f3d0]" />
+                <span>إرسال عرض</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSwitchToConsumer()}
+                className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+              >
+                <User className="h-4 w-4 text-[#198754]" />
+                <span className="hidden sm:inline">حساب المستهلك</span>
+                <span className="sm:hidden">المستهلك</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="mx-auto w-full max-w-[1260px] flex-1 space-y-5 px-4 py-5 pb-12 sm:px-6 lg:px-8 lg:py-6">
+          {activeSection === 'overview' && (
+            <div className="space-y-5">
+              {/* Executive KPIs */}
+              <section className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('warranties')}
+                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-right transition-all hover:border-[#b7d6c4] sm:p-5"
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[#5d786a]">الضمانات الصادرة</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
+                      <ShieldCheck className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block font-mono text-[28px] font-extrabold text-[#0f5132] tabular-nums">
+                      {merchantWarranties.length}
+                    </span>
+                    <span className="text-[11.5px] text-[#5d786a]">
+                      {activeWarrantiesCount} سارية المفعول
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('customers')}
+                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-right transition-all hover:border-[#b7d6c4] sm:p-5"
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[#5d786a]">المبيعات المضمونة</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                      <Wallet className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block text-[22px] font-extrabold text-[#198754] tabular-nums sm:text-[25px]">
+                      {formatSAR(totalValue)}
+                    </span>
+                    <span className="text-[11.5px] text-[#5d786a]">
+                      {uniqueCustomersCount} عميل مسجّل
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('offers')}
+                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-right transition-all hover:border-[#b7d6c4] sm:p-5"
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[#5d786a]">العروض النشطة</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                      <Megaphone className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block font-mono text-[28px] font-extrabold text-[#0f5132] tabular-nums">
+                      {activeOffersCount}
+                    </span>
+                    <span className="text-[11.5px] text-[#5d786a]">
+                      من إجمالي {merchantOffers.length} عروض
+                    </span>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveSection('claims')}
+                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-right transition-all hover:border-[#b7d6c4] sm:p-5"
+                >
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <span className="text-[12px] font-medium text-[#5d786a]">مطالبات مفتوحة</span>
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff4e6] text-[#e88b32]">
+                      <ClipboardList className="h-5 w-5" />
+                    </span>
+                  </div>
+                  <div>
+                    <span className="block font-mono text-[28px] font-extrabold text-[#c96f18] tabular-nums">
+                      {openClaimsCount}
+                    </span>
+                    <span className="text-[11.5px] text-[#5d786a]">
+                      {merchantBranches.length} فروع متصلة
+                    </span>
+                  </div>
+                </button>
+              </section>
+
+              {/* Quick Actions */}
+              <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
+                <h2 className="mb-3 text-[15px] font-extrabold text-[#0f5132]">إجراءات سريعة</h2>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('warranties')}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-3 text-[13px] font-bold text-white hover:bg-[#146c43]"
+                  >
+                    <PlusCircle className="h-4 w-4" />
+                    <span>إصدار ضمان</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('offers')}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-3 text-[13px] font-bold text-white hover:bg-[#0b3d26]"
+                  >
+                    <Megaphone className="h-4 w-4" />
+                    <span>إرسال عرض</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('branches')}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+                  >
+                    <MapPin className="h-4 w-4 text-[#198754]" />
+                    <span>إدارة الفروع</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveSection('settings')}
+                    className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+                  >
+                    <Settings className="h-4 w-4 text-[#198754]" />
+                    <span>الإعدادات</span>
+                  </button>
+                </div>
+              </section>
+
+              <div className="grid gap-5 lg:grid-cols-2">
+                {/* Recent issued warranties */}
+                <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-extrabold text-[#0f5132]">
+                      أحدث الضمانات الصادرة
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('warranties')}
+                      className="inline-flex items-center gap-1 text-[12px] font-bold text-[#198754] hover:underline"
+                    >
+                      <span>إدارة الكل</span>
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {merchantWarranties.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] p-6 text-center text-[13px] text-[#5d786a]">
+                      لم تصدر أي ضمانات بعد — ابدأ بالضغط على «إصدار ضمان».
+                    </div>
+                  ) : (
+                    <ul className="divide-y divide-[#e8f2ec]">
+                      {merchantWarranties.slice(0, 4).map((w) => (
+                        <li key={w.id} className="flex items-center justify-between gap-3 py-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-bold text-[#0f2e20]">
+                              {w.product}
+                            </p>
+                            <p className="text-[11.5px] text-[#5d786a]">
+                              <span className="font-mono" dir="ltr">
+                                {w.invoice}
+                              </span>{' '}
+                              • العميل: <span dir="ltr">{w.consumerPhone || '—'}</span>
+                            </p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-bold text-[#146c43]">
+                            <BadgeCheck className="h-3 w-3" />
+                            <span>{w.months} ش</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+
+                {/* Active offers snapshot */}
+                <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
+                  <div className="mb-3 flex items-center justify-between gap-2">
+                    <h2 className="text-[15.5px] font-extrabold text-[#0f5132]">
+                      آخر العروض الترويجية
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setActiveSection('offers')}
+                      className="inline-flex items-center gap-1 text-[12px] font-bold text-[#198754] hover:underline"
+                    >
+                      <span>إرسال عرض جديد</span>
+                      <ArrowLeft className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {merchantOffers.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] p-6 text-center text-[13px] text-[#5d786a]">
+                      لا توجد عروض حالياً — أرسل أول عرض لعملائك.
+                    </div>
+                  ) : (
+                    <ul className="space-y-2.5">
+                      {merchantOffers.slice(0, 3).map((offer) => (
+                        <li
+                          key={offer.id}
+                          className="flex items-start justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#fbfefd] p-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-[13.5px] font-bold text-[#0f2e20]">
+                              {offer.title}
+                            </p>
+                            <p className="mt-0.5 flex items-center gap-2 text-[11.5px] text-[#5d786a]">
+                              <span className="inline-flex items-center gap-1 font-mono font-bold text-[#198754]">
+                                <Tag className="h-3 w-3" />
+                                {offer.promoCode}
+                              </span>
+                              <span>حتى {formatArabicDate(offer.validUntil)}</span>
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-lg bg-[#0f5132] px-2 py-1 text-[11px] font-bold text-white">
+                            {offer.discountValue}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              </div>
+            </div>
+          )}
+
+          {activeSection === 'warranties' && (
+            <MerchantWarrantiesTab
+              merchantName={merchantName}
+              warranties={merchantWarranties}
+              branches={merchantBranches}
+              settings={settings}
+              onIssueWarranty={onIssueWarranty}
+              onDeleteWarranty={onDeleteWarranty}
+              onSwitchToConsumer={(phone) => onSwitchToConsumer(phone, 'warranties')}
+              onNotify={onNotify}
+            />
+          )}
+
+          {activeSection === 'offers' && (
+            <MerchantOffersTab
+              merchantName={merchantName}
+              merchantCR={merchantCR}
+              offers={merchantOffers}
+              prefillPhone={offerPrefillPhone}
+              onClearPrefillPhone={() => setOfferPrefillPhone('')}
+              onCreateOffer={onCreateOffer}
+              onToggleOfferStatus={onToggleOfferStatus}
+              onDeleteOffer={onDeleteOffer}
+              onSwitchToConsumerOffers={() => onSwitchToConsumer(undefined, 'offers')}
+              onNotify={onNotify}
+            />
+          )}
+
+          {activeSection === 'customers' && (
+            <MerchantCustomersTab
+              warranties={merchantWarranties}
+              claims={merchantClaims}
+              warningDays={settings.autoNotifyExpiringDays || 30}
+              onSendOfferToPhone={(phone) => {
+                setOfferPrefillPhone(phone);
+                setActiveSection('offers');
+              }}
+              onNotify={onNotify}
+            />
+          )}
+
+          {activeSection === 'claims' && (
+            <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-[17px] font-extrabold text-[#0f5132]">
+                    مطالبات العملاء وخدمة ما بعد البيع
+                  </h2>
+                  <p className="text-[12.5px] text-[#5d786a]">
+                    أي مطالبة يرفعها العميل على منتج صادر من «{merchantName}» تظهر هنا لتحديث حالتها فوراً.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'all' as const, label: 'الكل' },
+                    ...CLAIM_ACTIONS.map((a) => ({ id: a.status, label: a.label })),
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setClaimFilter(f.id)}
+                      className={`min-h-[34px] rounded-lg px-3 text-[12px] font-bold transition-colors ${
+                        claimFilter === f.id
+                          ? 'bg-[#0f5132] text-white'
+                          : 'bg-[#edf6f0] text-[#3f5c4d] hover:bg-[#e0efe6]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {filteredClaims.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
+                  <ClipboardList className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
+                  <p className="text-[14px] font-bold text-[#0f5132]">
+                    لا توجد مطالبات مطابقة حالياً
+                  </p>
+                  <p className="mt-1 text-[12.5px] text-[#5d786a]">
+                    عندما يرفع المستهلك طلب صيانة أو استبدال لمنتج اشتراه من متجرك سيظهر هنا فوراً.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {filteredClaims.map((claim) => {
+                    const st = CLAIM_STATUS_META[claim.status];
+                    return (
+                      <article
+                        key={claim.id}
+                        className="rounded-2xl border border-[#dcebe2] bg-[#fbfefd] p-4"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-[15px] font-extrabold text-[#0f2e20]">
+                                {claim.warrantyProduct}
+                              </h3>
+                              <span className="font-mono text-[11px] text-[#5d786a]" dir="ltr">
+                                {claim.refNumber}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 text-[12px] text-[#5d786a]">
+                              {CLAIM_TYPE_LABELS[claim.type]} • الفاتورة: {claim.invoice || '—'} •
+                              العميل: <span dir="ltr">{claim.contactPhone}</span>
+                            </p>
+                          </div>
+                          <span className={`text-[12.5px] font-bold ${st.colorClass}`}>
+                            {st.label}
+                          </span>
+                        </div>
+
+                        <p className="mt-2.5 rounded-xl border border-[#e5f0ea] bg-white p-3 text-[13px] text-[#284737]">
+                          {claim.issueDescription}
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1.5">
+                            {CLAIM_ACTIONS.map((act) => (
+                              <button
+                                key={act.status}
+                                type="button"
+                                onClick={() => onUpdateClaimStatus(claim.id, act.status)}
+                                className={`min-h-[36px] rounded-lg px-3 text-[12px] font-bold transition-colors ${
+                                  claim.status === act.status
+                                    ? 'bg-[#0f5132] text-white'
+                                    : 'border border-[#dcebe2] bg-white text-[#3f5c4d] hover:bg-[#e8f5ee]'
+                                }`}
+                              >
+                                {act.label}
+                              </button>
+                            ))}
+                          </div>
+                          {claim.contactPhone && (
+                            <a
+                              href={`tel:${claim.contactPhone}`}
+                              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+                            >
+                              <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                              <span>اتصال بالعميل</span>
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeSection === 'branches' && (
+            <MerchantBranchesTab
+              merchantName={merchantName}
+              branches={merchantBranches}
+              onAddBranch={onAddBranch}
+              onDeleteBranch={onDeleteBranch}
+              onSetMainBranch={onSetMainBranch}
+            />
+          )}
+
+          {activeSection === 'settings' && (
+            <MerchantSettingsTab
+              session={session}
+              settings={settings}
+              warranties={merchantWarranties}
+              offers={merchantOffers}
+              branches={merchantBranches}
+              onSaveSession={onUpdateSession}
+              onSaveSettings={onUpdateSettings}
+              onNotify={(msg) => onNotify(msg)}
+            />
+          )}
+        </main>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,415 @@
+import { useState, type FormEvent } from 'react';
+import {
+  Bell,
+  Building2,
+  CheckCircle2,
+  Download,
+  Globe,
+  Mail,
+  MessageCircle,
+  Phone,
+  ReceiptText,
+  ShieldCheck,
+  Store,
+} from 'lucide-react';
+import type {
+  MerchantBranch,
+  MerchantOffer,
+  MerchantSettings,
+  PortalSession,
+  Warranty,
+} from '../../types/warranty';
+import { triggerFileDownload } from '../../utils/storage';
+
+interface MerchantSettingsTabProps {
+  session: PortalSession;
+  settings: MerchantSettings;
+  warranties: Warranty[];
+  offers: MerchantOffer[];
+  branches: MerchantBranch[];
+  onSaveSession: (next: PortalSession) => void;
+  onSaveSettings: (next: MerchantSettings) => void;
+  onNotify: (msg: string) => void;
+}
+
+export function MerchantSettingsTab({
+  session,
+  settings,
+  warranties,
+  offers,
+  branches,
+  onSaveSession,
+  onSaveSettings,
+  onNotify,
+}: MerchantSettingsTabProps) {
+  const [merchantName, setMerchantName] = useState(
+    session.merchantName || 'متجر النخبة للإلكترونيات'
+  );
+  const [merchantCR, setMerchantCR] = useState(session.merchantCR || '4031000000');
+  const [vatNumber, setVatNumber] = useState(settings.vatNumber);
+  const [logoTagline, setLogoTagline] = useState(settings.logoTagline);
+  const [supportPhone, setSupportPhone] = useState(settings.supportPhone || session.phone || '');
+  const [supportEmail, setSupportEmail] = useState(settings.supportEmail || session.email || '');
+  const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
+  const [website, setWebsite] = useState(settings.website);
+
+  const [defaultWarrantyMonths, setDefaultWarrantyMonths] = useState(
+    String(settings.defaultWarrantyMonths)
+  );
+  const [autoReturnWindowDays, setAutoReturnWindowDays] = useState(
+    String(settings.autoReturnWindowDays)
+  );
+  const [autoNotifyExpiringDays, setAutoNotifyExpiringDays] = useState(
+    String(settings.autoNotifyExpiringDays)
+  );
+  const [autoNotifyOnIssue, setAutoNotifyOnIssue] = useState(settings.autoNotifyOnIssue);
+  const [invoicePrefix, setInvoicePrefix] = useState(settings.invoicePrefix);
+  const [receiptFooterNote, setReceiptFooterNote] = useState(settings.receiptFooterNote);
+  const [saved, setSaved] = useState(false);
+
+  const handleSave = (e: FormEvent) => {
+    e.preventDefault();
+    if (!merchantName.trim()) return;
+
+    onSaveSession({
+      ...session,
+      merchantName: merchantName.trim(),
+      merchantCR: merchantCR.trim() || '4031000000',
+      phone: supportPhone.trim(),
+      email: supportEmail.trim() || undefined,
+    });
+
+    onSaveSettings({
+      defaultWarrantyMonths: Math.max(1, Number(defaultWarrantyMonths) || 24),
+      autoReturnWindowDays: Math.max(0, Number(autoReturnWindowDays) || 7),
+      autoNotifyExpiringDays: Math.max(1, Number(autoNotifyExpiringDays) || 30),
+      autoNotifyOnIssue,
+      vatNumber: vatNumber.trim(),
+      invoicePrefix: invoicePrefix.trim() || 'INV-2026-',
+      receiptFooterNote: receiptFooterNote.trim(),
+      supportEmail: supportEmail.trim(),
+      supportPhone: supportPhone.trim(),
+      whatsappNumber: whatsappNumber.trim(),
+      website: website.trim(),
+      logoTagline: logoTagline.trim(),
+    });
+
+    setSaved(true);
+    onNotify('تم حفظ جميع إعدادات المنشأة بنجاح');
+    window.setTimeout(() => setSaved(false), 3000);
+  };
+
+  const handleExportAllJSON = () => {
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      company: {
+        name: merchantName,
+        cr: merchantCR,
+        vatNumber,
+        settings,
+      },
+      branches,
+      warranties,
+      offers,
+    };
+    triggerFileDownload(
+      JSON.stringify(payload, null, 2),
+      `merchant-backup-${Date.now()}.json`,
+      'application/json;charset=utf-8'
+    );
+    onNotify('تم تصدير النسخة الاحتياطية للشركة بنجاح');
+  };
+
+  return (
+    <form onSubmit={handleSave} className="space-y-5">
+      {saved && (
+        <div className="flex items-center gap-2 rounded-xl border border-[#b4dcc7] bg-[#e8f5ee] px-4 py-3 text-[13px] font-bold text-[#0f5132]">
+          <CheckCircle2 className="h-4.5 w-4.5 text-[#198754]" />
+          <span>تم حفظ الإعدادات وتطبيقها على الضمانات الجديدة.</span>
+        </div>
+      )}
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        {/* Identity & ZATCA Info */}
+        <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
+          <div className="mb-4 flex items-center gap-2.5">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
+              <Store className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-extrabold text-[#0f5132]">الهوية والبيانات الضريبية</h2>
+              <p className="text-[12px] text-[#5d786a]">تظهر على بطاقات الضمان والعروض المرسلة</p>
+            </div>
+          </div>
+
+          <div className="space-y-3.5">
+            <div>
+              <label htmlFor="set-name" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                اسم الشركة / المتجر
+              </label>
+              <input
+                id="set-name"
+                type="text"
+                value={merchantName}
+                onChange={(e) => setMerchantName(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="set-cr"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <Building2 className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>السجل التجاري</span>
+                </label>
+                <input
+                  id="set-cr"
+                  type="text"
+                  dir="ltr"
+                  value={merchantCR}
+                  onChange={(e) => setMerchantCR(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="set-vat"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <ReceiptText className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>الرقم الضريبي (ZATCA)</span>
+                </label>
+                <input
+                  id="set-vat"
+                  type="text"
+                  dir="ltr"
+                  value={vatNumber}
+                  onChange={(e) => setVatNumber(e.target.value)}
+                  placeholder="310456789000003"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="set-tagline" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                نبذة / وصف مختصر
+              </label>
+              <input
+                id="set-tagline"
+                type="text"
+                value={logoTagline}
+                onChange={(e) => setLogoTagline(e.target.value)}
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="set-phone"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>هاتف الدعم الفني</span>
+                </label>
+                <input
+                  id="set-phone"
+                  type="tel"
+                  dir="ltr"
+                  value={supportPhone}
+                  onChange={(e) => setSupportPhone(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="set-wa"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <MessageCircle className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>واتساب خدمة العملاء</span>
+                </label>
+                <input
+                  id="set-wa"
+                  type="tel"
+                  dir="ltr"
+                  value={whatsappNumber}
+                  onChange={(e) => setWhatsappNumber(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="set-email"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <Mail className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>البريد الرسمي</span>
+                </label>
+                <input
+                  id="set-email"
+                  type="email"
+                  dir="ltr"
+                  value={supportEmail}
+                  onChange={(e) => setSupportEmail(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="set-web"
+                  className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+                >
+                  <Globe className="h-3.5 w-3.5 text-[#198754]" />
+                  <span>الموقع الإلكتروني</span>
+                </label>
+                <input
+                  id="set-web"
+                  type="url"
+                  dir="ltr"
+                  value={website}
+                  onChange={(e) => setWebsite(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Warranty & Notification Defaults */}
+        <section className="dhamani-card flex flex-col justify-between border border-[#dcebe2] bg-white p-5 sm:p-6">
+          <div className="space-y-3.5">
+            <div className="mb-4 flex items-center gap-2.5">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                <ShieldCheck className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="text-[16px] font-extrabold text-[#0f5132]">إعدادات الضمان والتنبيهات</h2>
+                <p className="text-[12px] text-[#5d786a]">تخصيص القيم الافتراضية عند إصدار ضمان جديد</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label htmlFor="set-months" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
+                  المدة الافتراضية
+                </label>
+                <select
+                  id="set-months"
+                  value={defaultWarrantyMonths}
+                  onChange={(e) => setDefaultWarrantyMonths(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-2.5 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+                >
+                  <option value="12">12 شهراً</option>
+                  <option value="24">24 شهراً</option>
+                  <option value="36">36 شهراً</option>
+                  <option value="60">60 شهراً</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="set-return" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
+                  مهلة الاستبدال (أيام)
+                </label>
+                <input
+                  id="set-return"
+                  type="number"
+                  min="0"
+                  max="90"
+                  value={autoReturnWindowDays}
+                  onChange={(e) => setAutoReturnWindowDays(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+              <div>
+                <label htmlFor="set-warn" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
+                  تنبيه قبل الانتهاء (أيام)
+                </label>
+                <input
+                  id="set-warn"
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={autoNotifyExpiringDays}
+                  onChange={(e) => setAutoNotifyExpiringDays(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="set-prefix" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                بادئة ترقيم الفواتير التلقائي
+              </label>
+              <input
+                id="set-prefix"
+                type="text"
+                dir="ltr"
+                value={invoicePrefix}
+                onChange={(e) => setInvoicePrefix(e.target.value)}
+                placeholder="INV-2026-"
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="set-footer" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                نص تذييل شهادة الضمان
+              </label>
+              <textarea
+                id="set-footer"
+                rows={3}
+                value={receiptFooterNote}
+                onChange={(e) => setReceiptFooterNote(e.target.value)}
+                className="w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 py-2.5 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-3.5">
+              <div className="flex items-center gap-2.5">
+                <Bell className="h-4.5 w-4.5 text-[#198754]" />
+                <div>
+                  <p className="text-[13px] font-bold text-[#0f2e20]">
+                    إشعار العميل تلقائياً عند الإصدار
+                  </p>
+                  <p className="text-[11.5px] text-[#5d786a]">
+                    يظهر تنبيه فوري داخل تطبيق ضماني الذكي فور حفظ الضمان
+                  </p>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={autoNotifyOnIssue}
+                onChange={(e) => setAutoNotifyOnIssue(e.target.checked)}
+                className="h-4.5 w-4.5 accent-[#198754]"
+              />
+            </label>
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e8f2ec] pt-4">
+            <button
+              type="button"
+              onClick={handleExportAllJSON}
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+            >
+              <Download className="h-4 w-4 text-[#198754]" />
+              <span>نسخة احتياطية JSON</span>
+            </button>
+            <button
+              type="submit"
+              className="min-h-[46px] rounded-xl bg-[#0f5132] px-7 text-[14px] font-bold text-white shadow-sm hover:bg-[#0b3d26]"
+            >
+              حفظ جميع الإعدادات
+            </button>
+          </div>
+        </section>
+      </div>
+    </form>
+  );
+}

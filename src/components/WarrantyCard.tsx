@@ -108,6 +108,13 @@ export function WarrantyCard({
           )}
         </div>
 
+        {warranty.issuedByMerchant && (
+          <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-[#c6e6d3] bg-[#edf8f1] px-2.5 py-1.5 text-[11.5px] font-bold text-[#0f5132]">
+            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#198754]" />
+            <span>ضمان رقمي معتمد مُصدر من المتجر</span>
+          </div>
+        )}
+
         {returnInfo.active && (
           <div className="mb-2.5 flex items-center gap-1.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold text-[#146c43]">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" />

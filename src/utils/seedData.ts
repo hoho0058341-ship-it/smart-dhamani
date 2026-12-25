@@ -166,3 +166,84 @@ export function createSeedClaims(): Claim[] {
     },
   ];
 }
+
+export const DEFAULT_MERCHANT_SETTINGS = {
+  defaultWarrantyMonths: 24,
+  autoReturnWindowDays: 7,
+  autoNotifyOnIssue: true,
+  autoNotifyExpiringDays: 30,
+  vatNumber: '310456789000003',
+  invoicePrefix: 'INV-2026-',
+  receiptFooterNote:
+    'يشمل الضمان عيوب التصنيع وفق أنظمة وزارة التجارة السعودية. يرجى إبراز رقم الفاتورة أو البطاقة الرقمية عند الصيانة.',
+  supportEmail: 'warranty@elnokhba.sa',
+  supportPhone: '0114002200',
+  whatsappNumber: '966500112233',
+  website: 'https://elnokhba.sa',
+  logoTagline: 'شريكك المعتمد في الإلكترونيات والأجهزة المنزلية',
+};
+
+export function createSeedBranches(merchantName = 'متجر النخبة للإلكترونيات') {
+  return [
+    {
+      id: 'br-main-1',
+      merchantName,
+      name: 'الفرع الرئيسي — طريق الملك فهد',
+      city: 'الرياض',
+      address: 'حي العليا، طريق الملك فهد، بجوار برج الفيصلية',
+      phone: '0114002200',
+      workingHours: 'يومياً 9:30 صباحاً – 11:00 مساءً',
+      isMain: true,
+    },
+    {
+      id: 'br-2',
+      merchantName,
+      name: 'فرع التحلية',
+      city: 'جدة',
+      address: 'شارع الأمير محمد بن عبدالعزيز (التحلية)',
+      phone: '0126604455',
+      workingHours: 'يومياً 10:00 صباحاً – 11:30 مساءً',
+      isMain: false,
+    },
+  ];
+}
+
+export function createSeedOffers(
+  merchantName = 'متجر النخبة للإلكترونيات',
+  merchantCR = '4031000000'
+) {
+  return [
+    {
+      id: 'offer-seed-1',
+      merchantName,
+      merchantCR,
+      title: 'تمديد ضمان مجاني لمدة سنة إضافية',
+      description:
+        'استفد من تمديد ضمان الأجهزة المنزلية والشاشات لمدة 12 شهراً إضافياً عند تجديد العقد قبل انتهاء ضمانك الحالي.',
+      offerType: 'extended_warranty' as const,
+      discountValue: 'سنة إضافية',
+      promoCode: 'DHAMANI12',
+      targetAudience: 'all' as const,
+      category: 'أجهزة منزلية' as const,
+      validUntil: relativeISO(25),
+      status: 'active' as const,
+      createdAt: relativeISO(-2),
+    },
+    {
+      id: 'offer-seed-2',
+      merchantName,
+      merchantCR,
+      title: 'خصم 15% على الصيانة الوقائية وقطع الغيار',
+      description:
+        'عرض حصري لحاملي الضمان الرقمي في ضماني الذكي يشمل الفحص الفني وتنظيف الأجهزة وقطع الغيار الأصلية.',
+      offerType: 'maintenance' as const,
+      discountValue: '15%',
+      promoCode: 'CARE15',
+      targetAudience: 'expiring_soon' as const,
+      category: 'إلكترونيات' as const,
+      validUntil: relativeISO(18),
+      status: 'active' as const,
+      createdAt: relativeISO(-5),
+    },
+  ];
+}
