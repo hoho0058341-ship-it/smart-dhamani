@@ -363,6 +363,7 @@ export function issueAndSendWarranty(params: {
     claimExpiresAt,
     issuedToAccountId: input.consumerAccountId,
     claimedAt: registered ? new Date().toISOString() : undefined,
+    consumerAcceptanceStatus: 'pending_acceptance',
     createdAt: today,
   };
 
@@ -414,6 +415,9 @@ export function claimIssuedWarrantyByQROrCode(params: {
           ...existing,
           consumerPhone: normalizedPhone || existing.consumerPhone,
           deliveryStatus: 'claimed_via_qr',
+          consumerAcceptanceStatus: 'accepted',
+          consumerRejectionReason: undefined,
+          consumerDecisionAt: nowIso,
           claimedAt: nowIso,
         },
       };
@@ -444,6 +448,8 @@ export function claimIssuedWarrantyByQROrCode(params: {
         issuedByMerchant: true,
         deliveryStatus: 'claimed_via_qr',
         claimCode: decoded.claimCode,
+        consumerAcceptanceStatus: 'accepted',
+        consumerDecisionAt: nowIso,
         claimedAt: nowIso,
         createdAt: getTodayISODate(),
       },
@@ -467,6 +473,9 @@ export function claimIssuedWarrantyByQROrCode(params: {
       ...match,
       consumerPhone: normalizedPhone || match.consumerPhone,
       deliveryStatus: 'claimed_via_qr',
+      consumerAcceptanceStatus: 'accepted',
+      consumerRejectionReason: undefined,
+      consumerDecisionAt: nowIso,
       claimedAt: nowIso,
     },
   };
@@ -495,10 +504,70 @@ export function syncPendingWarrantiesForConsumer(params: {
       normalizePhoneNumber(w.consumerPhone) === normalizedPhone
     ) {
       newlyDeliveredCount += 1;
-      return { ...w, deliveryStatus: 'delivered' as const, claimedAt: nowIso };
+      return {
+        ...w,
+        deliveryStatus: 'delivered' as const,
+        consumerAcceptanceStatus: w.consumerAcceptanceStatus ?? 'pending_acceptance',
+        claimedAt: nowIso,
+      };
     }
     return w;
   });
 
   return { updated, newlyDeliveredCount };
 }
+
+/**
+ * Mark an incoming merchant-issued warranty as accepted & verified by the consumer.
+ *
+ * FIRESTORE REPLACEMENT:
+ *   await updateDoc(doc(db, 'warranties', warranty.id), {
+ *     deliveryStatus: 'delivered',
+ *     consumerAcceptanceStatus: 'accepted',
+ *     consumerRejectionReason: deleteField(),
+ *     consumerDecisionAt: serverTimestamp(),
+ *   });
+ */
+export function acceptIncomingWarranty(warranty: Warranty): Warranty {
+  const nowIso = new Date().toISOString();
+  return {
+    ...warranty,
+    deliveryStatus: 'delivered',
+    verifiedStore: true,
+    consumerAcceptanceStatus: 'accepted',
+    consumerRejectionReason: undefined,
+    consumerDecisionAt: nowIso,
+    claimedAt: warranty.claimedAt || nowIso,
+  };
+}
+
+/**
+ * Record consumer rejection of a mismatched incoming warranty while keeping it
+ * outside active warranties.
+ *
+ * FIRESTORE REPLACEMENT:
+ *   await updateDoc(doc(db, 'warranties', warranty.id), {
+ *     consumerAcceptanceStatus: 'rejected',
+ *     consumerRejectionReason: reason,
+ *     consumerDecisionAt: serverTimestamp(),
+ *   });
+ */
+export function rejectIncomingWarranty(warranty: Warranty, reason: string): Warranty {
+  return {
+    ...warranty,
+    consumerAcceptanceStatus: 'rejected',
+    consumerRejectionReason: reason.trim() || 'غير مطابق للمواصفات',
+    consumerDecisionAt: new Date().toISOString(),
+  };
+}
+
+export function isWarrantyPendingAcceptance(warranty: Warranty): boolean {
+  return Boolean(
+    warranty.issuedByMerchant && warranty.consumerAcceptanceStatus === 'pending_acceptance'
+  );
+}
+
+export function isWarrantyRejectedByConsumer(warranty: Warranty): boolean {
+  return warranty.consumerAcceptanceStatus === 'rejected';
+}
+

@@ -105,9 +105,13 @@ import { MerchantPortalView } from './components/MerchantPortalView';
 import { MinistryReportModal } from './components/MinistryReportModal';
 import { GenerateTransferModal, RedeemTransferModal } from './components/TransferWarrantyModal';
 import { ConsumerQRModal } from './components/ConsumerQRModal';
+import { IncomingWarrantyModal } from './components/IncomingWarrantyModal';
 import {
+  acceptIncomingWarranty,
   claimIssuedWarrantyByQROrCode,
+  isWarrantyPendingAcceptance,
   normalizePhoneNumber,
+  rejectIncomingWarranty,
   syncPendingWarrantiesForConsumer,
 } from './services/warrantyTransferService';
 
@@ -229,6 +233,12 @@ export default function App() {
   const [redeemTransferOpen, setRedeemTransferOpen] = useState(false);
   const [redeemInitialCode, setRedeemInitialCode] = useState('');
   const [consumerQROpen, setConsumerQROpen] = useState(false);
+  const [incomingModalState, setIncomingModalState] = useState<{
+    open: boolean;
+    initialId: string | null;
+  }>({ open: false, initialId: null });
+  const [lastMerchantSession, setLastMerchantSession] = useState<PortalSession | null>(null);
+  const [showRejectedWarranties, setShowRejectedWarranties] = useState(false);
 
   // Print sheet
   const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
@@ -492,20 +502,48 @@ export default function App() {
     [warranties, threshold]
   );
 
+  const activeWarrantiesWithStatus = useMemo(
+    () =>
+      warrantiesWithStatus.filter(
+        (item) => item.warranty.consumerAcceptanceStatus !== 'rejected'
+      ),
+    [warrantiesWithStatus]
+  );
+
+  const rejectedWarrantiesCount = useMemo(
+    () => warranties.filter((w) => w.consumerAcceptanceStatus === 'rejected').length,
+    [warranties]
+  );
+
+  const incomingPendingWarranties = useMemo(() => {
+    const consumerPhoneNorm = normalizePhoneNumber(portalSession?.phone);
+    return warranties.filter((w) => {
+      if (!isWarrantyPendingAcceptance(w)) return false;
+      if (consumerPhoneNorm && w.consumerPhone) {
+        return normalizePhoneNumber(w.consumerPhone) === consumerPhoneNorm;
+      }
+      return true;
+    });
+  }, [warranties, portalSession?.phone]);
+
   const recentItems = useMemo(
     () =>
-      [...warrantiesWithStatus]
+      [...activeWarrantiesWithStatus]
         .sort((a, b) => b.warranty.purchase.localeCompare(a.warranty.purchase))
         .slice(0, 3),
-    [warrantiesWithStatus]
+    [activeWarrantiesWithStatus]
   );
 
   const expiringSoonItems = useMemo(
     () =>
-      warrantiesWithStatus
-        .filter((item) => item.status.key === 'warning')
+      activeWarrantiesWithStatus
+        .filter(
+          (item) =>
+            item.status.key === 'warning' &&
+            item.warranty.consumerAcceptanceStatus !== 'pending_acceptance'
+        )
         .sort((a, b) => a.status.remainDays - b.status.remainDays),
-    [warrantiesWithStatus]
+    [activeWarrantiesWithStatus]
   );
 
   const openClaims = useMemo(
@@ -516,7 +554,26 @@ export default function App() {
   const notificationItems = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
 
-    for (const { warranty, status } of warrantiesWithStatus) {
+    for (const warranty of incomingPendingWarranties) {
+      const id = `incoming:${warranty.id}`;
+      const st = notificationStates[id] ?? {};
+      items.push({
+        id,
+        kind: 'incoming_warranty',
+        title: isEn
+          ? `Incoming Warranty: ${warranty.product}`
+          : `ضمان وارد بانتظار القبول: ${warranty.product}`,
+        subtitle: isEn
+          ? `Sent by ${warranty.store} · Invoice ${warranty.invoice || '—'} — Review & accept or reject`
+          : `مرسل من ${warranty.store} · فاتورة ${warranty.invoice || '—'} — راجع البيانات للقبول أو الرفض`,
+        warrantyId: warranty.id,
+        isRead: Boolean(st.read),
+        isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+      });
+    }
+
+    for (const { warranty, status } of activeWarrantiesWithStatus) {
+      if (warranty.consumerAcceptanceStatus === 'pending_acceptance') continue;
       const returnInfo = getReturnWindowStatus(warranty);
       if (returnInfo.active) {
         const id = `ret:${warranty.id}`;
@@ -612,7 +669,8 @@ export default function App() {
 
     return items;
   }, [
-    warrantiesWithStatus,
+    incomingPendingWarranties,
+    activeWarrantiesWithStatus,
     openClaims,
     offers,
     notificationStates,
@@ -639,7 +697,9 @@ export default function App() {
     const pendingUrgent = notificationItems.filter(
       (item) =>
         !item.isSnoozed &&
-        (item.kind === 'warning' || item.kind === 'return_window') &&
+        (item.kind === 'incoming_warranty' ||
+          item.kind === 'warning' ||
+          item.kind === 'return_window') &&
         alertedMap[item.id] !== todayISO
     );
 
@@ -687,7 +747,15 @@ export default function App() {
   ]);
 
   const filteredWarrantyItems = useMemo(() => {
-    const filtered = filterAndSortWarranties(warranties, {
+    if (showRejectedWarranties) {
+      return warrantiesWithStatus.filter(
+        (item) => item.warranty.consumerAcceptanceStatus === 'rejected'
+      );
+    }
+    const nonRejected = warranties.filter(
+      (w) => w.consumerAcceptanceStatus !== 'rejected'
+    );
+    const filtered = filterAndSortWarranties(nonRejected, {
       query: searchQuery,
       status: statusFilter,
       category: categoryFilter,
@@ -698,7 +766,16 @@ export default function App() {
       warranty,
       status: getWarrantyStatus(warranty, threshold),
     }));
-  }, [warranties, searchQuery, statusFilter, categoryFilter, sortBy, threshold]);
+  }, [
+    showRejectedWarranties,
+    warrantiesWithStatus,
+    warranties,
+    searchQuery,
+    statusFilter,
+    categoryFilter,
+    sortBy,
+    threshold,
+  ]);
 
   const selectedItem = useMemo(
     () => warrantiesWithStatus.find((i) => i.warranty.id === selectedWarrantyId) ?? null,
@@ -1327,6 +1404,7 @@ export default function App() {
     setShowFullAuth(false);
 
     if (session.role === 'merchant') {
+      setLastMerchantSession(null);
       showToast(
         isEn
           ? `Signed into Business Portal: ${session.merchantName}`
@@ -1449,6 +1527,60 @@ export default function App() {
     [portalSession?.phone, profile.phone, warranties, isEn, showToast]
   );
 
+  const handleAcceptIncomingWarranty = useCallback(
+    (warranty: Warranty) => {
+      const accepted = acceptIncomingWarranty(warranty);
+      setWarranties((prev) => prev.map((w) => (w.id === accepted.id ? accepted : w)));
+      setNotificationStates((prev) => ({
+        ...prev,
+        [`incoming:${warranty.id}`]: { read: true },
+      }));
+      setShowRejectedWarranties(false);
+      if (incomingPendingWarranties.length <= 1) {
+        setIncomingModalState({ open: false, initialId: null });
+      }
+      setActiveView('warranties');
+      showToast(
+        isEn
+          ? `Warranty "${warranty.product}" accepted and verified in My Warranties!`
+          : `تم قبول ضمان «${warranty.product}» وتحديث حالته إلى «مقبول وموثّق» في ضماناتي!`
+      );
+    },
+    [incomingPendingWarranties.length, isEn, showToast]
+  );
+
+  const handleRejectIncomingWarranty = useCallback(
+    (warranty: Warranty, reason: string) => {
+      const rejected = rejectIncomingWarranty(warranty, reason);
+      setWarranties((prev) => prev.map((w) => (w.id === rejected.id ? rejected : w)));
+      setNotificationStates((prev) => ({
+        ...prev,
+        [`incoming:${warranty.id}`]: { read: true },
+      }));
+      if (incomingPendingWarranties.length <= 1) {
+        setIncomingModalState({ open: false, initialId: null });
+      }
+      showToast(
+        isEn
+          ? `Warranty rejected (${reason}) and kept outside active warranties.`
+          : `تم رفض الضمان وتسجيل السبب (${reason}) وإبقاؤه خارج الضمانات السارية.`,
+        'error'
+      );
+    },
+    [incomingPendingWarranties.length, isEn, showToast]
+  );
+
+  const handleReturnToMerchant = useCallback(() => {
+    if (!lastMerchantSession) return;
+    setPortalSession(lastMerchantSession);
+    setLastMerchantSession(null);
+    showToast(
+      isEn
+        ? `Returned to Business Portal: ${lastMerchantSession.merchantName || ''}`
+        : `تم الرجوع إلى بوابة التاجر: ${lastMerchantSession.merchantName || ''}`
+    );
+  }, [lastMerchantSession, isEn, showToast]);
+
   const handleCreateOffer = (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => {
     const newOffer: MerchantOffer = {
       ...offer,
@@ -1516,8 +1648,12 @@ export default function App() {
 
   const linkedMerchantWarrantiesCount = useMemo(() => {
     if (!portalSession || portalSession.isGuest || !portalSession.phone) return 0;
+    const normPhone = normalizePhoneNumber(portalSession.phone);
     return warranties.filter(
-      (w) => w.issuedByMerchant && w.consumerPhone === portalSession.phone
+      (w) =>
+        w.issuedByMerchant &&
+        w.consumerAcceptanceStatus !== 'rejected' &&
+        normalizePhoneNumber(w.consumerPhone) === normPhone
     ).length;
   }, [portalSession, warranties]);
 
@@ -1574,6 +1710,13 @@ export default function App() {
               if (synced.newlyDeliveredCount > 0) {
                 setWarranties(synced.updated);
               }
+              const targetNorm = normalizePhoneNumber(targetPhone);
+              const pendingForConsumer = synced.updated.filter(
+                (w) =>
+                  isWarrantyPendingAcceptance(w) &&
+                  (!targetNorm || normalizePhoneNumber(w.consumerPhone) === targetNorm)
+              );
+              setLastMerchantSession(portalSession);
               setPortalSession({
                 role: 'consumer',
                 fullName: profile.name,
@@ -1582,16 +1725,25 @@ export default function App() {
                 rememberMe: true,
                 loggedInAt: new Date().toISOString(),
               });
-              setActiveView(targetView);
-              showToast(
-                targetView === 'offers'
-                  ? isEn
-                    ? 'Switched to Consumer Offers preview'
-                    : 'تم التبديل لمعاينة عروض المتاجر عند المستهلك'
-                  : isEn
-                    ? 'Switched to Consumer account'
-                    : 'تم التبديل إلى حساب المستهلك'
-              );
+              setActiveView(pendingForConsumer.length > 0 && targetView !== 'offers' ? 'dashboard' : targetView);
+              if (pendingForConsumer.length > 0 && targetView !== 'offers') {
+                setIncomingModalState({ open: true, initialId: pendingForConsumer[0].id });
+                showToast(
+                  isEn
+                    ? `New store invoice notification! Review & accept ${pendingForConsumer.length} incoming warranty.`
+                    : `وصل إشعار فاتورة جديدة! لديك ${pendingForConsumer.length} ضمان وارد بانتظار المراجعة والقبول.`
+                );
+              } else {
+                showToast(
+                  targetView === 'offers'
+                    ? isEn
+                      ? 'Switched to Consumer Offers preview'
+                      : 'تم التبديل لمعاينة عروض المتاجر عند المستهلك'
+                    : isEn
+                      ? 'Switched to Consumer account'
+                      : 'تم التبديل إلى حساب المستهلك'
+                );
+              }
             }}
             onLogout={handleLogoutPortal}
             onNotify={showToast}
@@ -1642,6 +1794,8 @@ export default function App() {
             isEditing={Boolean(editingWarrantyId)}
             alertsCount={unreadAlertsCount}
             portalSession={portalSession}
+            canReturnToMerchant={Boolean(lastMerchantSession)}
+            onReturnToMerchant={handleReturnToMerchant}
             onOpenMobileMenu={() => setMobileMenuOpen(true)}
             onOpenNotifications={() => setNotificationsOpen(true)}
             onGoHome={() => handleNavigate('dashboard')}
@@ -1669,8 +1823,17 @@ export default function App() {
               onAddNew={handleOpenAddForm}
               portalSession={portalSession}
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
+              pendingAcceptanceCount={incomingPendingWarranties.length}
               activeOffersCount={activeOffersForConsumerCount}
+              canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}
+              onReviewIncoming={(w) =>
+                setIncomingModalState({
+                  open: true,
+                  initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
+                })
+              }
+              onReturnToMerchant={handleReturnToMerchant}
               onOpenOffers={() => setActiveView('offers')}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
             />
@@ -1725,6 +1888,16 @@ export default function App() {
               onEdit={handleEditWarranty}
               onStartClaim={handleStartClaim}
               onAddNew={handleOpenAddForm}
+              pendingAcceptanceCount={incomingPendingWarranties.length}
+              rejectedCount={rejectedWarrantiesCount}
+              showRejected={showRejectedWarranties}
+              onToggleRejected={() => setShowRejectedWarranties((v) => !v)}
+              onReviewIncoming={(w) =>
+                setIncomingModalState({
+                  open: true,
+                  initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
+                })
+              }
             />
           )}
 
@@ -1879,6 +2052,12 @@ export default function App() {
         }}
         onOpenClaims={() => setActiveView('claims')}
         onOpenOffers={() => setActiveView('offers')}
+        onReviewIncoming={(warrantyId) =>
+          setIncomingModalState({
+            open: true,
+            initialId: warrantyId ?? incomingPendingWarranties[0]?.id ?? null,
+          })
+        }
         onSnooze={handleSnoozeNotification}
         onMarkRead={handleMarkNotificationRead}
         onMarkAllRead={handleMarkAllNotificationsRead}
@@ -1901,6 +2080,18 @@ export default function App() {
         accountId={portalSession.phone ? `usr-${normalizePhoneNumber(portalSession.phone).slice(-6)}` : undefined}
         onClose={() => setConsumerQROpen(false)}
         onNotify={(msg: string) => showToast(msg)}
+      />
+
+      <IncomingWarrantyModal
+        open={incomingModalState.open}
+        warranties={incomingPendingWarranties}
+        initialWarrantyId={incomingModalState.initialId}
+        warningThresholdDays={threshold}
+        canReturnToMerchant={Boolean(lastMerchantSession)}
+        onAccept={handleAcceptIncomingWarranty}
+        onReject={handleRejectIncomingWarranty}
+        onReturnToMerchant={handleReturnToMerchant}
+        onClose={() => setIncomingModalState({ open: false, initialId: null })}
       />
 
       <PortalAuthModal

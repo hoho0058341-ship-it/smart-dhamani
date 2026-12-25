@@ -253,6 +253,37 @@ export function WarrantyDetailModal({
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e8f2ec]">
                 <div className={`h-full rounded-full ${barColor}`} style={{ width: `${status.progress}%` }} />
               </div>
+              {warranty.issuedByMerchant && warranty.consumerAcceptanceStatus && (
+                <div
+                  className={`mt-2.5 flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-[11.5px] font-bold ${
+                    warranty.consumerAcceptanceStatus === 'rejected'
+                      ? 'border-[#f5c2c7] bg-[#fff5f5] text-[#b42318]'
+                      : warranty.consumerAcceptanceStatus === 'pending_acceptance'
+                        ? 'border-[#e8c38e] bg-[#fffaf2] text-[#a5560e]'
+                        : 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                  }`}
+                >
+                  <span>
+                    {warranty.consumerAcceptanceStatus === 'rejected'
+                      ? lang === 'ar'
+                        ? 'مرفوض / غير مطابق'
+                        : 'Rejected / Mismatch'
+                      : warranty.consumerAcceptanceStatus === 'pending_acceptance'
+                        ? lang === 'ar'
+                          ? 'بانتظار القبول'
+                          : 'Pending Acceptance'
+                        : lang === 'ar'
+                          ? 'مقبول وموثّق'
+                          : 'Accepted & Verified'}
+                  </span>
+                  {warranty.consumerAcceptanceStatus === 'rejected' &&
+                    warranty.consumerRejectionReason && (
+                      <span className="font-medium text-[#7a2323]">
+                        — {warranty.consumerRejectionReason}
+                      </span>
+                    )}
+                </div>
+              )}
             </div>
           </div>
 

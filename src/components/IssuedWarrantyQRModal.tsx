@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  ArrowLeft,
+  ArrowRight,
   BadgeCheck,
   Check,
   CheckCircle2,
@@ -9,6 +11,7 @@ import {
   QrCode,
   User,
   X,
+  XCircle,
 } from 'lucide-react';
 import type { Warranty } from '../types/warranty';
 import { useLanguage } from '../i18n';
@@ -30,8 +33,9 @@ export function IssuedWarrantyQRModal({
   onClose,
   onNotify,
 }: IssuedWarrantyQRModalProps) {
-  const { lang, dir, formatDate, formatSAR } = useLanguage();
+  const { lang, dir, isRTL, formatDate, formatSAR } = useLanguage();
   const isEn = lang === 'en';
+  const BackIcon = isRTL ? ArrowRight : ArrowLeft;
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState<'code' | 'qr' | null>(null);
 
@@ -60,8 +64,15 @@ export function IssuedWarrantyQRModal({
 
   if (!isOpen || !warranty) return null;
 
+  const isAccepted = warranty.consumerAcceptanceStatus === 'accepted';
+  const isRejected = warranty.consumerAcceptanceStatus === 'rejected';
+  const isPendingAcceptance =
+    warranty.consumerAcceptanceStatus === 'pending_acceptance' &&
+    warranty.deliveryStatus !== 'pending_claim';
   const isDelivered =
-    warranty.deliveryStatus === 'delivered' || warranty.deliveryStatus === 'claimed_via_qr';
+    isAccepted ||
+    warranty.deliveryStatus === 'delivered' ||
+    warranty.deliveryStatus === 'claimed_via_qr';
 
   const copyValue = async (val: string, field: 'code' | 'qr') => {
     try {
@@ -107,7 +118,7 @@ export function IssuedWarrantyQRModal({
             </span>
             <div>
               <h3 className="text-[16px] font-extrabold">
-                {isEn ? 'Warranty Issued & Ready' : 'تم إصدار الضمان وإرساله'}
+                {isEn ? 'Warranty Issued & Sent' : 'تم إصدار الضمان وإرساله'}
               </h3>
               <p className="text-[11.5px] text-[#bfe3d0]">{warranty.product}</p>
             </div>
@@ -123,28 +134,48 @@ export function IssuedWarrantyQRModal({
         </div>
 
         <div className="space-y-4 p-5">
-          {/* Delivery status banner */}
+          {/* Delivery & acceptance status banner */}
           <div
             className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-[12.5px] font-bold ${
-              isDelivered
-                ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
-                : 'border-[#f2d4ad] bg-[#fffaf2] text-[#8a4508]'
+              isRejected
+                ? 'border-[#f5c2c7] bg-[#fff5f5] text-[#b42318]'
+                : isAccepted
+                  ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                  : isPendingAcceptance
+                    ? 'border-[#f2d4ad] bg-[#fffaf2] text-[#8a4508]'
+                    : isDelivered
+                      ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                      : 'border-[#f2d4ad] bg-[#fffaf2] text-[#8a4508]'
             }`}
           >
-            {isDelivered ? (
+            {isRejected ? (
+              <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#c84b4b]" />
+            ) : isAccepted || (isDelivered && !isPendingAcceptance) ? (
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#198754]" />
             ) : (
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#e88b32]" />
             )}
             <div>
               <p>
-                {isDelivered
+                {isRejected
                   ? isEn
-                    ? 'Delivered directly to the consumer account'
-                    : 'تم التسليم فوراً إلى حساب المستهلك'
-                  : isEn
-                    ? 'Pending — waiting for consumer sign-in with this number'
-                    : 'معلّق — بانتظار تسجيل دخول المستهلك بنفس الرقم'}
+                    ? 'Rejected by customer'
+                    : 'تم رفض الضمان من قِبل العميل'
+                  : isAccepted
+                    ? isEn
+                      ? 'Accepted & verified by the consumer'
+                      : 'مقبول وموثّق من قِبل المستهلك'
+                    : isPendingAcceptance
+                      ? isEn
+                        ? 'Sent — consumer notified & awaiting acceptance'
+                        : 'تم الإرسال — وصل إشعار للمستهلك وبانتظار القبول'
+                      : isDelivered
+                        ? isEn
+                          ? 'Delivered directly to the consumer account'
+                          : 'تم التسليم فوراً إلى حساب المستهلك'
+                        : isEn
+                          ? 'Pending — waiting for consumer sign-in with this number'
+                          : 'معلّق — بانتظار تسجيل دخول المستهلك بنفس الرقم'}
               </p>
               <p className="mt-0.5 font-mono text-[11.5px] opacity-85" dir="ltr">
                 {warranty.consumerPhone}
@@ -222,7 +253,7 @@ export function IssuedWarrantyQRModal({
                 className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#198754] px-3 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
               >
                 <User className="h-4 w-4" />
-                <span>{isEn ? 'Open Consumer View' : 'معاينة بحساب العميل'}</span>
+                <span>{isEn ? 'Review as Consumer' : 'معاينة إشعار العميل'}</span>
               </button>
             )}
             <button
@@ -240,9 +271,10 @@ export function IssuedWarrantyQRModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-[42px] rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[12.5px] font-bold text-[#3f5c4d] hover:bg-[#e8f5ee]"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-[#f7fbf8] px-4 text-[12.5px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
-              {isEn ? 'Done' : 'إغلاق'}
+              <BackIcon className="h-4 w-4 text-[#198754]" />
+              <span>{isEn ? 'Back to Merchant' : 'رجوع للتاجر'}</span>
             </button>
           </div>
         </div>

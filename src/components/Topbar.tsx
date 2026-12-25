@@ -1,4 +1,4 @@
-import { Bell, LogIn, Menu, Store } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, LogIn, Menu, Store } from 'lucide-react';
 import type { NavView, PortalSession } from '../types/warranty';
 import { LanguageToggleButton, useLanguage } from '../i18n';
 
@@ -7,6 +7,8 @@ interface TopbarProps {
   isEditing: boolean;
   alertsCount: number;
   portalSession: PortalSession | null;
+  canReturnToMerchant?: boolean;
+  onReturnToMerchant?: () => void;
   onOpenMobileMenu: () => void;
   onOpenNotifications: () => void;
   onGoHome: () => void;
@@ -18,12 +20,15 @@ export function Topbar({
   isEditing,
   alertsCount,
   portalSession,
+  canReturnToMerchant = false,
+  onReturnToMerchant,
   onOpenMobileMenu,
   onOpenNotifications,
   onGoHome,
   onOpenPortal,
 }: TopbarProps) {
-  const { t, lang } = useLanguage();
+  const { t, lang, isRTL } = useLanguage();
+  const BackIcon = isRTL ? ArrowRight : ArrowLeft;
 
   const viewTitles: Record<NavView, string> = {
     dashboard: t.nav.dashboard,
@@ -120,6 +125,17 @@ export function Topbar({
               <Store className="h-[18px] w-[18px] text-[#a7f3d0]" />
             )}
           </button>
+
+          {canReturnToMerchant && onReturnToMerchant && (
+            <button
+              type="button"
+              onClick={onReturnToMerchant}
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[11.5px] font-extrabold text-[#0f5132] shadow-xs transition-colors hover:bg-[#e8f5ee] sm:px-3 sm:text-[12px]"
+            >
+              <BackIcon className="h-3.5 w-3.5 text-[#198754]" />
+              <span>{lang === 'ar' ? 'رجوع للتاجر' : 'Back to Merchant'}</span>
+            </button>
+          )}
 
           {/* Desktop label button */}
           <button

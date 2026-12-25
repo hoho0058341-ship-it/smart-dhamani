@@ -322,20 +322,25 @@ export function computeDashboardStats(
 
   const categoryMap = new Map<WarrantyCategory, { count: number; value: number }>();
 
+  let countedTotal = 0;
   for (const w of warranties) {
+    if (w.consumerAcceptanceStatus === 'rejected') continue;
+    countedTotal += 1;
     const st = getWarrantyStatus(w, warningThresholdDays, referenceDate);
     const val = Number.parseFloat(w.price);
     const numericVal = Number.isFinite(val) && val > 0 ? val : 0;
     totalPortfolioValue += numericVal;
 
-    if (st.key === 'active') {
-      active += 1;
-      totalProtectedValue += numericVal;
-    } else if (st.key === 'warning') {
-      warning += 1;
-      totalProtectedValue += numericVal;
-    } else {
-      expired += 1;
+    if (w.consumerAcceptanceStatus !== 'pending_acceptance') {
+      if (st.key === 'active') {
+        active += 1;
+        totalProtectedValue += numericVal;
+      } else if (st.key === 'warning') {
+        warning += 1;
+        totalProtectedValue += numericVal;
+      } else {
+        expired += 1;
+      }
     }
 
     const prev = categoryMap.get(w.category) ?? { count: 0, value: 0 };
@@ -345,7 +350,7 @@ export function computeDashboardStats(
     });
   }
 
-  const total = warranties.length;
+  const total = countedTotal;
   const categoryBreakdown = Array.from(categoryMap.entries())
     .map(([category, info]) => ({
       category,

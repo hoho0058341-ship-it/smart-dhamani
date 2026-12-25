@@ -4,6 +4,7 @@ import {
   BadgeCheck,
   Calendar,
   CheckCircle2,
+  Clock,
   FileText,
   RefreshCw,
   ShieldAlert,
@@ -20,6 +21,7 @@ interface WarrantyCardProps {
   status: WarrantyStatusInfo;
   onOpenDetails: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
+  onReviewIncoming?: (warranty: Warranty) => void;
 }
 
 export function WarrantyCard({
@@ -27,6 +29,7 @@ export function WarrantyCard({
   status,
   onOpenDetails,
   onStartClaim,
+  onReviewIncoming,
 }: WarrantyCardProps) {
   const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatInvoiceStatus } =
     useLanguage();
@@ -60,6 +63,11 @@ export function WarrantyCard({
     warranty.verificationStatus === 'verified' ||
     (!isSuspicious && Boolean(warranty.verifiedStore && warranty.vatNumber));
   const lifecycle = warranty.invoiceStatus || 'valid';
+  const isPendingAcceptance =
+    Boolean(warranty.issuedByMerchant) &&
+    warranty.consumerAcceptanceStatus === 'pending_acceptance';
+  const isAccepted = warranty.consumerAcceptanceStatus === 'accepted';
+  const isRejected = warranty.consumerAcceptanceStatus === 'rejected';
 
   return (
     <article className="dhamani-card group flex flex-col overflow-hidden border border-[#e3efe8] bg-white transition-all hover:border-[#b7d6c4]">
@@ -165,13 +173,47 @@ export function WarrantyCard({
         </div>
 
         {warranty.issuedByMerchant && (
-          <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-[#c6e6d3] bg-[#edf8f1] px-2.5 py-1.5 text-[11.5px] font-bold text-[#0f5132]">
-            <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#198754]" />
-            <span>
-              {lang === 'ar'
-                ? 'ضمان رقمي معتمد مُصدر من المتجر'
-                : 'Verified Digital Warranty Issued by Store'}
-            </span>
+          <div
+            className={`mb-2 flex flex-col gap-0.5 rounded-xl border px-2.5 py-1.5 text-[11.5px] font-bold ${
+              isRejected
+                ? 'border-[#f5c2c7] bg-[#fff5f5] text-[#b42318]'
+                : isPendingAcceptance
+                  ? 'border-[#e8c38e] bg-[#fffaf2] text-[#a5560e]'
+                  : 'border-[#c6e6d3] bg-[#edf8f1] text-[#0f5132]'
+            }`}
+          >
+            <div className="flex items-center gap-1.5">
+              {isRejected ? (
+                <XCircle className="h-3.5 w-3.5 shrink-0 text-[#c84b4b]" />
+              ) : isPendingAcceptance ? (
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#c96f18]" />
+              ) : (
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#198754]" />
+              )}
+              <span>
+                {isRejected
+                  ? lang === 'ar'
+                    ? 'مرفوض / غير مطابق'
+                    : 'Rejected / Mismatch'
+                  : isPendingAcceptance
+                    ? lang === 'ar'
+                      ? 'بانتظار القبول — وارد من المتجر'
+                      : 'Pending Acceptance — From Store'
+                    : isAccepted
+                      ? lang === 'ar'
+                        ? 'مقبول وموثّق — مُصدر من المتجر'
+                        : 'Accepted & Verified — Store Issued'
+                      : lang === 'ar'
+                        ? 'ضمان رقمي معتمد مُصدر من المتجر'
+                        : 'Verified Digital Warranty Issued by Store'}
+              </span>
+            </div>
+            {isRejected && warranty.consumerRejectionReason && (
+              <p className="text-[10.5px] font-medium text-[#7a2323]">
+                {lang === 'ar' ? 'السبب: ' : 'Reason: '}
+                {warranty.consumerRejectionReason}
+              </p>
+            )}
           </div>
         )}
 
@@ -227,13 +269,23 @@ export function WarrantyCard({
           >
             {t.warranties.viewDetails}
           </button>
-          <button
-            type="button"
-            onClick={() => onStartClaim(warranty)}
-            className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#198754] px-3 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
-          >
-            {t.warranties.createClaim}
-          </button>
+          {isPendingAcceptance && onReviewIncoming ? (
+            <button
+              type="button"
+              onClick={() => onReviewIncoming(warranty)}
+              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#0f5132] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#0b3e26]"
+            >
+              {lang === 'ar' ? 'مراجعة وقبول' : 'Review & Accept'}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onStartClaim(warranty)}
+              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#198754] px-3 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+            >
+              {t.warranties.createClaim}
+            </button>
+          )}
         </div>
       </div>
     </article>

@@ -1,12 +1,14 @@
 import {
   ArrowLeftRight,
   ChevronDown,
+  Clock,
   Download,
   LayoutGrid,
   List,
   Search,
   ShieldCheck,
   X,
+  XCircle,
 } from 'lucide-react';
 import type {
   ViewMode,
@@ -41,6 +43,11 @@ interface WarrantiesViewProps {
   onEdit: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
   onAddNew: () => void;
+  pendingAcceptanceCount?: number;
+  rejectedCount?: number;
+  showRejected?: boolean;
+  onToggleRejected?: () => void;
+  onReviewIncoming?: (warranty?: Warranty) => void;
 }
 
 export function WarrantiesView({
@@ -63,6 +70,11 @@ export function WarrantiesView({
   onEdit,
   onStartClaim,
   onAddNew,
+  pendingAcceptanceCount = 0,
+  rejectedCount = 0,
+  showRejected = false,
+  onToggleRejected,
+  onReviewIncoming,
 }: WarrantiesViewProps) {
   const { t, lang, formatCategory } = useLanguage();
 
@@ -205,6 +217,57 @@ export function WarrantiesView({
             </button>
           </div>
         </div>
+
+        {pendingAcceptanceCount > 0 && onReviewIncoming && (
+          <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#e8c38e] bg-[#fffaf2] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 text-[12.5px] font-bold text-[#8a4508]">
+              <Clock className="h-4 w-4 shrink-0 text-[#c96f18]" />
+              <span>
+                {lang === 'ar'
+                  ? `لديك ${pendingAcceptanceCount} ضمان وارد من المتاجر بحالة «بانتظار القبول»`
+                  : `You have ${pendingAcceptanceCount} incoming store warranty awaiting acceptance`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onReviewIncoming()}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-[#0f5132] px-3 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-[#8fe4b8]" />
+              <span>{lang === 'ar' ? 'مراجعة وقبول' : 'Review & Accept'}</span>
+            </button>
+          </div>
+        )}
+
+        {rejectedCount > 0 && onToggleRejected && (
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#f2d0d0] bg-[#fff7f7] px-3.5 py-2 text-[12px]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-[#b42318]">
+              <XCircle className="h-4 w-4 shrink-0" />
+              <span>
+                {showRejected
+                  ? lang === 'ar'
+                    ? `عرض الضمانات المرفوضة / غير المطابقة (${rejectedCount})`
+                    : `Showing rejected warranties (${rejectedCount})`
+                  : lang === 'ar'
+                    ? `${rejectedCount} ضمان مرفوض محفوظ خارج الضمانات السارية`
+                    : `${rejectedCount} rejected warranty kept outside active warranties`}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={onToggleRejected}
+              className="rounded-lg border border-[#f2c6c6] bg-white px-2.5 py-1 text-[11.5px] font-bold text-[#b42318] hover:bg-[#fceeee]"
+            >
+              {showRejected
+                ? lang === 'ar'
+                  ? 'العودة للسارية'
+                  : 'Back to Active'
+                : lang === 'ar'
+                  ? 'عرض المرفوضة'
+                  : 'View Rejected'}
+            </button>
+          </div>
+        )}
       </div>
 
       {items.length === 0 ? (
@@ -239,6 +302,7 @@ export function WarrantiesView({
               status={status}
               onOpenDetails={onOpenDetails}
               onStartClaim={onStartClaim}
+              onReviewIncoming={onReviewIncoming ? (w) => onReviewIncoming(w) : undefined}
             />
           ))}
         </div>

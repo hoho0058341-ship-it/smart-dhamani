@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Trash2,
   User,
+  XCircle,
 } from 'lucide-react';
 import type {
   InvoiceLifecycleStatus,
@@ -322,11 +323,38 @@ export function MerchantWarrantiesTab({
   };
 
   const renderDeliveryBadge = (w: Warranty) => {
+    if (w.consumerAcceptanceStatus === 'rejected') {
+      return (
+        <span
+          title={w.consumerRejectionReason}
+          className="inline-flex items-center gap-1 rounded-full bg-[#fceeee] px-2 py-0.5 text-[10.5px] font-bold text-[#b42318]"
+        >
+          <XCircle className="h-3 w-3" />
+          <span>{isEn ? 'Rejected by Customer' : 'مرفوض من العميل'}</span>
+        </span>
+      );
+    }
+    if (w.consumerAcceptanceStatus === 'accepted') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-bold text-[#0f5132]">
+          <CheckCircle2 className="h-3 w-3 text-[#198754]" />
+          <span>{isEn ? 'Accepted & Verified' : 'مقبول وموثّق'}</span>
+        </span>
+      );
+    }
     if (w.deliveryStatus === 'pending_claim') {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-[#fff4e6] px-2 py-0.5 text-[10.5px] font-bold text-[#a5560e]">
           <Clock className="h-3 w-3" />
           <span>{isEn ? 'Pending Sign-up' : 'معلّق / بانتظار التسجيل'}</span>
+        </span>
+      );
+    }
+    if (w.consumerAcceptanceStatus === 'pending_acceptance') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#fff4e6] px-2 py-0.5 text-[10.5px] font-bold text-[#a5560e]">
+          <Clock className="h-3 w-3" />
+          <span>{isEn ? 'Pending Acceptance' : 'بانتظار القبول'}</span>
         </span>
       );
     }
@@ -800,6 +828,15 @@ export function MerchantWarrantiesTab({
                       </span>
                     )}
                   </div>
+
+                  {w.consumerAcceptanceStatus === 'rejected' && w.consumerRejectionReason && (
+                    <div className="mt-2 rounded-lg border border-[#f5c2c7] bg-[#fff5f5] px-2.5 py-1.5 text-[11px] font-bold text-[#b42318]">
+                      {isEn ? 'Rejection reason: ' : 'سبب رفض العميل: '}
+                      <span className="font-medium text-[#7a2323]">
+                        {w.consumerRejectionReason}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="mt-2.5 grid grid-cols-1 gap-1 text-[12px] text-[#5d786a] sm:grid-cols-2">
                     <div className="flex items-center gap-1.5">

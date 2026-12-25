@@ -209,6 +209,12 @@ export interface Warranty {
   issuedToAccountId?: string;
   /** ISO timestamp when pending warranty was delivered or claimed */
   claimedAt?: string;
+  /** Consumer acceptance state for merchant-issued warranties */
+  consumerAcceptanceStatus?: 'pending_acceptance' | 'accepted' | 'rejected';
+  /** Recorded reason when a consumer rejects a mismatched warranty */
+  consumerRejectionReason?: string;
+  /** ISO timestamp when consumer accepted or rejected the incoming warranty */
+  consumerDecisionAt?: string;
   /** Optional 15-digit VAT number from ZATCA QR or manual entry */
   vatNumber?: string;
   /** Optional invoice timestamp (ISO/time string) */
@@ -289,8 +295,8 @@ export interface NotificationState {
 }
 
 export interface NotificationItem {
-  id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>, offer:<id>
-  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer';
+  id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>, offer:<id>, incoming:<id>
+  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer' | 'incoming_warranty';
   title: string;
   subtitle: string;
   warrantyId?: string;

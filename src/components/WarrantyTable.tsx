@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BadgeCheck,
   CheckCircle2,
+  Clock,
   Eye,
   FilePlus2,
   Pencil,
@@ -111,6 +112,26 @@ export function WarrantyTable({
                         {lifecycle && lifecycle !== 'valid' && (
                           <span className="rounded bg-[#fff4e6] px-1.5 py-0.5 text-[10px] font-bold text-[#a5560e]">
                             {formatInvoiceStatus(lifecycle)}
+                          </span>
+                        )}
+                        {warranty.issuedByMerchant &&
+                          warranty.consumerAcceptanceStatus === 'pending_acceptance' && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#fff0d9] px-1.5 py-0.5 text-[10px] font-extrabold text-[#a5560e]">
+                              <Clock className="h-2.5 w-2.5" />
+                              <span>{isEn ? 'Pending Acceptance' : 'بانتظار القبول'}</span>
+                            </span>
+                          )}
+                        {warranty.issuedByMerchant &&
+                          warranty.consumerAcceptanceStatus === 'accepted' && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0f5132]">
+                              <CheckCircle2 className="h-2.5 w-2.5 text-[#198754]" />
+                              <span>{isEn ? 'Accepted & Verified' : 'مقبول وموثّق'}</span>
+                            </span>
+                          )}
+                        {warranty.consumerAcceptanceStatus === 'rejected' && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#fceeee] px-1.5 py-0.5 text-[10px] font-extrabold text-[#b42318]">
+                            <XCircle className="h-2.5 w-2.5" />
+                            <span>{isEn ? 'Rejected' : 'مرفوض'}</span>
                           </span>
                         )}
                       </span>

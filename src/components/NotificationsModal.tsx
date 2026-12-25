@@ -8,6 +8,7 @@ import {
   FileText,
   Megaphone,
   RefreshCw,
+  ShieldCheck,
   X,
   XCircle,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ interface NotificationsModalProps {
   onStartClaimForWarranty: (warrantyId: string) => void;
   onOpenClaims: () => void;
   onOpenOffers?: () => void;
+  onReviewIncoming?: (warrantyId?: string) => void;
   onSnooze: (notificationId: string) => void;
   onMarkRead: (notificationId: string) => void;
   onMarkAllRead: () => void;
@@ -35,6 +37,7 @@ export function NotificationsModal({
   onStartClaimForWarranty,
   onOpenClaims,
   onOpenOffers,
+  onReviewIncoming,
   onSnooze,
   onMarkRead,
   onMarkAllRead,
@@ -118,31 +121,37 @@ export function NotificationsModal({
             <ul className="space-y-2.5">
               {visibleItems.map((item) => {
                 const style =
-                  item.kind === 'warning'
-                    ? { bg: 'bg-[#fff4e6]', text: 'text-[#e88b32]', Icon: AlertTriangle }
-                    : item.kind === 'expired'
-                      ? { bg: 'bg-[#fceeee]', text: 'text-[#c84b4b]', Icon: XCircle }
-                    : item.kind === 'return_window'
-                      ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
-                      : item.kind === 'offer'
-                        ? { bg: 'bg-[#e6f5ed]', text: 'text-[#0f5132]', Icon: Megaphone }
-                        : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f5132]', Icon: FileText };
+                  item.kind === 'incoming_warranty'
+                    ? { bg: 'bg-[#fff4e6]', text: 'text-[#c96f18]', Icon: ShieldCheck }
+                    : item.kind === 'warning'
+                      ? { bg: 'bg-[#fff4e6]', text: 'text-[#e88b32]', Icon: AlertTriangle }
+                      : item.kind === 'expired'
+                        ? { bg: 'bg-[#fceeee]', text: 'text-[#c84b4b]', Icon: XCircle }
+                      : item.kind === 'return_window'
+                        ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
+                        : item.kind === 'offer'
+                          ? { bg: 'bg-[#e6f5ed]', text: 'text-[#0f5132]', Icon: Megaphone }
+                          : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f5132]', Icon: FileText };
                 const Icon = style.Icon;
+                const isIncoming = item.kind === 'incoming_warranty';
 
                 return (
                   <li
                     key={item.id}
                     className={`rounded-xl border p-3.5 transition-colors ${
-                      item.isRead
-                        ? 'border-[#e8f2ec] bg-[#fafdfb] opacity-80'
-                        : 'border-[#dcebe2] bg-white'
+                      isIncoming
+                        ? 'border-[#e8c38e] bg-[#fffaf2]'
+                        : item.isRead
+                          ? 'border-[#e8f2ec] bg-[#fafdfb] opacity-80'
+                          : 'border-[#dcebe2] bg-white'
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => {
                         onClose();
-                        if (item.kind === 'offer') onOpenOffers?.();
+                        if (isIncoming && onReviewIncoming) onReviewIncoming(item.warrantyId);
+                        else if (item.kind === 'offer') onOpenOffers?.();
                         else if (item.warrantyId) onSelectWarranty(item.warrantyId);
                         else onOpenClaims();
                       }}
@@ -154,8 +163,16 @@ export function NotificationsModal({
                         <Icon className="h-4 w-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-bold text-[#0f5132]">
-                          {item.title}
+                        <span className="flex flex-wrap items-center gap-1.5">
+                          <span className="truncate text-[13px] font-bold text-[#0f5132]">
+                            {item.title}
+                          </span>
+                          {isIncoming && (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0d9] px-2 py-0.5 text-[10px] font-extrabold text-[#a5560e]">
+                              <Clock className="h-2.5 w-2.5" />
+                              <span>{isEn ? 'Pending Acceptance' : 'بانتظار القبول'}</span>
+                            </span>
+                          )}
                         </span>
                         <span className="mt-0.5 block text-[12px] text-[#3f5c4d]">
                           {item.subtitle}
@@ -164,18 +181,32 @@ export function NotificationsModal({
                     </button>
 
                     <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-[#eff5f1] pt-2.5">
-                      {item.warrantyId && (
+                      {isIncoming && onReviewIncoming ? (
                         <button
                           type="button"
                           onClick={() => {
                             onClose();
-                            onStartClaimForWarranty(item.warrantyId!);
+                            onReviewIncoming(item.warrantyId);
                           }}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-semibold text-white hover:bg-[#146c43]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0f5132] px-3.5 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
                         >
-                          <FilePlus2 className="h-3.5 w-3.5" />
-                          <span>{t.warranties.createClaim}</span>
+                          <ShieldCheck className="h-3.5 w-3.5 text-[#8fe4b8]" />
+                          <span>{isEn ? 'Review & Accept' : 'مراجعة وقبول'}</span>
                         </button>
+                      ) : (
+                        item.warrantyId && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onClose();
+                              onStartClaimForWarranty(item.warrantyId!);
+                            }}
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-semibold text-white hover:bg-[#146c43]"
+                          >
+                            <FilePlus2 className="h-3.5 w-3.5" />
+                            <span>{t.warranties.createClaim}</span>
+                          </button>
+                        )
                       )}
 
                       <button
