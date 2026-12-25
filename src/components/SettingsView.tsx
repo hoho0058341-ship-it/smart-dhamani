@@ -3,11 +3,9 @@ import type { ChangeEvent, FormEvent } from 'react';
 import {
   BellRing,
   Download,
-  FileCode2,
   Globe,
   QrCode,
   RotateCcw,
-  Share2,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -53,55 +51,6 @@ export function SettingsView({
   const [permissionState, setPermissionState] = useState<string>(() =>
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
-  const [downloadingCode, setDownloadingCode] = useState(false);
-
-  const handleDownloadSourceFile = async (
-    filename: 'damani-smart-full-code.txt' | 'damani-smart-project.zip',
-    shareMode = false
-  ) => {
-    setDownloadingCode(true);
-    try {
-      const url = `${import.meta.env.BASE_URL}${filename}`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error('File not found');
-      const blob = await res.blob();
-      const mimeType =
-        filename.endsWith('.txt') ? 'text/plain;charset=utf-8' : 'application/zip';
-      const typedBlob = new Blob([blob], { type: mimeType });
-
-      if (shareMode && typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        const file = new File([typedBlob], filename, { type: mimeType });
-        if (!navigator.canShare || navigator.canShare({ files: [file] })) {
-          await navigator.share({ title: filename, files: [file] });
-          return;
-        }
-      }
-
-      const objectUrl = URL.createObjectURL(typedBlob);
-      const a = document.createElement('a');
-      a.href = objectUrl;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
-      onNotify(
-        lang === 'ar'
-          ? `تم بدء تحميل الملف: ${filename}`
-          : `Started downloading: ${filename}`
-      );
-    } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') return;
-      onNotify(
-        lang === 'ar'
-          ? 'تعذر تحميل الملف حالياً، جرّب زر المشاركة أو افتح النسخة داخل التطبيق.'
-          : 'Could not download file right now. Try the Share button instead.',
-        'error'
-      );
-    } finally {
-      setDownloadingCode(false);
-    }
-  };
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -510,62 +459,6 @@ export function SettingsView({
               <Upload className="h-4 w-4 text-[#3f5c4d]" />
               <span>{t.settings.importBackup}</span>
             </button>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-[#b7dcc6] bg-[#f4faf6] p-5 shadow-xs sm:p-6">
-          <div className="flex items-start gap-2.5">
-            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
-              <FileCode2 className="h-4.5 w-4.5 text-[#8fe4b8]" />
-            </span>
-            <div>
-              <h3 className="text-[14px] font-extrabold text-[#0f5132]">
-                {lang === 'ar' ? 'تصدير كود التطبيق الكامل' : 'Export Full Source Code'}
-              </h3>
-              <p className="mt-0.5 text-[12px] leading-relaxed text-[#4f6d5e]">
-                {lang === 'ar'
-                  ? 'حمّل كامل كود التطبيق مباشرة إلى جوالك أو جهازك بدون تحويل خارجي.'
-                  : 'Download the full application source directly to your device.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-2">
-            <button
-              type="button"
-              disabled={downloadingCode}
-              onClick={() => void handleDownloadSourceFile('damani-smart-full-code.txt', false)}
-              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#0b3e26] disabled:opacity-60"
-            >
-              <Download className="h-4 w-4 text-[#8fe4b8]" />
-              <span>
-                {lang === 'ar'
-                  ? 'تحميل الكود كنص واحد (.txt)'
-                  : 'Download Full Code (.txt)'}
-              </span>
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={downloadingCode}
-                onClick={() => void handleDownloadSourceFile('damani-smart-full-code.txt', true)}
-                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-60"
-              >
-                <Share2 className="h-3.5 w-3.5 text-[#198754]" />
-                <span>{lang === 'ar' ? 'حفظ / مشاركة' : 'Save / Share'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={downloadingCode}
-                onClick={() => void handleDownloadSourceFile('damani-smart-project.zip', false)}
-                className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-60"
-              >
-                <Download className="h-3.5 w-3.5 text-[#198754]" />
-                <span>{lang === 'ar' ? 'أرشيف المشروع (.zip)' : 'Project Archive (.zip)'}</span>
-              </button>
-            </div>
           </div>
         </section>
 
