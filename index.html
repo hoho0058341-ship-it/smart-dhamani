@@ -1,43 +1,133 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
-  <head>
-    <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
-    />
-    <title>ضماني الذكي | Smart Dhamani</title>
-    <meta
-      name="description"
-      content="منصة احترافية لإدارة ضمانات الأجهزة والفواتير، المسح الضوئي لرمز ZATCA، تتبع مواعيد الانتهاء، وحماية حقوق المستهلك."
-    />
-    <meta name="theme-color" content="#0f5132" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="ضماني الذكي" />
-    <meta property="og:title" content="ضماني الذكي | Smart Dhamani" />
-    <meta
-      property="og:description"
-      content="منصة احترافية لإدارة ضمانات الأجهزة والفواتير، المسح الضوئي لرمز ZATCA، تتبع مواعيد الانتهاء، وحماية حقوق المستهلك."
-    />
-    <meta property="og:type" content="website" />
-    <meta property="og:image" content="%BASE_URL%icon-512.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="%BASE_URL%icon-512.png" />
-    <link rel="manifest" href="%BASE_URL%manifest.json" />
-    <link rel="icon" type="image/png" sizes="32x32" href="%BASE_URL%favicon-32.png" />
-    <link rel="icon" type="image/png" sizes="64x64" href="%BASE_URL%favicon-64.png" />
-    <link rel="apple-touch-icon" sizes="180x180" href="%BASE_URL%apple-touch-icon.png" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Tajawal:wght@400;500;700;800&display=swap"
-      rel="stylesheet"
-    />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ضماني الذكي</title>
+  <style>
+    :root{--bg:#f4f7f5;--card:#fff;--ink:#0f241b;--muted:#566b61;--g:#0f766e;--gd:#0b5953;--gs:#e6f4f1;--bd:#d7e3dd;--bad:#b91c1c;--badb:#fee2e2;--warn:#b45309;--warnb:#fef3c7}
+    *{box-sizing:border-box}body{margin:0;font-family:system-ui,Tahoma,sans-serif;background:var(--bg);color:var(--ink)}
+    header{background:linear-gradient(135deg,var(--gd),var(--g));color:#fff;padding:14px}
+    .wrap{max-width:900px;margin:0 auto;padding:14px}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+    .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+    button,a.btn{border:0;border-radius:9px;padding:9px 12px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none}
+    .p{background:var(--g);color:#fff}.s{background:var(--gs);color:var(--gd)}.d{background:var(--badb);color:var(--bad)}
+    .o{background:transparent;border:1px solid rgba(255,255,255,.4);color:#fff}
+    .grid{display:grid;grid-template-columns:1fr 1.2fr;gap:14px}@media(max-width:780px){.grid{grid-template-columns:1fr}}
+    .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px}
+    .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}@media(max-width:600px){.stats{grid-template-columns:repeat(2,1fr)}}
+    .stat{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px}.stat b{display:block;font-size:1.2rem;color:var(--gd)}
+    label{display:block;font-size:.85rem;margin-top:8px;font-weight:600}
+    input,select{width:100%;padding:9px;border:1px solid var(--bd);border-radius:9px;margin-top:4px;font:inherit}
+    .item{border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px;background:#fcfefd}
+    .badge{font-size:.75rem;padding:2px 8px;border-radius:99px;font-weight:700}
+    .ok{background:var(--gs);color:var(--gd)}.soon{background:var(--warnb);color:var(--warn)}.exp{background:var(--badb);color:var(--bad)}
+    .meta{color:var(--muted);font-size:.82rem;margin-top:4px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap top">
+      <strong>ضماني الذكي</strong>
+      <div class="btns" style="margin:0">
+        <a class="btn s" href="tel:1900">بلاغ 1900</a>
+        <button class="o" onclick="exportJson()">تصدير</button>
+        <button class="o" onclick="importInput.click()">استيراد</button>
+        <input id="importInput" type="file" accept="application/json" hidden onchange="importJson(event)" />
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="stats" id="stats"></section>
+    <div class="grid">
+      <section class="card">
+        <h3>إضافة ضمان</h3>
+        <form id="f" onsubmit="addItem(event)">
+          <label>المنتج<input id="product" required /></label>
+          <label>المتجر<input id="store" required /></label>
+          <label>تاريخ الشراء<input id="buyDate" type="date" required /></label>
+          <label>المدة (بالأشهر)<input id="months" type="number" min="1" max="120" value="24" required /></label>
+          <label>رمز الفاتورة / QR<input id="code" placeholder="اختياري" /></label>
+          <div class="btns">
+            <button class="p" type="submit">حفظ</button>
+            <button class="s" type="button" onclick="code.value='DHM-'+Math.floor(1e5+Math.random()*9e5)">رمز تجريبي</button>
+          </div>
+        </form>
+      </section>
+      <section class="card">
+        <h3>السجل</h3>
+        <div class="btns" style="margin:0 0 10px">
+          <input id="q" placeholder="بحث..." oninput="render()" style="margin:0;flex:1" />
+          <select id="flt" onchange="render()" style="margin:0;width:auto">
+            <option value="all">الكل</option><option value="ok">ساري</option><option value="soon">قريب</option><option value="exp">منتهي</option>
+          </select>
+        </div>
+        <div id="list"></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const KEY = "smart_dhamani_items_v1";
+    const esc = s => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+    const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "[]"); } catch { return []; } };
+    const save = x => localStorage.setItem(KEY, JSON.stringify(x));
+    buyDate.value = new Date().toISOString().slice(0, 10);
+
+    function addItem(e) {
+      e.preventDefault();
+      const items = load();
+      items.unshift({ id:"w"+Date.now(), product:product.value.trim(), store:store.value.trim(), buyDate:buyDate.value, months:+months.value, code:code.value.trim(), accepted:false });
+      save(items); f.reset(); buyDate.value = new Date().toISOString().slice(0,10); months.value = 24; render();
+    }
+    const toggleAcc = id => { save(load().map(x => x.id===id ? {...x, accepted:!x.accepted} : x)); render(); };
+    const delItem = id => { save(load().filter(x => x.id!==id)); render(); };
+
+    function exportJson() {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 2)], {type:"application/json"}));
+      a.download = "dhamani-backup.json"; a.click();
+    }
+    function importJson(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const r = new FileReader();
+      r.onload = () => { try { const arr = JSON.parse(r.result); if (Array.isArray(arr)) { save([...arr, ...load()]); render(); } } catch { alert("ملف غير صالح"); } };
+      r.readAsText(file); e.target.value = "";
+    }
+
+    function statusOf(buyDate, months) {
+      const exp = new Date(buyDate + "T00:00:00"); exp.setMonth(exp.getMonth() + (+months || 0));
+      const days = Math.ceil((exp - new Date()) / 864e5);
+      if (days < 0) return ["exp", "منتهي", exp];
+      if (days <= 30) return ["soon", `ينتهي خلال ${days} يوم`, exp];
+      return ["ok", `ساري (${days} يوم)`, exp];
+    }
+
+    function render() {
+      const items = load().map(x => ({...x, st: statusOf(x.buyDate, x.months)}));
+      stats.innerHTML = `
+        <div class="stat"><b>${items.length}</b><span>الإجمالي</span></div>
+        <div class="stat"><b>${items.filter(x=>x.st[0]==="ok").length}</b><span>ساري</span></div>
+        <div class="stat"><b>${items.filter(x=>x.st[0]==="soon").length}</b><span>ينتهي قريباً</span></div>
+        <div class="stat"><b>${items.filter(x=>x.st[0]==="exp").length}</b><span>منتهي</span></div>`;
+      const term = q.value.trim().toLowerCase(), mode = flt.value;
+      const rows = items.filter(x => (mode==="all" || x.st[0]===mode) && (!term || `${x.product} ${x.store} ${x.code}`.toLowerCase().includes(term)));
+      list.innerHTML = rows.length ? rows.map(x => `
+        <div class="item">
+          <div style="display:flex;justify-content:space-between;gap:8px">
+            <strong>${esc(x.product)}</strong><span class="badge ${x.st[0]}">${x.st[1]}</span>
+          </div>
+          <div class="meta">${esc(x.store)} • انتهاء: ${x.st[2].toISOString().slice(0,10)} ${x.code ? "• "+esc(x.code) : ""}</div>
+          <div class="meta">الحالة: ${x.accepted ? "معتمد" : "بانتظار الاعتماد"}</div>
+          <div class="btns">
+            <button class="s" onclick="toggleAcc('${x.id}')">${x.accepted ? "إلغاء الاعتماد" : "اعتماد"}</button>
+            <button class="d" onclick="delItem('${x.id}')">حذف</button>
+          </div>
+        </div>`).join("") : `<p class="meta">لا توجد عناصر.</p>`;
+    }
+    render();
+  </script>
+</body>
 </html>
