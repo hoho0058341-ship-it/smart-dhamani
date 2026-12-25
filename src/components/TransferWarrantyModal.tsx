@@ -1,0 +1,314 @@
+import React, { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
+import { ArrowLeftRight, Check, Copy, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import type { PendingTransferRecord, Warranty } from '../types/warranty';
+import { computeInvoiceFingerprint, encodeTransferQRPayload } from '../utils/zatcaDecoder';
+import { useLanguage } from '../i18n';
+
+interface GenerateTransferModalProps {
+  isOpen: boolean;
+  warranty: Warranty | null;
+  transferRecord: PendingTransferRecord | null;
+  onRegenerate: (warranty: Warranty) => void;
+  onClose: () => void;
+  onCopied?: () => void;
+}
+
+export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
+  isOpen,
+  warranty,
+  transferRecord,
+  onRegenerate,
+  onClose,
+  onCopied,
+}) => {
+  const { t, formatDate } = useLanguage();
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !warranty || !transferRecord) {
+      setQrDataUrl('');
+      return;
+    }
+    const fp =
+      transferRecord.originalInvoiceFingerprint ||
+      warranty.invoiceFingerprint ||
+      computeInvoiceFingerprint({
+        vatNumber: warranty.vatNumber,
+        store: warranty.store,
+        invoice: warranty.invoice,
+        purchase: warranty.purchase,
+      });
+
+    const payload = encodeTransferQRPayload({
+      code: transferRecord.code,
+      product: warranty.product,
+      store: warranty.store,
+      invoice: warranty.invoice,
+      vatNumber: warranty.vatNumber,
+      fp,
+      exp: transferRecord.expiresAt,
+    });
+
+    let active = true;
+    QRCode.toDataURL(payload, {
+      width: 240,
+      margin: 2,
+      color: { dark: '#0f5132', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (active) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrDataUrl('');
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isOpen, warranty, transferRecord]);
+
+  if (!isOpen || !warranty || !transferRecord) return null;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(transferRecord.code);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = transferRecord.code;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+    }
+    setCopied(true);
+    onCopied?.();
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f2e20]/55 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.transfer.modalTitle}
+    >
+      <div className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <ArrowLeftRight className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-base font-extrabold">{t.transfer.modalTitle}</h3>
+              <p className="mt-0.5 text-xs text-white/80">{warranty.product}</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.nav.close}
+            className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4 p-5 text-center">
+          <p className="text-xs leading-relaxed text-[#3f5c4d]">{t.transfer.modalSubtitle}</p>
+
+          <div className="mx-auto flex h-56 w-56 items-center justify-center rounded-2xl border-2 border-[#dcebe2] bg-[#f7fbf8] p-3">
+            {qrDataUrl ? (
+              <img src={qrDataUrl} alt={transferRecord.code} className="h-full w-full rounded-xl object-contain" />
+            ) : (
+              <QrCode className="h-16 w-16 text-[#198754]" />
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-[#dcebe2] bg-[#f4faf6] p-3">
+            <span className="block text-[11px] font-bold text-[#5d786a]">{t.transfer.codeLabel}</span>
+            <div className="mt-1 flex items-center justify-center gap-2">
+              <span dir="ltr" className="font-mono text-base font-extrabold tracking-wide text-[#0f5132]">
+                {transferRecord.code}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0f5132] px-2.5 py-1 text-xs font-bold text-white transition hover:bg-[#0b3d26]"
+              >
+                {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                <span>{copied ? t.nav.copied : t.nav.copy}</span>
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#5d786a]">
+              {t.transfer.expiresLabel}: {formatDate(transferRecord.expiresAt.slice(0, 10))}
+            </p>
+          </div>
+
+          <div className="flex items-start gap-2 rounded-xl border border-[#c2dccd] bg-[#e8f5ee]/60 p-3 text-start text-xs text-[#0f5132]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
+            <div>
+              <span className="font-bold">{t.transfer.originalFp}: </span>
+              <span dir="ltr" className="break-all font-mono text-[11px]">
+                {transferRecord.originalInvoiceFingerprint || warranty.invoice}
+              </span>
+            </div>
+          </div>
+
+          <p className="text-[11px] leading-relaxed text-[#5d786a]">{t.transfer.scanHint}</p>
+
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => onRegenerate(warranty)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-xs font-bold text-[#0f5132] transition hover:bg-[#f4faf6]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>{t.transfer.generateNew}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl bg-[#198754] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#146c43]"
+            >
+              {t.nav.close}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface RedeemTransferModalProps {
+  isOpen: boolean;
+  initialCode?: string;
+  onClaim: (code: string, newOwnerName?: string) => { ok: boolean; error?: string };
+  onClose: () => void;
+}
+
+export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
+  isOpen,
+  initialCode = '',
+  onClaim,
+  onClose,
+}) => {
+  const { t } = useLanguage();
+  const [code, setCode] = useState(initialCode);
+  const [newOwner, setNewOwner] = useState('');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setCode(initialCode);
+      setError('');
+    }
+  }, [isOpen, initialCode]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = code.trim();
+    if (!cleaned) {
+      setError(t.transfer.redeemErrorEmpty);
+      return;
+    }
+    const res = onClaim(cleaned, newOwner.trim() || undefined);
+    if (!res.ok) {
+      setError(res.error || t.transfer.redeemErrorNotFound);
+      return;
+    }
+    setCode('');
+    setNewOwner('');
+    setError('');
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f2e20]/55 p-4 backdrop-blur-[2px]"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t.transfer.redeemTitle}
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl"
+      >
+        <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <ArrowLeftRight className="h-5 w-5" />
+            </span>
+            <div>
+              <h3 className="text-base font-extrabold">{t.transfer.redeemTitle}</h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t.nav.close}
+            className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <div className="space-y-4 p-5">
+          <p className="text-xs leading-relaxed text-[#3f5c4d]">{t.transfer.redeemSubtitle}</p>
+
+          <div>
+            <label className="mb-1 block text-xs font-bold text-[#3f5c4d]">
+              {t.transfer.codeLabel}
+            </label>
+            <input
+              type="text"
+              dir="ltr"
+              value={code}
+              onChange={(e) => {
+                setCode(e.target.value);
+                setError('');
+              }}
+              placeholder={t.transfer.redeemPlaceholder}
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 font-mono text-sm font-bold text-[#0f5132] focus:border-[#198754] focus:bg-white"
+            />
+          </div>
+
+          <div>
+            <input
+              type="text"
+              value={newOwner}
+              onChange={(e) => setNewOwner(e.target.value)}
+              placeholder={t.transfer.newOwnerPlaceholder}
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+            />
+          </div>
+
+          {error && (
+            <div className="rounded-xl border border-[#f5c2c7] bg-[#fceeee] px-3 py-2 text-xs font-bold text-[#c84b4b]">
+              {error}
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-2 pt-1">
+            <button
+              type="button"
+              onClick={onClose}
+              className="rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4faf6]"
+            >
+              {t.nav.cancel}
+            </button>
+            <button
+              type="submit"
+              className="rounded-xl bg-[#198754] px-5 py-2 text-sm font-bold text-white hover:bg-[#146c43]"
+            >
+              {t.transfer.redeemSubmit}
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+};

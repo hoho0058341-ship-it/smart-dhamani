@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BadgeCheck,
   Check,
   CheckCircle2,
@@ -8,23 +9,29 @@ import {
   FilePlus2,
   FileText,
   Pencil,
+  Plus,
   RefreshCw,
   Share2,
+  ShieldAlert,
+  ShieldCheck,
   Trash2,
+  Wrench,
   X,
   XCircle,
 } from 'lucide-react';
-import type { ReceiptAttachment, Warranty, WarrantyStatusInfo } from '../types/warranty';
-import {
-  formatArabicDate,
-  formatDurationArabic,
-  formatFileSize,
-  formatRemainingText,
-  formatSAR,
-  getReturnWindowStatus,
-} from '../utils/warrantyLogic';
+import type {
+  MinistryReportContext,
+  ReceiptAttachment,
+  ServiceRecord,
+  ServiceRecordStatus,
+  Warranty,
+  WarrantyStatusInfo,
+} from '../types/warranty';
+import { formatFileSize, getReturnWindowStatus, getTodayISODate } from '../utils/warrantyLogic';
 import { getReceiptFromDB } from '../utils/receiptDb';
+import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
 import { ProductThumbnail } from './CategoryIcon';
+import { useLanguage } from '../i18n';
 
 interface WarrantyDetailModalProps {
   warranty: Warranty | null;
@@ -33,7 +40,10 @@ interface WarrantyDetailModalProps {
   onEdit: (warranty: Warranty) => void;
   onRequestDelete: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
-  onCopyComplaint: (warranty: Warranty) => void;
+  onOpenMinistryReport: (context: MinistryReportContext) => void;
+  onOpenTransfer: (warranty: Warranty) => void;
+  onAddServiceRecord: (warrantyId: string, record: Omit<ServiceRecord, 'id' | 'createdAt'>) => void;
+  onDeleteServiceRecord: (warrantyId: string, recordId: string) => void;
   onShareOrPrint: (
     warranty: Warranty,
     status: WarrantyStatusInfo,
@@ -48,16 +58,44 @@ export function WarrantyDetailModal({
   onEdit,
   onRequestDelete,
   onStartClaim,
-  onCopyComplaint,
+  onOpenMinistryReport,
+  onOpenTransfer,
+  onAddServiceRecord,
+  onDeleteServiceRecord,
   onShareOrPrint,
 }: WarrantyDetailModalProps) {
-  const [copiedField, setCopiedField] = useState<'invoice' | 'serial' | null>(null);
+  const {
+    t,
+    lang,
+    formatDate,
+    formatDuration,
+    formatRemaining,
+    formatSAR,
+    formatCategory,
+    formatWarrantyStatus,
+    formatInvoiceStatus,
+    formatServiceStatus,
+  } = useLanguage();
+
+  const [copiedField, setCopiedField] = useState<'invoice' | 'serial' | 'vat' | null>(null);
   const [zoomReceipt, setZoomReceipt] = useState(false);
   const [loadedReceipt, setLoadedReceipt] = useState<ReceiptAttachment | null>(null);
+
+  // Certified Service History form state
+  const [showAddService, setShowAddService] = useState(false);
+  const [serviceDate, setServiceDate] = useState(getTodayISODate());
+  const [serviceFault, setServiceFault] = useState('');
+  const [serviceStatus, setServiceStatus] = useState<ServiceRecordStatus>('in_repair');
+  const [serviceError, setServiceError] = useState('');
 
   useEffect(() => {
     setCopiedField(null);
     setZoomReceipt(false);
+    setShowAddService(false);
+    setServiceFault('');
+    setServiceError('');
+    setServiceDate(getTodayISODate());
+    setServiceStatus('in_repair');
     if (!warranty) {
       setLoadedReceipt(null);
       return;
@@ -94,8 +132,13 @@ export function WarrantyDetailModal({
   if (!warranty || !status) return null;
 
   const returnInfo = getReturnWindowStatus(warranty);
+  const isSuspicious = warranty.verificationStatus === 'warning';
+  const lifecycle = warranty.invoiceStatus || 'valid';
+  const canTransfer = status.key !== 'expired' && lifecycle === 'valid';
+  const serviceHistory = warranty.serviceHistory ?? [];
+  const repeatedFault = getRepeatedFaultSummary(serviceHistory);
 
-  const copyValue = async (field: 'invoice' | 'serial', text: string) => {
+  const copyValue = async (field: 'invoice' | 'serial' | 'vat', text: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopiedField(field);
@@ -103,6 +146,22 @@ export function WarrantyDetailModal({
     } catch {
       // Clipboard unavailable
     }
+  };
+
+  const handleSaveService = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!serviceFault.trim()) {
+      setServiceError(t.serviceHistory.validationFault);
+      return;
+    }
+    onAddServiceRecord(warranty.id, {
+      date: serviceDate || getTodayISODate(),
+      faultDescription: serviceFault.trim(),
+      status: serviceStatus,
+    });
+    setServiceFault('');
+    setServiceError('');
+    setShowAddService(false);
   };
 
   const StatusIcon =
@@ -135,16 +194,16 @@ export function WarrantyDetailModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="detail-modal-title"
-        className="animate-modal-in flex max-h-[90vh] w-full max-w-[620px] flex-col overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-2xl"
+        className="animate-modal-in flex max-h-[92vh] w-full max-w-[660px] flex-col overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-2xl"
       >
         <div className="flex items-center justify-between border-b border-[#dcebe2] px-5 py-4">
           <h2 id="detail-modal-title" className="text-[16px] font-bold text-[#0f5132]">
-            تفاصيل الضمان
+            {lang === 'ar' ? 'تفاصيل الضمان والسجل الرقابي' : 'Warranty Details & Verification'}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق نافذة التفاصيل"
+            aria-label={t.nav.close}
             className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f5132]"
           >
             <X className="h-5 w-5" />
@@ -152,6 +211,7 @@ export function WarrantyDetailModal({
         </div>
 
         <div className="flex-1 overflow-y-auto p-5">
+          {/* Header summary */}
           <div className="flex items-start gap-4">
             <ProductThumbnail
               warranty={{ ...warranty, receipt: loadedReceipt ?? undefined }}
@@ -159,25 +219,36 @@ export function WarrantyDetailModal({
               className="h-20 w-24 shrink-0 rounded-xl border border-[#dcebe2]"
             />
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-[17px] font-bold text-[#0f5132]">{warranty.product}</h3>
                 {warranty.verifiedStore && (
                   <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#198754]">
                     <BadgeCheck className="h-4 w-4" />
-                    <span>متجر معتمد</span>
+                    <span>{t.warranties.verifiedStoreBadge}</span>
                   </span>
                 )}
               </div>
               <p className="mt-0.5 text-[13px] text-[#5d786a]">
                 {warranty.brand} · {warranty.store}
-                {warranty.branch ? ` (${warranty.branch})` : ''} · {warranty.category}
+                {warranty.branch ? ` (${warranty.branch})` : ''} · {formatCategory(warranty.category)}
               </p>
-              <div className="mt-2.5 flex items-center justify-between gap-2 text-[12px]">
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12px]">
                 <span className={`inline-flex items-center gap-1.5 font-semibold ${statusColor}`}>
                   <StatusIcon className="h-4 w-4" />
-                  <span>{status.label}</span>
+                  <span>{formatWarrantyStatus(status.key)}</span>
                 </span>
-                <span className="tabular-nums text-[#3f5c4d]">{formatRemainingText(status)}</span>
+                <span className="tabular-nums text-[#3f5c4d]">{formatRemaining(status)}</span>
+                {lifecycle !== 'valid' && (
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                      lifecycle === 'refunded'
+                        ? 'bg-[#fceeee] text-[#c84b4b]'
+                        : 'bg-[#fff4e6] text-[#a5560e]'
+                    }`}
+                  >
+                    {formatInvoiceStatus(lifecycle)}
+                  </span>
+                )}
               </div>
               <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#e8f2ec]">
                 <div className={`h-full rounded-full ${barColor}`} style={{ width: `${status.progress}%` }} />
@@ -185,30 +256,90 @@ export function WarrantyDetailModal({
             </div>
           </div>
 
-          {returnInfo.active && (
-            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-3.5 py-2.5 text-[12px] font-semibold text-[#0f5132]">
-              <RefreshCw className="h-4 w-4 shrink-0 text-[#198754]" />
-              <span>
-                لا يزال بإمكانك الاستبدال أو الاسترجاع النظامي — متبقي{' '}
-                <strong className="tabular-nums">{returnInfo.remainDays}</strong>{' '}
-                {returnInfo.remainDays === 1 ? 'يوم' : returnInfo.remainDays === 2 ? 'يومان' : 'أيام'}{' '}
-                (حتى {formatArabicDate(returnInfo.endDate)})
+          {/* Invoice Verification Banner */}
+          {isSuspicious ? (
+            <div className="mt-4 rounded-xl border border-[#f5c2c7] bg-[#fff5f5] p-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[13px] font-extrabold text-[#c84b4b]">
+                  <ShieldAlert className="h-4.5 w-4.5 shrink-0" />
+                  <span>{t.verification.warning}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onOpenMinistryReport({
+                      store: warranty.store,
+                      product: warranty.product,
+                      vatNumber: warranty.vatNumber,
+                      invoice: warranty.invoice,
+                      serialNumber: warranty.serialNumber,
+                      purchaseDate: warranty.purchase,
+                      violationType: 'suspicious_invoice',
+                      details: warranty.verificationIssues?.join(' - '),
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#c84b4b] px-3 py-1.5 text-[11.5px] font-bold text-white hover:bg-[#a93b3b]"
+                >
+                  <ShieldAlert className="h-3.5 w-3.5" />
+                  <span>{t.ministry.button}</span>
+                </button>
+              </div>
+              {warranty.verificationIssues && warranty.verificationIssues.length > 0 && (
+                <ul className="mt-2 list-inside list-disc space-y-0.5 text-[11.5px] text-[#842029]">
+                  {warranty.verificationIssues.map((issue, idx) => (
+                    <li key={idx}>{issue}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-3.5 py-2.5 text-[12px] font-bold text-[#0f5132]">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="h-4.5 w-4.5 shrink-0 text-[#198754]" />
+                <span>{t.verification.verified}</span>
+              </div>
+              <span className="text-[11px] font-semibold text-[#146c43]">
+                {warranty.zatcaSignaturePresent
+                  ? t.verification.signaturePresent
+                  : t.verification.signatureMissing}
               </span>
             </div>
           )}
 
-          <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {returnInfo.active && (
+            <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[#b7dcc6] bg-[#f4faf6] px-3.5 py-2.5 text-[12px] font-semibold text-[#0f5132]">
+              <RefreshCw className="h-4 w-4 shrink-0 text-[#198754]" />
+              <span>
+                {lang === 'ar' ? (
+                  <>
+                    مهلة الاستبدال والاسترجاع النظامية — متبقي{' '}
+                    <strong className="tabular-nums">{returnInfo.remainDays}</strong>{' '}
+                    {returnInfo.remainDays === 1 ? 'يوم' : returnInfo.remainDays === 2 ? 'يومان' : 'أيام'}{' '}
+                    (حتى {formatDate(returnInfo.endDate)})
+                  </>
+                ) : (
+                  <>
+                    7-Day Return Window — <strong>{returnInfo.remainDays}</strong> day(s) left (until{' '}
+                    {formatDate(returnInfo.endDate)})
+                  </>
+                )}
+              </span>
+            </div>
+          )}
+
+          {/* Core Invoice & Warranty Fields */}
+          <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">رقم الفاتورة</dt>
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.invoiceNo}</dt>
               <dd className="mt-1 flex items-center justify-between gap-2">
-                <span className="truncate text-right font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
+                <span className="truncate text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
                   {warranty.invoice || '—'}
                 </span>
                 {warranty.invoice && (
                   <button
                     type="button"
                     onClick={() => void copyValue('invoice', warranty.invoice)}
-                    aria-label="نسخ رقم الفاتورة"
+                    aria-label={t.nav.copy}
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-white hover:text-[#198754]"
                   >
                     {copiedField === 'invoice' ? (
@@ -222,16 +353,39 @@ export function WarrantyDetailModal({
             </div>
 
             <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">الرقم التسلسلي (Serial/IMEI)</dt>
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.verification.vatNumber}</dt>
               <dd className="mt-1 flex items-center justify-between gap-2">
-                <span className="truncate text-right font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
+                <span className="truncate text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
+                  {warranty.vatNumber || t.verification.notProvided}
+                </span>
+                {warranty.vatNumber && (
+                  <button
+                    type="button"
+                    onClick={() => void copyValue('vat', warranty.vatNumber!)}
+                    aria-label={t.nav.copy}
+                    className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-white hover:text-[#198754]"
+                  >
+                    {copiedField === 'vat' ? (
+                      <Check className="h-3.5 w-3.5 text-[#198754]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                )}
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#f7fbf8] p-3">
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.serialNo}</dt>
+              <dd className="mt-1 flex items-center justify-between gap-2">
+                <span className="truncate text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
                   {warranty.serialNumber || '—'}
                 </span>
                 {warranty.serialNumber && (
                   <button
                     type="button"
                     onClick={() => void copyValue('serial', warranty.serialNumber!)}
-                    aria-label="نسخ الرقم التسلسلي"
+                    aria-label={t.nav.copy}
                     className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-white hover:text-[#198754]"
                   >
                     {copiedField === 'serial' ? (
@@ -245,37 +399,38 @@ export function WarrantyDetailModal({
             </div>
 
             <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">تاريخ الشراء</dt>
-              <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
-                {formatArabicDate(warranty.purchase)}
-              </dd>
-            </div>
-
-            <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">تاريخ انتهاء الضمان</dt>
-              <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
-                {formatArabicDate(status.endDate)}
-              </dd>
-            </div>
-
-            <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">مدة الضمان</dt>
-              <dd className="mt-1 text-[13px] font-semibold text-[#0f2e20]">
-                {formatDurationArabic(warranty.months)}
-              </dd>
-            </div>
-
-            <div className="rounded-xl bg-[#f7fbf8] p-3">
-              <dt className="text-[11px] font-medium text-[#5d786a]">قيمة الشراء</dt>
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.price}</dt>
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
                 {formatSAR(warranty.price)}
+                {warranty.vatAmount ? (
+                  <span className="ms-2 text-[11px] font-normal text-[#5d786a]">
+                    ({lang === 'ar' ? 'ضريبة:' : 'VAT:'} {formatSAR(warranty.vatAmount)})
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#f7fbf8] p-3">
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.purchaseDate}</dt>
+              <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
+                {formatDate(warranty.purchase)}
+                {warranty.invoiceTime ? (
+                  <span className="ms-1.5 font-mono text-[11px] text-[#5d786a]">{warranty.invoiceTime}</span>
+                ) : null}
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#f7fbf8] p-3">
+              <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.expiryDate}</dt>
+              <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
+                {formatDate(status.endDate)} ({formatDuration(warranty.months)})
               </dd>
             </div>
 
             {warranty.storePhone && (
               <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">
-                <dt className="text-[11px] font-medium text-[#5d786a]">رقم خدمة العملاء</dt>
-                <dd className="mt-1 text-right font-mono text-[13px] font-semibold" dir="ltr">
+                <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.storePhoneLabel}</dt>
+                <dd className="mt-1 text-start font-mono text-[13px] font-semibold" dir="ltr">
                   <a href={`tel:${warranty.storePhone}`} className="text-[#198754] hover:underline">
                     {warranty.storePhone}
                   </a>
@@ -285,36 +440,262 @@ export function WarrantyDetailModal({
 
             {warranty.notes && (
               <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">
-                <dt className="text-[11px] font-medium text-[#5d786a]">ملاحظات وشروط الضمان</dt>
+                <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.notesLabel}</dt>
                 <dd className="mt-1 text-[13px] leading-relaxed text-[#0f2e20]">{warranty.notes}</dd>
               </div>
             )}
           </dl>
 
-          {/* Ministry of Commerce quick complaint button */}
+          {/* Certified Service History Section */}
+          <section className="mt-5 rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#e8f5ee] text-[#0f5132]">
+                  <Wrench className="h-4 w-4" />
+                </span>
+                <div>
+                  <h4 className="text-[13.5px] font-extrabold text-[#0f5132]">
+                    {t.serviceHistory.title}
+                  </h4>
+                  <p className="text-[11px] text-[#5d786a]">{t.serviceHistory.subtitle}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddService((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-xl bg-[#0f5132] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#0b3d26]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>{t.serviceHistory.addBtn}</span>
+              </button>
+            </div>
+
+            {/* Repeated Fault Statutory Alert (> 2 times) */}
+            {repeatedFault.hasRepeated && (
+              <div className="mt-3 rounded-xl border border-[#f5c2c7] bg-[#fff5f5] p-3.5">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-[#c84b4b]" />
+                  <div className="flex-1">
+                    <p className="text-[12.5px] font-extrabold text-[#c84b4b]">
+                      {t.serviceHistory.repeatedAlertTitle}
+                    </p>
+                    <p className="mt-1 text-[11.5px] leading-relaxed text-[#7c2d2d]">
+                      {t.serviceHistory.repeatedAlertDesc
+                        .replace('{fault}', repeatedFault.fault)
+                        .replace('{count}', String(repeatedFault.count))}
+                    </p>
+                    <div className="mt-2.5 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => onStartClaim(warranty)}
+                        className="rounded-lg bg-[#0f5132] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#0b3d26]"
+                      >
+                        {t.serviceHistory.requestReplacementBtn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenMinistryReport({
+                            store: warranty.store,
+                            product: warranty.product,
+                            vatNumber: warranty.vatNumber,
+                            invoice: warranty.invoice,
+                            serialNumber: warranty.serialNumber,
+                            purchaseDate: warranty.purchase,
+                            violationType: 'repeated_fault',
+                            details: `${repeatedFault.fault} (${repeatedFault.count}x)`,
+                          })
+                        }
+                        className="rounded-lg bg-[#c84b4b] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#a93b3b]"
+                      >
+                        {t.serviceHistory.reportMinistryBtn}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Add Service Record Form */}
+            {showAddService && (
+              <form
+                onSubmit={handleSaveService}
+                className="mt-3 space-y-3 rounded-xl border border-[#c2dccd] bg-white p-3.5"
+              >
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-[#3f5c4d]">
+                      {t.serviceHistory.dateLabel}
+                    </label>
+                    <input
+                      type="date"
+                      value={serviceDate}
+                      onChange={(e) => setServiceDate(e.target.value)}
+                      className="w-full rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2.5 py-2 text-[12.5px] text-[#0f2e20]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold text-[#3f5c4d]">
+                      {t.serviceHistory.statusLabel}
+                    </label>
+                    <select
+                      value={serviceStatus}
+                      onChange={(e) => setServiceStatus(e.target.value as ServiceRecordStatus)}
+                      className="w-full rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2.5 py-2 text-[12.5px] text-[#0f2e20]"
+                    >
+                      <option value="in_repair">{t.serviceHistory.statusInRepair}</option>
+                      <option value="repaired">{t.serviceHistory.statusRepaired}</option>
+                      <option value="replaced">{t.serviceHistory.statusReplaced}</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] font-bold text-[#3f5c4d]">
+                    {t.serviceHistory.faultLabel}
+                  </label>
+                  <input
+                    type="text"
+                    value={serviceFault}
+                    onChange={(e) => {
+                      setServiceFault(e.target.value);
+                      setServiceError('');
+                    }}
+                    placeholder={t.serviceHistory.faultPlaceholder}
+                    className="w-full rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12.5px] text-[#0f2e20]"
+                  />
+                  {serviceError && (
+                    <p className="mt-1 text-[11px] font-bold text-[#c84b4b]">{serviceError}</p>
+                  )}
+                </div>
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddService(false)}
+                    className="rounded-lg border border-[#dcebe2] px-3 py-1.5 text-[11.5px] font-bold text-[#5d786a]"
+                  >
+                    {t.nav.cancel}
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#198754] px-3.5 py-1.5 text-[11.5px] font-bold text-white hover:bg-[#146c43]"
+                  >
+                    {t.serviceHistory.saveRecord}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Service History Timeline */}
+            {serviceHistory.length === 0 ? (
+              <p className="mt-3 text-center text-[12px] text-[#5d786a]">{t.serviceHistory.empty}</p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {serviceHistory.map((rec) => {
+                  const statusTone =
+                    rec.status === 'replaced'
+                      ? 'bg-[#e8f5ee] text-[#0f5132]'
+                      : rec.status === 'repaired'
+                        ? 'bg-[#e8f5ee] text-[#146c43]'
+                        : 'bg-[#fff4e6] text-[#a5560e]';
+                  return (
+                    <div
+                      key={rec.id}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-[#dcebe2] bg-white p-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[12.5px] font-bold text-[#0f2e20]">{rec.faultDescription}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#5d786a]">
+                          <span className="tabular-nums">{formatDate(rec.date)}</span>
+                          <span className={`rounded-full px-2 py-0.5 font-bold ${statusTone}`}>
+                            {formatServiceStatus(rec.status)}
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onDeleteServiceRecord(warranty.id, rec.id)}
+                        aria-label={t.serviceHistory.deleteConfirm}
+                        className="rounded-lg p-1.5 text-[#c84b4b]/70 hover:bg-[#fceeee] hover:text-[#c84b4b]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* Ownership Transfer History */}
+          {warranty.transferHistory && warranty.transferHistory.length > 0 && (
+            <section className="mt-4 rounded-2xl border border-[#dcebe2] bg-[#f4faf6] p-4">
+              <div className="mb-2 flex items-center gap-2 text-[12.5px] font-extrabold text-[#0f5132]">
+                <ArrowLeftRight className="h-4 w-4 text-[#198754]" />
+                <span>{t.transfer.historyTitle}</span>
+              </div>
+              <div className="space-y-1.5 text-[11.5px] text-[#3f5c4d]">
+                {warranty.transferHistory.map((h) => (
+                  <div key={h.id} className="rounded-lg border border-[#dcebe2] bg-white p-2.5">
+                    <span className="font-bold text-[#0f2e20]">{h.fromOwner}</span>
+                    <span className="mx-1.5">→</span>
+                    <span className="font-bold text-[#0f5132]">{h.toOwner}</span>
+                    <span className="ms-2 font-mono text-[10.5px] text-[#5d786a]">({h.transferCode})</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Action Strip: Transfer, Ministry Report, Print */}
           <div className="mt-4 flex flex-wrap gap-2">
+            {canTransfer && (
+              <button
+                type="button"
+                onClick={() => onOpenTransfer(warranty)}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#0f5132] px-3.5 text-[12px] font-bold text-white hover:bg-[#0b3d26]"
+              >
+                <ArrowLeftRight className="h-4 w-4" />
+                <span>{t.transfer.button}</span>
+              </button>
+            )}
+
             <button
               type="button"
-              onClick={() => onCopyComplaint(warranty)}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/30 bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d7eedf]"
+              onClick={() =>
+                onOpenMinistryReport({
+                  store: warranty.store,
+                  product: warranty.product,
+                  vatNumber: warranty.vatNumber,
+                  invoice: warranty.invoice,
+                  serialNumber: warranty.serialNumber,
+                  purchaseDate: warranty.purchase,
+                  violationType: isSuspicious
+                    ? 'suspicious_invoice'
+                    : repeatedFault.hasRepeated
+                      ? 'repeated_fault'
+                      : 'warranty_refusal',
+                })
+              }
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#f2c6c6] bg-[#fff5f5] px-3.5 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
             >
-              <Copy className="h-4 w-4 text-[#198754]" />
-              <span>نسخ نص شكوى وزارة التجارة (1900)</span>
+              <ShieldAlert className="h-4 w-4" />
+              <span>{t.ministry.button}</span>
             </button>
+
             <button
               type="button"
               onClick={() => onShareOrPrint(warranty, status, loadedReceipt)}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
             >
               <Share2 className="h-4 w-4" />
-              <span>تصدير / طباعة البطاقة</span>
+              <span>{t.warranties.printCard}</span>
             </button>
           </div>
 
           {loadedReceipt && (
             <div className="mt-5 border-t border-[#e8f2ec] pt-4">
               <div className="mb-2.5 flex items-center justify-between text-[12px]">
-                <span className="font-bold text-[#0f5132]">مرفق الفاتورة</span>
+                <span className="font-bold text-[#0f5132]">{t.warranties.receiptLabel}</span>
                 <span className="text-[#5d786a]">
                   {loadedReceipt.name} · {formatFileSize(loadedReceipt.sizeBytes)}
                 </span>
@@ -327,12 +708,9 @@ export function WarrantyDetailModal({
                 >
                   <img
                     src={loadedReceipt.dataUrl}
-                    alt="صورة الفاتورة المرفقة"
+                    alt={loadedReceipt.name}
                     className="mx-auto max-h-[200px] rounded object-contain"
                   />
-                  <span className="mt-1.5 block text-center text-[11px] font-semibold text-[#198754]">
-                    اضغط لتكبير صورة الفاتورة
-                  </span>
                 </button>
               ) : (
                 <a
@@ -341,7 +719,7 @@ export function WarrantyDetailModal({
                   className="flex items-center gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-3.5 text-[13px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                 >
                   <FileText className="h-5 w-5 shrink-0 text-[#198754]" />
-                  <span className="truncate">تحميل ملف الفاتورة ({loadedReceipt.name})</span>
+                  <span className="truncate">{loadedReceipt.name}</span>
                 </a>
               )}
             </div>
@@ -352,11 +730,10 @@ export function WarrantyDetailModal({
           <button
             type="button"
             onClick={() => onRequestDelete(warranty)}
-            aria-label={`حذف ضمان ${warranty.product}`}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-semibold text-[#c84b4b] hover:border-[#f5d0d0] hover:bg-[#fceeee]"
           >
             <Trash2 className="h-4 w-4" />
-            <span>حذف</span>
+            <span>{t.nav.delete}</span>
           </button>
 
           <div className="flex items-center gap-2">
@@ -366,7 +743,7 @@ export function WarrantyDetailModal({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               <Pencil className="h-4 w-4" />
-              <span>تعديل</span>
+              <span>{t.nav.edit}</span>
             </button>
             <button
               type="button"
@@ -374,7 +751,7 @@ export function WarrantyDetailModal({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#198754] px-4 text-[12px] font-bold text-white hover:bg-[#146c43]"
             >
               <FilePlus2 className="h-4 w-4" />
-              <span>إنشاء مطالبة</span>
+              <span>{t.warranties.createClaim}</span>
             </button>
           </div>
         </div>
@@ -388,14 +765,14 @@ export function WarrantyDetailModal({
           <button
             type="button"
             onClick={() => setZoomReceipt(false)}
-            aria-label="إغلاق المعاينة"
-            className="absolute top-4 left-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
+            aria-label={t.nav.close}
+            className="absolute top-4 end-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white hover:bg-white/25"
           >
             <X className="h-5 w-5" />
           </button>
           <img
             src={loadedReceipt.dataUrl}
-            alt="صورة الفاتورة بالحجم الكامل"
+            alt={loadedReceipt.name}
             className="max-h-[90vh] max-w-[92vw] rounded-lg object-contain"
           />
         </div>

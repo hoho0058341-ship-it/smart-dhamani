@@ -4,15 +4,20 @@ import type {
   Claim,
   ClaimStatusKey,
   ClaimTypeKey,
+  InvoiceLifecycleStatus,
   MerchantBranch,
   MerchantOffer,
   MerchantSettings,
+  MinistryReportContext,
   NavView,
   NotificationItem,
   NotificationState,
+  PendingTransferRecord,
   PortalRole,
   PortalSession,
   ReceiptAttachment,
+  SecurityAlertEvent,
+  ServiceRecord,
   UserProfile,
   ViewMode,
   Warranty,
@@ -27,7 +32,6 @@ import {
   computeDashboardStats,
   filterAndSortWarranties,
   formatArabicDate,
-  formatRemainingText,
   generateClaimRef,
   getReturnWindowStatus,
   getTodayISODate,
@@ -43,8 +47,10 @@ import {
   loadMerchantOffers,
   loadMerchantSettings,
   loadNotificationStates,
+  loadPendingTransfers,
   loadPortalSession,
   loadProfile,
+  loadSecurityAlerts,
   loadWarranties,
   parseBackupPayload,
   saveAlertedMap,
@@ -53,8 +59,10 @@ import {
   saveMerchantOffers,
   saveMerchantSettings,
   saveNotificationStates,
+  savePendingTransfers,
   savePortalSession,
   saveProfile,
+  saveSecurityAlerts,
   saveWarranties,
   triggerFileDownload,
 } from './utils/storage';
@@ -66,9 +74,13 @@ import {
 } from './utils/receiptDb';
 import { createSeedClaims, createSeedWarranties, DEFAULT_PROFILE } from './utils/seedData';
 import {
+  computeInvoiceFingerprint,
+  findDuplicateInvoice,
+  findDuplicateSerial,
   generateMinistryComplaintText,
   type ExtractedWarrantyDraft,
 } from './utils/zatcaDecoder';
+import { useLanguage } from './i18n';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardView } from './components/DashboardView';
@@ -78,6 +90,7 @@ import { WarrantyFormView } from './components/WarrantyFormView';
 import { ClaimsView } from './components/ClaimsView';
 import { OffersView } from './components/OffersView';
 import { ConsumerRightsView } from './components/ConsumerRightsView';
+import { PromoVideoView } from './components/PromoVideoView';
 import { SettingsView } from './components/SettingsView';
 import { WarrantyDetailModal } from './components/WarrantyDetailModal';
 import { ClaimFormModal } from './components/ClaimFormModal';
@@ -89,6 +102,14 @@ import { BottomNav } from './components/BottomNav';
 import { AuthPortalScreen } from './components/AuthPortalScreen';
 import { PortalAuthModal } from './components/PortalAuthModal';
 import { MerchantPortalView } from './components/MerchantPortalView';
+import { MinistryReportModal } from './components/MinistryReportModal';
+import { GenerateTransferModal, RedeemTransferModal } from './components/TransferWarrantyModal';
+import { ConsumerQRModal } from './components/ConsumerQRModal';
+import {
+  claimIssuedWarrantyByQROrCode,
+  normalizePhoneNumber,
+  syncPendingWarrantiesForConsumer,
+} from './services/warrantyTransferService';
 
 function emptyFormValues(): WarrantyFormValues {
   return {
@@ -97,6 +118,7 @@ function emptyFormValues(): WarrantyFormValues {
     store: '',
     branch: '',
     invoice: '',
+    vatNumber: '',
     serialNumber: '',
     storePhone: '',
     purchase: getTodayISODate(),
@@ -118,6 +140,7 @@ function warrantyToFormValues(
     store: w.store,
     branch: w.branch ?? '',
     invoice: w.invoice,
+    vatNumber: w.vatNumber ?? '',
     serialNumber: w.serialNumber ?? '',
     storePhone: w.storePhone ?? '',
     purchase: w.purchase,
@@ -145,12 +168,20 @@ type ConfirmAction =
   | { kind: 'clear_all' };
 
 export default function App() {
+  const { t, lang, dir, formatDate, formatRemaining, formatWarrantyStatus } = useLanguage();
+  const isEn = lang === 'en';
   const [warranties, setWarranties] = useState<Warranty[]>(() => loadWarranties());
   const [claims, setClaims] = useState<Claim[]>(() => loadClaims());
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
   const [notificationStates, setNotificationStates] = useState<
     Record<string, NotificationState>
   >(() => loadNotificationStates());
+  const [securityAlerts, setSecurityAlerts] = useState<SecurityAlertEvent[]>(() =>
+    loadSecurityAlerts()
+  );
+  const [pendingTransfers, setPendingTransfers] = useState<PendingTransferRecord[]>(() =>
+    loadPendingTransfers()
+  );
 
   const [portalSession, setPortalSession] = useState<PortalSession | null>(() =>
     loadPortalSession()
@@ -188,6 +219,16 @@ export default function App() {
   }>({ open: false });
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
+  const [ministryReportContext, setMinistryReportContext] = useState<MinistryReportContext | null>(
+    null
+  );
+  const [transferModalWarrantyId, setTransferModalWarrantyId] = useState<string | null>(null);
+  const [transferModalRecord, setTransferModalRecord] = useState<PendingTransferRecord | null>(
+    null
+  );
+  const [redeemTransferOpen, setRedeemTransferOpen] = useState(false);
+  const [redeemInitialCode, setRedeemInitialCode] = useState('');
+  const [consumerQROpen, setConsumerQROpen] = useState(false);
 
   // Print sheet
   const [printPayload, setPrintPayload] = useState<PrintPayload | null>(null);
@@ -211,9 +252,14 @@ export default function App() {
   useEffect(() => {
     const ok = saveWarranties(warranties);
     if (!ok) {
-      showToast('تعذر حفظ البيانات في مساحة المتصفح (قد تكون المساحة ممتلئة).', 'error');
+      showToast(
+        isEn
+          ? 'Could not save data to browser storage (storage may be full).'
+          : 'تعذر حفظ البيانات في مساحة المتصفح (قد تكون المساحة ممتلئة).',
+        'error'
+      );
     }
-  }, [warranties, showToast]);
+  }, [warranties, showToast, isEn]);
 
   useEffect(() => {
     saveClaims(claims);
@@ -242,6 +288,192 @@ export default function App() {
   useEffect(() => {
     saveMerchantSettings(merchantSettings);
   }, [merchantSettings]);
+
+  useEffect(() => {
+    saveSecurityAlerts(securityAlerts);
+  }, [securityAlerts]);
+
+  useEffect(() => {
+    savePendingTransfers(pendingTransfers);
+  }, [pendingTransfers]);
+
+  const handleLogSecurityAlert = useCallback(
+    (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => {
+      const event: SecurityAlertEvent = {
+        ...alert,
+        id: `sec-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: new Date().toISOString(),
+      };
+      setSecurityAlerts((prev) => [event, ...prev.slice(0, 99)]);
+    },
+    []
+  );
+
+  const handleOpenMinistryReport = useCallback((ctx: MinistryReportContext) => {
+    setMinistryReportContext(ctx);
+  }, []);
+
+  const handleUpdateInvoiceStatus = useCallback(
+    (warrantyId: string, status: InvoiceLifecycleStatus) => {
+      setWarranties((prev) =>
+        prev.map((w) => (w.id === warrantyId ? { ...w, invoiceStatus: status } : w))
+      );
+      showToast(
+        lang === 'ar'
+          ? `تم تحديث حالة الفاتورة والضمان إلى: ${t.invoiceStatus[status]}`
+          : `Invoice status updated to: ${t.invoiceStatus[status]}`
+      );
+    },
+    [lang, t.invoiceStatus, showToast]
+  );
+
+  const handleAddServiceRecord = useCallback(
+    (warrantyId: string, record: Omit<ServiceRecord, 'id' | 'createdAt'>) => {
+      const entry: ServiceRecord = {
+        ...record,
+        id: `srv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        createdAt: getTodayISODate(),
+      };
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === warrantyId
+            ? { ...w, serviceHistory: [entry, ...(w.serviceHistory ?? [])] }
+            : w
+        )
+      );
+      showToast(
+        lang === 'ar' ? 'تم تسجيل عملية الصيانة في الأرشيف المعتمد' : 'Service record added'
+      );
+    },
+    [lang, showToast]
+  );
+
+  const handleDeleteServiceRecord = useCallback(
+    (warrantyId: string, recordId: string) => {
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === warrantyId
+            ? { ...w, serviceHistory: (w.serviceHistory ?? []).filter((r) => r.id !== recordId) }
+            : w
+        )
+      );
+      showToast(lang === 'ar' ? 'تم حذف سجل الصيانة' : 'Service record deleted');
+    },
+    [lang, showToast]
+  );
+
+  const createPendingTransferForWarranty = useCallback(
+    (warranty: Warranty): PendingTransferRecord => {
+      const code = `DHM-TR-${new Date().getFullYear()}-${Math.random()
+        .toString(36)
+        .slice(2, 6)
+        .toUpperCase()}`;
+      const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      const fp =
+        warranty.invoiceFingerprint ||
+        computeInvoiceFingerprint({
+          vatNumber: warranty.vatNumber,
+          store: warranty.store,
+          invoice: warranty.invoice,
+          purchase: warranty.purchase,
+        });
+      const rec: PendingTransferRecord = {
+        code,
+        warrantyId: warranty.id,
+        warrantySnapshot: warranty,
+        fromOwner: profile.name || (lang === 'ar' ? 'المالك السابق' : 'Previous Owner'),
+        originalInvoiceFingerprint: fp,
+        createdAt: new Date().toISOString(),
+        expiresAt,
+        claimed: false,
+      };
+      setPendingTransfers((prev) => [rec, ...prev.filter((r) => r.warrantyId !== warranty.id)]);
+      setWarranties((prev) =>
+        prev.map((w) => (w.id === warranty.id ? { ...w, transferCode: code, invoiceFingerprint: fp } : w))
+      );
+      return rec;
+    },
+    [profile.name, lang]
+  );
+
+  const handleOpenTransferModal = useCallback(
+    (warranty: Warranty) => {
+      setSelectedWarrantyId(null);
+      const existing = pendingTransfers.find(
+        (r) =>
+          r.warrantyId === warranty.id &&
+          !r.claimed &&
+          new Date(r.expiresAt).getTime() > Date.now()
+      );
+      const rec = existing ?? createPendingTransferForWarranty(warranty);
+      setTransferModalWarrantyId(warranty.id);
+      setTransferModalRecord(rec);
+    },
+    [pendingTransfers, createPendingTransferForWarranty]
+  );
+
+  const handleRegenerateTransfer = useCallback(
+    (warranty: Warranty) => {
+      const rec = createPendingTransferForWarranty(warranty);
+      setTransferModalRecord(rec);
+      showToast(lang === 'ar' ? 'تم توليد كود نقل جديد' : 'New transfer code generated');
+    },
+    [createPendingTransferForWarranty, lang, showToast]
+  );
+
+  const handleRedeemTransfer = useCallback(
+    (rawCode: string, newOwnerName?: string): { ok: boolean; error?: string } => {
+      const cleaned = rawCode.trim().toUpperCase();
+      const record = pendingTransfers.find((r) => r.code.toUpperCase() === cleaned);
+      if (!record || record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) {
+        return { ok: false, error: t.transfer.redeemErrorNotFound };
+      }
+
+      const ownerLabel =
+        newOwnerName?.trim() || profile.name || (lang === 'ar' ? 'المشتري الجديد' : 'New Buyer');
+      const nowIso = new Date().toISOString();
+
+      setPendingTransfers((prev) =>
+        prev.map((r) =>
+          r.code === record.code
+            ? { ...r, claimed: true, claimedBy: ownerLabel, claimedAt: nowIso }
+            : r
+        )
+      );
+
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === record.warrantyId
+            ? {
+                ...w,
+                transferred: true,
+                transferCode: record.code,
+                invoiceFingerprint: w.invoiceFingerprint || record.originalInvoiceFingerprint,
+                transferHistory: [
+                  {
+                    id: `tr-${Date.now()}`,
+                    transferCode: record.code,
+                    fromOwner: record.fromOwner,
+                    toOwner: ownerLabel,
+                    transferredAt: getTodayISODate(),
+                    originalInvoiceFingerprint: record.originalInvoiceFingerprint,
+                  },
+                  ...(w.transferHistory ?? []),
+                ],
+                notes: w.notes
+                  ? w.notes
+                  : `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`,
+              }
+            : w
+        )
+      );
+
+      showToast(t.transfer.redeemSuccess);
+      setActiveView('warranties');
+      return { ok: true };
+    },
+    [pendingTransfers, profile.name, lang, t.transfer.redeemErrorNotFound, t.transfer.redeemSuccess, showToast]
+  );
 
   const threshold = profile.warningThresholdDays;
   const todayISO = getTodayISODate();
@@ -292,9 +524,14 @@ export default function App() {
         items.push({
           id,
           kind: 'return_window',
-          title: `مهلة الاستبدال والاسترجاع: ${warranty.product}`,
-          subtitle:
-            returnInfo.remainDays === 0
+          title: isEn
+            ? `Return/Exchange Window: ${warranty.product}`
+            : `مهلة الاستبدال والاسترجاع: ${warranty.product}`,
+          subtitle: isEn
+            ? returnInfo.remainDays === 0
+              ? `Today is the last day of the 7-day return window at ${warranty.store}.`
+              : `${returnInfo.remainDays} ${returnInfo.remainDays === 1 ? 'day' : 'days'} left in the 7-day return window at ${warranty.store}.`
+            : returnInfo.remainDays === 0
               ? 'اليوم هو آخر يوم في مهلة 7 أيام للاستبدال أو الاسترجاع.'
               : `متبقي ${returnInfo.remainDays} ${returnInfo.remainDays === 1 ? 'يوم' : 'أيام'} في مهلة الـ 7 أيام لدى ${warranty.store}.`,
           warrantyId: warranty.id,
@@ -309,8 +546,8 @@ export default function App() {
         items.push({
           id,
           kind: 'warning',
-          title: `ينتهي قريباً: ${warranty.product}`,
-          subtitle: `${formatRemainingText(status)} — ${warranty.store}`,
+          title: isEn ? `Expiring Soon: ${warranty.product}` : `ينتهي قريباً: ${warranty.product}`,
+          subtitle: `${formatRemaining(status)} — ${warranty.store}`,
           warrantyId: warranty.id,
           isRead: Boolean(st.read),
           isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
@@ -321,8 +558,8 @@ export default function App() {
         items.push({
           id,
           kind: 'expired',
-          title: `ضمان منتهي: ${warranty.product}`,
-          subtitle: `${formatRemainingText(status)} — ${warranty.store}`,
+          title: isEn ? `Expired Warranty: ${warranty.product}` : `ضمان منتهي: ${warranty.product}`,
+          subtitle: `${formatRemaining(status)} — ${warranty.store}`,
           warrantyId: warranty.id,
           isRead: Boolean(st.read),
           isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
@@ -336,7 +573,9 @@ export default function App() {
       items.push({
         id,
         kind: 'claim',
-        title: `مطالبة قيد المراجعة: ${claim.warrantyProduct}`,
+        title: isEn
+          ? `Claim Under Review: ${claim.warrantyProduct}`
+          : `مطالبة قيد المراجعة: ${claim.warrantyProduct}`,
         subtitle: `${claim.refNumber} — ${claim.store}`,
         warrantyId: claim.warrantyId,
         claimId: claim.id,
@@ -350,7 +589,7 @@ export default function App() {
       if (
         offer.targetAudience === 'specific_phone' &&
         (!portalSession?.phone ||
-          offer.targetPhone?.replace(/\s+/g, '') !== portalSession.phone.replace(/\s+/g, ''))
+          normalizePhoneNumber(offer.targetPhone) !== normalizePhoneNumber(portalSession.phone))
       ) {
         continue;
       }
@@ -359,8 +598,12 @@ export default function App() {
       items.push({
         id,
         kind: 'offer',
-        title: `عرض من ${offer.merchantName}: ${offer.title}`,
-        subtitle: `كود الخصم: ${offer.promoCode} — ساري حتى ${formatArabicDate(offer.validUntil)}`,
+        title: isEn
+          ? `Offer from ${offer.merchantName}: ${offer.title}`
+          : `عرض من ${offer.merchantName}: ${offer.title}`,
+        subtitle: isEn
+          ? `Promo code: ${offer.promoCode} — Valid until ${formatDate(offer.validUntil)}`
+          : `كود الخصم: ${offer.promoCode} — ساري حتى ${formatDate(offer.validUntil)}`,
         offerId: offer.id,
         isRead: Boolean(st.read),
         isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
@@ -368,7 +611,17 @@ export default function App() {
     }
 
     return items;
-  }, [warrantiesWithStatus, openClaims, offers, notificationStates, todayISO, portalSession?.phone]);
+  }, [
+    warrantiesWithStatus,
+    openClaims,
+    offers,
+    notificationStates,
+    todayISO,
+    portalSession?.phone,
+    isEn,
+    formatRemaining,
+    formatDate,
+  ]);
 
   const unreadAlertsCount = useMemo(
     () => notificationItems.filter((item) => !item.isSnoozed && !item.isRead).length,
@@ -401,17 +654,22 @@ export default function App() {
     const summary =
       pendingUrgent.length === 1
         ? pendingUrgent[0].title
-        : `لديك ${pendingUrgent.length} تذكيرات لضمانات تقترب من الانتهاء أو مهلة الاستبدال`;
+        : isEn
+          ? `You have ${pendingUrgent.length} reminders for expiring warranties or return windows`
+          : `لديك ${pendingUrgent.length} تذكيرات لضمانات تقترب من الانتهاء أو مهلة الاستبدال`;
 
     showToast(summary, 'success');
 
     if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       try {
-        new Notification('ضماني الذكي — تذكير بالضمان', {
-          body: summary,
-          dir: 'rtl',
-          lang: 'ar',
-        });
+        new Notification(
+          isEn ? 'Damani Smart — Warranty Reminder' : 'ضماني الذكي — تذكير بالضمان',
+          {
+            body: summary,
+            dir: dir,
+            lang: lang,
+          }
+        );
       } catch {
         // Ignore restricted notification environments
       }
@@ -423,6 +681,9 @@ export default function App() {
     profile.notificationsEnabled,
     showToast,
     todayISO,
+    isEn,
+    dir,
+    lang,
   ]);
 
   const filteredWarrantyItems = useMemo(() => {
@@ -465,12 +726,17 @@ export default function App() {
       });
       try {
         await navigator.clipboard.writeText(text);
-        showToast('تم نسخ نص شكوى وزارة التجارة (1900) بنجاح');
+        showToast(t.ministry.copiedReport);
       } catch {
-        showToast('تعذر النسخ التلقائي — يمكنك نسخه من صفحة «اعرف حقك».', 'error');
+        showToast(
+          isEn
+            ? 'Auto-copy failed — you can copy it from the Consumer Rights page.'
+            : 'تعذر النسخ التلقائي — يمكنك نسخه من صفحة «اعرف حقك».',
+          'error'
+        );
       }
     },
-    [profile.name, profile.phone, showToast]
+    [profile.name, profile.phone, showToast, t.ministry.copiedReport, isEn]
   );
 
   const handleShareOrPrintWarranty = useCallback(
@@ -479,18 +745,30 @@ export default function App() {
       status: WarrantyStatusInfo,
       receipt: ReceiptAttachment | null
     ) => {
-      const summary = [
-        `بطاقة ضمان — ضماني الذكي | Smart Dhamani`,
-        `المنتج: ${warranty.product} (${warranty.brand})`,
-        `المتجر: ${warranty.branch ? `${warranty.store} - ${warranty.branch}` : warranty.store}`,
-        `رقم الفاتورة: ${warranty.invoice || '—'}`,
-        `تاريخ الشراء: ${formatArabicDate(warranty.purchase)}`,
-        `انتهاء الضمان: ${formatArabicDate(status.endDate)} (${status.label})`,
-      ].join('\n');
+      const summary = isEn
+        ? [
+            `Warranty Card — Damani Smart`,
+            `Product: ${warranty.product} (${warranty.brand})`,
+            `Store: ${warranty.branch ? `${warranty.store} - ${warranty.branch}` : warranty.store}`,
+            `Invoice No.: ${warranty.invoice || '—'}`,
+            `Purchase Date: ${formatDate(warranty.purchase)}`,
+            `Expiry Date: ${formatDate(status.endDate)} (${formatWarrantyStatus(status.key)})`,
+          ].join('\n')
+        : [
+            `بطاقة ضمان — ضماني الذكي | Damani Smart`,
+            `المنتج: ${warranty.product} (${warranty.brand})`,
+            `المتجر: ${warranty.branch ? `${warranty.store} - ${warranty.branch}` : warranty.store}`,
+            `رقم الفاتورة: ${warranty.invoice || '—'}`,
+            `تاريخ الشراء: ${formatDate(warranty.purchase)}`,
+            `انتهاء الضمان: ${formatDate(status.endDate)} (${formatWarrantyStatus(status.key)})`,
+          ].join('\n');
 
       if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
         try {
-          await navigator.share({ title: `ضمان ${warranty.product}`, text: summary });
+          await navigator.share({
+            title: isEn ? `Warranty: ${warranty.product}` : `ضمان ${warranty.product}`,
+            text: summary,
+          });
           return;
         } catch (err) {
           if (err instanceof Error && err.name === 'AbortError') return;
@@ -498,7 +776,7 @@ export default function App() {
       }
       triggerPrint({ kind: 'warranty', warranty, status, receipt });
     },
-    [triggerPrint]
+    [triggerPrint, isEn, formatDate, formatWarrantyStatus]
   );
 
   const handleShareOrPrintClaim = useCallback(
@@ -529,12 +807,15 @@ export default function App() {
       });
       try {
         await navigator.clipboard.writeText(text);
-        showToast('تم نسخ نص شكوى وزارة التجارة (1900) بنجاح');
+        showToast(t.ministry.copiedReport);
       } catch {
-        showToast('تعذر النسخ التلقائي إلى الحافظة.', 'error');
+        showToast(
+          isEn ? 'Could not copy automatically to clipboard.' : 'تعذر النسخ التلقائي إلى الحافظة.',
+          'error'
+        );
       }
     },
-    [warranties, profile.name, profile.phone, showToast]
+    [warranties, profile.name, profile.phone, showToast, t.ministry.copiedReport, isEn]
   );
 
   const handleOpenAddForm = () => {
@@ -575,6 +856,38 @@ export default function App() {
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
   }) => {
+    const dupSerial = findDuplicateSerial(warranties, payload.draft.serialNumber);
+    if (dupSerial) {
+      handleLogSecurityAlert({
+        kind: 'duplicate_serial',
+        store: payload.draft.store,
+        invoice: payload.draft.invoice,
+        vatNumber: payload.draft.vatNumber,
+        serialNumber: payload.draft.serialNumber,
+        message: t.antiFraud.duplicateSerialAlert,
+      });
+      showToast(t.antiFraud.duplicateSerialAlert, 'error');
+      return;
+    }
+
+    const dupInvoice = findDuplicateInvoice(warranties, {
+      vatNumber: payload.draft.vatNumber,
+      store: payload.draft.store,
+      invoice: payload.draft.invoice,
+      purchase: payload.draft.purchase,
+    });
+    if (dupInvoice) {
+      handleLogSecurityAlert({
+        kind: 'duplicate_invoice',
+        store: payload.draft.store,
+        invoice: payload.draft.invoice,
+        vatNumber: payload.draft.vatNumber,
+        message: t.antiFraud.duplicateInvoiceAlert,
+      });
+      showToast(t.antiFraud.duplicateInvoiceAlert, 'error');
+      return;
+    }
+
     const newId = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const receiptMeta = payload.receipt
       ? {
@@ -591,32 +904,102 @@ export default function App() {
     const cleanedPrice = payload.draft.price.trim()
       ? String(Number.parseFloat(payload.draft.price))
       : '';
+    const purchaseDate = payload.draft.purchase.trim() || getTodayISODate();
+    const fingerprint = computeInvoiceFingerprint({
+      vatNumber: payload.draft.vatNumber,
+      store: payload.draft.store,
+      invoice: payload.draft.invoice,
+      purchase: purchaseDate,
+    });
 
     const newWarranty: Warranty = {
       id: newId,
       product: payload.draft.product.trim(),
-      brand: payload.draft.brand.trim() || 'غير محدد',
+      brand: payload.draft.brand.trim() || (lang === 'ar' ? 'غير محدد' : 'Unspecified'),
       store: payload.draft.store.trim(),
       branch: payload.draft.branch.trim() || undefined,
       invoice: payload.draft.invoice.trim(),
+      vatNumber: payload.draft.vatNumber?.trim() || undefined,
+      vatAmount: payload.draft.vatAmount?.trim() || undefined,
+      invoiceTime: payload.draft.invoiceTime?.trim() || undefined,
+      zatcaSignaturePresent: payload.draft.zatcaSignaturePresent,
+      verificationStatus: payload.draft.verificationStatus,
+      verificationIssues: payload.draft.verificationIssues,
+      invoiceFingerprint: fingerprint,
+      invoiceStatus: 'valid',
       serialNumber: payload.draft.serialNumber.trim() || undefined,
-      purchase: payload.draft.purchase.trim() || getTodayISODate(),
+      purchase: purchaseDate,
       months: Math.max(1, Number(payload.draft.months) || 24),
       price: cleanedPrice,
       category: payload.draft.category,
-      notes: payload.draft.source === 'zatca_qr' ? 'تمت الإضافة عبر مسح رمز ZATCA الإلكتروني' : '',
+      notes:
+        payload.draft.source === 'zatca_qr'
+          ? lang === 'ar'
+            ? 'تمت الإضافة عبر مسح رمز ZATCA الإلكتروني'
+            : 'Added via ZATCA QR scan'
+          : '',
       receiptMeta,
       returnReminderEnabled: payload.returnReminderEnabled,
       verifiedStore: payload.draft.verifiedStore,
       createdAt: getTodayISODate(),
     };
 
+    if (payload.draft.verificationStatus === 'warning') {
+      handleLogSecurityAlert({
+        kind: 'suspicious_invoice',
+        store: newWarranty.store,
+        invoice: newWarranty.invoice,
+        vatNumber: newWarranty.vatNumber,
+        message: t.verification.warning,
+      });
+    }
+
     setWarranties((prev) => [newWarranty, ...prev]);
     setActiveView('warranties');
-    showToast('تم حفظ الضمان تلقائياً بنجاح');
+    showToast(lang === 'ar' ? 'تم حفظ الضمان تلقائياً بنجاح' : 'Warranty saved successfully');
   };
 
   const handleSaveWarrantyForm = (values: WarrantyFormValues) => {
+    const dupSerial = findDuplicateSerial(
+      warranties,
+      values.serialNumber,
+      editingWarrantyId ?? undefined
+    );
+    if (dupSerial) {
+      handleLogSecurityAlert({
+        kind: 'duplicate_serial',
+        store: values.store,
+        invoice: values.invoice,
+        vatNumber: values.vatNumber,
+        serialNumber: values.serialNumber,
+        message: t.antiFraud.duplicateSerialAlert,
+      });
+      showToast(t.antiFraud.duplicateSerialAlert, 'error');
+      return;
+    }
+
+    const dupInvoice = findDuplicateInvoice(
+      warranties,
+      {
+        vatNumber: values.vatNumber,
+        store: values.store,
+        invoice: values.invoice,
+        purchase: values.purchase,
+      },
+      editingWarrantyId ?? undefined
+    );
+    if (dupInvoice) {
+      handleLogSecurityAlert({
+        kind: 'duplicate_invoice',
+        store: values.store,
+        invoice: values.invoice,
+        vatNumber: values.vatNumber,
+        message: t.antiFraud.duplicateInvoiceAlert,
+      });
+      showToast(t.antiFraud.duplicateInvoiceAlert, 'error');
+      return;
+    }
+
     const cleanedPrice = values.price.trim()
       ? String(Number.parseFloat(values.price))
       : '';
@@ -628,6 +1011,13 @@ export default function App() {
           sizeBytes: values.receipt.sizeBytes,
         }
       : values.receiptMeta;
+
+    const fingerprint = computeInvoiceFingerprint({
+      vatNumber: values.vatNumber,
+      store: values.store,
+      invoice: values.invoice,
+      purchase: values.purchase,
+    });
 
     if (editingWarrantyId) {
       if (values.receipt) {
@@ -646,6 +1036,8 @@ export default function App() {
                 store: values.store.trim(),
                 branch: values.branch.trim() || undefined,
                 invoice: values.invoice.trim(),
+                vatNumber: values.vatNumber?.trim() || undefined,
+                invoiceFingerprint: fingerprint,
                 serialNumber: values.serialNumber.trim() || undefined,
                 storePhone: values.storePhone.trim() || undefined,
                 purchase: values.purchase.trim(),
@@ -661,7 +1053,7 @@ export default function App() {
             : w
         )
       );
-      showToast('تم تحديث بيانات الضمان بنجاح');
+      showToast(lang === 'ar' ? 'تم تحديث بيانات الضمان بنجاح' : 'Warranty updated');
     } else {
       const newId = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       if (values.receipt) {
@@ -675,6 +1067,9 @@ export default function App() {
         store: values.store.trim(),
         branch: values.branch.trim() || undefined,
         invoice: values.invoice.trim(),
+        vatNumber: values.vatNumber?.trim() || undefined,
+        invoiceFingerprint: fingerprint,
+        invoiceStatus: 'valid',
         serialNumber: values.serialNumber.trim() || undefined,
         storePhone: values.storePhone.trim() || undefined,
         purchase: values.purchase.trim(),
@@ -687,7 +1082,7 @@ export default function App() {
         createdAt: getTodayISODate(),
       };
       setWarranties((prev) => [newWarranty, ...prev]);
-      showToast('تمت إضافة الضمان بنجاح');
+      showToast(lang === 'ar' ? 'تمت إضافة الضمان بنجاح' : 'Warranty added successfully');
     }
 
     setEditingWarrantyId(null);
@@ -730,7 +1125,11 @@ export default function App() {
     setClaims((prev) => [newClaim, ...prev]);
     setClaimModalState({ open: false });
     setActiveView('claims');
-    showToast(`تم إنشاء المطالبة رقم ${newClaim.refNumber}`);
+    showToast(
+      isEn
+        ? `Claim ${newClaim.refNumber} created successfully`
+        : `تم إنشاء المطالبة رقم ${newClaim.refNumber}`
+    );
   };
 
   const handleUpdateClaimStatus = (claimId: string, status: ClaimStatusKey) => {
@@ -738,7 +1137,7 @@ export default function App() {
     setClaims((prev) =>
       prev.map((c) => (c.id === claimId ? { ...c, status, updatedAt: today } : c))
     );
-    showToast('تم تحديث حالة المطالبة');
+    showToast(isEn ? 'Claim status updated' : 'تم تحديث حالة المطالبة');
   };
 
   const handleSnoozeNotification = (notificationId: string) => {
@@ -747,7 +1146,7 @@ export default function App() {
       ...prev,
       [notificationId]: { ...prev[notificationId], snoozedUntil: tomorrow },
     }));
-    showToast('تم تأجيل التنبيه حتى الغد');
+    showToast(isEn ? 'Reminder snoozed until tomorrow' : 'تم تأجيل التنبيه حتى الغد');
   };
 
   const handleMarkNotificationRead = (notificationId: string) => {
@@ -767,7 +1166,7 @@ export default function App() {
       }
       return next;
     });
-    showToast('تم تحديد جميع التنبيهات كمقروءة');
+    showToast(isEn ? 'All alerts marked as read' : 'تم تحديد جميع التنبيهات كمقروءة');
   };
 
   const handleExportCSV = () => {
@@ -777,7 +1176,7 @@ export default function App() {
       `dhamani-warranties-${getTodayISODate()}.csv`,
       'text/csv;charset=utf-8'
     );
-    showToast('تم تصدير جدول الضمانات بصيغة CSV');
+    showToast(isEn ? 'Warranties exported as CSV' : 'تم تصدير جدول الضمانات بصيغة CSV');
   };
 
   const handleExportJSON = async () => {
@@ -794,13 +1193,13 @@ export default function App() {
       `dhamani-backup-${getTodayISODate()}.json`,
       'application/json;charset=utf-8'
     );
-    showToast('تم تصدير النسخة الاحتياطية بنجاح');
+    showToast(isEn ? 'Backup exported successfully' : 'تم تصدير النسخة الاحتياطية بنجاح');
   };
 
   const handleImportJSON = (jsonText: string) => {
     const parsed = parseBackupPayload(jsonText);
     if (!parsed) {
-      showToast('ملف النسخة الاحتياطية غير صالح.', 'error');
+      showToast(isEn ? 'Invalid backup file.' : 'ملف النسخة الاحتياطية غير صالح.', 'error');
       return;
     }
 
@@ -823,7 +1222,7 @@ export default function App() {
     setProfile(parsed.profile);
     setWarranties(sanitizedWarranties);
     setClaims(parsed.claims);
-    showToast('تم استيراد النسخة الاحتياطية بنجاح');
+    showToast(isEn ? 'Backup imported successfully' : 'تم استيراد النسخة الاحتياطية بنجاح');
   };
 
   const executeConfirmedAction = () => {
@@ -833,10 +1232,10 @@ export default function App() {
       void deleteReceiptFromDB(confirmAction.id);
       setWarranties((prev) => prev.filter((w) => w.id !== confirmAction.id));
       setSelectedWarrantyId(null);
-      showToast('تم حذف الضمان');
+      showToast(isEn ? 'Warranty deleted' : 'تم حذف الضمان');
     } else if (confirmAction.kind === 'delete_claim') {
       setClaims((prev) => prev.filter((c) => c.id !== confirmAction.id));
-      showToast('تم حذف ملف المطالبة');
+      showToast(isEn ? 'Claim deleted' : 'تم حذف ملف المطالبة');
     } else if (confirmAction.kind === 'reset_demo') {
       void clearAllReceiptsFromDB();
       setProfile(DEFAULT_PROFILE);
@@ -846,7 +1245,7 @@ export default function App() {
       setStatusFilter('all');
       setCategoryFilter('all');
       setSearchQuery('');
-      showToast('تمت استعادة البيانات الافتراضية');
+      showToast(isEn ? 'Demo data restored' : 'تمت استعادة البيانات الافتراضية');
     } else if (confirmAction.kind === 'clear_all') {
       void clearAllReceiptsFromDB();
       clearAllStoredKeys();
@@ -856,7 +1255,7 @@ export default function App() {
       setStatusFilter('all');
       setCategoryFilter('all');
       setSearchQuery('');
-      showToast('تم مسح جميع البيانات المحلية');
+      showToast(isEn ? 'All local data cleared' : 'تم مسح جميع البيانات المحلية');
     }
 
     setConfirmAction(null);
@@ -867,36 +1266,42 @@ export default function App() {
     switch (confirmAction.kind) {
       case 'delete_warranty':
         return {
-          title: 'تأكيد حذف الضمان',
-          description: `هل أنت متأكد من حذف ضمان «${confirmAction.label}» والفاتورة المرفقة به نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
-          confirmLabel: 'حذف الضمان',
+          title: isEn ? 'Confirm Warranty Deletion' : 'تأكيد حذف الضمان',
+          description: isEn
+            ? `Are you sure you want to permanently delete "${confirmAction.label}" and its attached receipt? This cannot be undone.`
+            : `هل أنت متأكد من حذف ضمان «${confirmAction.label}» والفاتورة المرفقة به نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
+          confirmLabel: isEn ? 'Delete Warranty' : 'حذف الضمان',
           tone: 'danger' as const,
         };
       case 'delete_claim':
         return {
-          title: 'تأكيد حذف المطالبة',
-          description: `هل أنت متأكد من حذف ملف المطالبة رقم ${confirmAction.label}؟ لا يمكن التراجع عن هذا الإجراء.`,
-          confirmLabel: 'حذف المطالبة',
+          title: isEn ? 'Confirm Claim Deletion' : 'تأكيد حذف المطالبة',
+          description: isEn
+            ? `Are you sure you want to delete claim ${confirmAction.label}? This cannot be undone.`
+            : `هل أنت متأكد من حذف ملف المطالبة رقم ${confirmAction.label}؟ لا يمكن التراجع عن هذا الإجراء.`,
+          confirmLabel: isEn ? 'Delete Claim' : 'حذف المطالبة',
           tone: 'danger' as const,
         };
       case 'reset_demo':
         return {
-          title: 'استعادة البيانات التجريبية',
-          description:
-            'سيتم استبدال جميع الضمانات والمطالبات الحالية بالبيانات الافتراضية التجريبية. هل ترغب بالمتابعة؟',
-          confirmLabel: 'استعادة البيانات',
+          title: isEn ? 'Restore Demo Data' : 'استعادة البيانات التجريبية',
+          description: isEn
+            ? 'All current warranties and claims will be replaced with default demo records. Do you want to continue?'
+            : 'سيتم استبدال جميع الضمانات والمطالبات الحالية بالبيانات الافتراضية التجريبية. هل ترغب بالمتابعة؟',
+          confirmLabel: isEn ? 'Restore Data' : 'استعادة البيانات',
           tone: 'primary' as const,
         };
       case 'clear_all':
         return {
-          title: 'مسح جميع البيانات نهائياً',
-          description:
-            'سيؤدي هذا إلى حذف كل الضمانات والمطالبات والمرفقات المحفوظة على هذا الجهاز. يُنصح بتصدير نسخة احتياطية أولاً.',
-          confirmLabel: 'مسح الكل',
+          title: isEn ? 'Clear All Local Data' : 'مسح جميع البيانات نهائياً',
+          description: isEn
+            ? 'This will remove all warranties, claims, and attachments stored on this device. Exporting a backup first is recommended.'
+            : 'سيؤدي هذا إلى حذف كل الضمانات والمطالبات والمرفقات المحفوظة على هذا الجهاز. يُنصح بتصدير نسخة احتياطية أولاً.',
+          confirmLabel: isEn ? 'Clear All' : 'مسح الكل',
           tone: 'danger' as const,
         };
     }
-  }, [confirmAction]);
+  }, [confirmAction, isEn]);
 
   const handleFilterFromDashboard = (status: 'active' | 'warning' | 'expired') => {
     setStatusFilter(status);
@@ -922,7 +1327,11 @@ export default function App() {
     setShowFullAuth(false);
 
     if (session.role === 'merchant') {
-      showToast(`تم الدخول إلى بوابة الشركات: ${session.merchantName}`);
+      showToast(
+        isEn
+          ? `Signed into Business Portal: ${session.merchantName}`
+          : `تم الدخول إلى بوابة الشركات: ${session.merchantName}`
+      );
     } else {
       if (!session.isGuest && (session.fullName || session.phone || session.email || session.city)) {
         setProfile((prev) => ({
@@ -935,14 +1344,39 @@ export default function App() {
       }
       if (session.isGuest) {
         setActiveView('dashboard');
-        showToast('تم الدخول في وضع التصفح كزائر');
+        showToast(isEn ? 'Entered in Guest Browsing Mode' : 'تم الدخول في وضع التصفح كزائر');
       } else {
-        const linkedCount = warranties.filter((w) => w.consumerPhone === session.phone).length;
-        showToast(
-          linkedCount > 0
-            ? `مرحباً ${session.fullName || ''} — لديك ${linkedCount} ضمانات رقمية مرتبطة برقمك`
-            : `مرحباً ${session.fullName || ''} — تم تسجيل دخولك كأفراد`
-        );
+        // Auto-deliver any pending warranties issued by merchants to this phone number
+        const synced = syncPendingWarrantiesForConsumer({
+          consumerPhone: session.phone || '',
+          warranties,
+        });
+        if (synced.newlyDeliveredCount > 0) {
+          setWarranties(synced.updated);
+        }
+
+        const normPhone = normalizePhoneNumber(session.phone);
+        const linkedCount = synced.updated.filter(
+          (w) => normalizePhoneNumber(w.consumerPhone) === normPhone && Boolean(normPhone)
+        ).length;
+
+        if (synced.newlyDeliveredCount > 0) {
+          showToast(
+            isEn
+              ? `Welcome! ${synced.newlyDeliveredCount} pending store warranties have been delivered to your account.`
+              : `مرحباً! تم تسليم ${synced.newlyDeliveredCount} ضمانات معلّقة من المتاجر إلى حسابك تلقائياً.`
+          );
+        } else {
+          showToast(
+            linkedCount > 0
+              ? isEn
+                ? `Welcome ${session.fullName || ''} — ${linkedCount} digital warranties linked to your number`
+                : `مرحباً ${session.fullName || ''} — لديك ${linkedCount} ضمانات رقمية مرتبطة برقمك`
+              : isEn
+                ? `Welcome ${session.fullName || ''} — signed in as Individual`
+                : `مرحباً ${session.fullName || ''} — تم تسجيل دخولك كأفراد`
+          );
+        }
         setActiveView('dashboard');
       }
     }
@@ -953,7 +1387,7 @@ export default function App() {
     setPortalSession(null);
     setPortalAuthInitialRole('consumer');
     setShowFullAuth(true);
-    showToast('تم تسجيل الخروج بنجاح');
+    showToast(isEn ? 'Signed out successfully' : 'تم تسجيل الخروج بنجاح');
   };
 
   const handleContinueAsGuest = () => {
@@ -966,48 +1400,54 @@ export default function App() {
     });
   };
 
-  const handleIssueMerchantWarranty = (payload: {
-    consumerPhone: string;
-    product: string;
-    invoice: string;
-    months: number;
-    category: WarrantyCategory;
-    price: string;
-    brand: string;
-    serialNumber?: string;
-    branch?: string;
-    notes?: string;
-  }): Warranty => {
-    const today = getTodayISODate();
-    const merchantName = portalSession?.merchantName || 'متجر النخبة للإلكترونيات';
-    const merchantCR = portalSession?.merchantCR || '4031000000';
-    const newWarranty: Warranty = {
-      id: `W-${Date.now().toString().slice(-5)}`,
-      product: payload.product,
-      brand: payload.brand || merchantName,
-      store: merchantName,
-      branch: payload.branch || portalSession?.branch,
-      storePhone: merchantSettings.supportPhone || portalSession?.phone,
-      invoice: payload.invoice,
-      serialNumber: payload.serialNumber,
-      purchase: today,
-      months: payload.months,
-      price: payload.price,
-      category: payload.category,
-      notes:
-        payload.notes ||
-        `ضمان رقمي مُصدر عبر بوابة الشركات — العميل: ${payload.consumerPhone}`,
-      returnReminderEnabled: merchantSettings.autoReturnWindowDays > 0,
-      verifiedStore: true,
-      consumerPhone: payload.consumerPhone,
-      merchantCR,
-      issuedByMerchant: true,
-      createdAt: today,
-    };
-    setWarranties((prev) => [newWarranty, ...prev]);
-    showToast(`تم إصدار الضمان (${newWarranty.id}) وحفظه لحساب العميل`);
-    return newWarranty;
-  };
+  const handleSaveIssuedWarranty = useCallback(
+    (newWarranty: Warranty) => {
+      setWarranties((prev) => [newWarranty, ...prev.filter((w) => w.id !== newWarranty.id)]);
+      showToast(
+        newWarranty.deliveryStatus === 'pending_claim'
+          ? isEn
+            ? `Warranty ${newWarranty.id} saved (pending customer sign-up)`
+            : `تم حفظ الضمان (${newWarranty.id}) بحالة معلّق بانتظار تسجيل العميل`
+          : isEn
+            ? `Warranty ${newWarranty.id} sent directly to the customer`
+            : `تم إصدار وإرسال الضمان (${newWarranty.id}) إلى حساب العميل مباشرة`
+      );
+    },
+    [isEn, showToast]
+  );
+
+  const handleClaimIssuedWarranty = useCallback(
+    (rawPayloadOrCode: string) => {
+      const result = claimIssuedWarrantyByQROrCode({
+        rawInput: rawPayloadOrCode,
+        consumerPhone: portalSession?.phone || profile.phone,
+        existingWarranties: warranties,
+      });
+
+      if (!result.ok || !result.warranty) {
+        const msg =
+          result.errorCode === 'expired'
+            ? isEn
+              ? 'This warranty pickup QR has expired.'
+              : 'انتهت صلاحية رمز استلام هذا الضمان.'
+            : isEn
+              ? 'Could not find or verify this warranty pickup QR.'
+              : 'تعذر العثور على هذا الضمان أو التحقق من رمزه.';
+        showToast(msg, 'error');
+        return;
+      }
+
+      const claimed = result.warranty;
+      setWarranties((prev) => [claimed, ...prev.filter((w) => w.id !== claimed.id)]);
+      setActiveView('warranties');
+      showToast(
+        isEn
+          ? `Warranty "${claimed.product}" added to your account!`
+          : `تم استلام ضمان «${claimed.product}» وإضافته إلى ضماناتك بنجاح!`
+      );
+    },
+    [portalSession?.phone, profile.phone, warranties, isEn, showToast]
+  );
 
   const handleCreateOffer = (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => {
     const newOffer: MerchantOffer = {
@@ -1017,7 +1457,7 @@ export default function App() {
       createdAt: getTodayISODate(),
     };
     setOffers((prev) => [newOffer, ...prev]);
-    showToast('تم إرسال ونشر العرض للعملاء بنجاح');
+    showToast(isEn ? 'Offer published to customers' : 'تم إرسال ونشر العرض للعملاء بنجاح');
   };
 
   const handleToggleOfferStatus = (offerId: string) => {
@@ -1026,16 +1466,17 @@ export default function App() {
         o.id === offerId ? { ...o, status: o.status === 'active' ? 'paused' : 'active' } : o
       )
     );
-    showToast('تم تحديث حالة العرض');
+    showToast(isEn ? 'Offer status updated' : 'تم تحديث حالة العرض');
   };
 
   const handleDeleteOffer = (offerId: string) => {
     setOffers((prev) => prev.filter((o) => o.id !== offerId));
-    showToast('تم حذف العرض');
+    showToast(isEn ? 'Offer deleted' : 'تم حذف العرض');
   };
 
   const handleAddBranch = (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => {
-    const merchantName = portalSession?.merchantName || 'متجر النخبة للإلكترونيات';
+    const merchantName =
+      portalSession?.merchantName || (isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات');
     const created: MerchantBranch = {
       ...branch,
       id: `br-${Date.now()}`,
@@ -1046,17 +1487,17 @@ export default function App() {
         ? [created, ...prev.map((b) => ({ ...b, isMain: false }))]
         : [...prev, created]
     );
-    showToast(`تمت إضافة فرع: ${created.name}`);
+    showToast(isEn ? `Branch added: ${created.name}` : `تمت إضافة فرع: ${created.name}`);
   };
 
   const handleDeleteBranch = (branchId: string) => {
     setBranches((prev) => prev.filter((b) => b.id !== branchId));
-    showToast('تم حذف الفرع');
+    showToast(isEn ? 'Branch deleted' : 'تم حذف الفرع');
   };
 
   const handleSetMainBranch = (branchId: string) => {
     setBranches((prev) => prev.map((b) => ({ ...b, isMain: b.id === branchId })));
-    showToast('تم تعيين الفرع الرئيسي');
+    showToast(isEn ? 'Main branch updated' : 'تم تعيين الفرع الرئيسي');
   };
 
   const activeOffersForConsumerCount = useMemo(() => {
@@ -1105,7 +1546,10 @@ export default function App() {
             offers={offers}
             branches={branches}
             settings={merchantSettings}
-            onIssueWarranty={handleIssueMerchantWarranty}
+            securityAlerts={securityAlerts}
+            onSaveIssuedWarranty={handleSaveIssuedWarranty}
+            onUpdateInvoiceStatus={handleUpdateInvoiceStatus}
+            onLogSecurityAlert={handleLogSecurityAlert}
             onDeleteWarranty={(w) =>
               setConfirmAction({ kind: 'delete_warranty', id: w.id, label: w.product })
             }
@@ -1118,14 +1562,22 @@ export default function App() {
             onSetMainBranch={handleSetMainBranch}
             onUpdateSession={(next) => {
               setPortalSession(next);
-              showToast('تم تحديث بيانات المنشأة');
+              showToast(isEn ? 'Business details updated' : 'تم تحديث بيانات المنشأة');
             }}
             onUpdateSettings={setMerchantSettings}
             onSwitchToConsumer={(phone, targetView = 'warranties') => {
+              const targetPhone = phone || profile.phone;
+              const synced = syncPendingWarrantiesForConsumer({
+                consumerPhone: targetPhone,
+                warranties,
+              });
+              if (synced.newlyDeliveredCount > 0) {
+                setWarranties(synced.updated);
+              }
               setPortalSession({
                 role: 'consumer',
                 fullName: profile.name,
-                phone: phone || profile.phone,
+                phone: targetPhone,
                 isGuest: false,
                 rememberMe: true,
                 loggedInAt: new Date().toISOString(),
@@ -1133,8 +1585,12 @@ export default function App() {
               setActiveView(targetView);
               showToast(
                 targetView === 'offers'
-                  ? 'تم التبديل لمعاينة عروض المتاجر عند المستهلك'
-                  : 'تم التبديل إلى حساب المستهلك'
+                  ? isEn
+                    ? 'Switched to Consumer Offers preview'
+                    : 'تم التبديل لمعاينة عروض المتاجر عند المستهلك'
+                  : isEn
+                    ? 'Switched to Consumer account'
+                    : 'تم التبديل إلى حساب المستهلك'
               );
             }}
             onLogout={handleLogoutPortal}
@@ -1165,7 +1621,7 @@ export default function App() {
     }
 
     return (
-      <div className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+      <div dir={dir} className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
         <Sidebar
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -1180,7 +1636,7 @@ export default function App() {
           portalSession={portalSession}
         />
 
-        <div className="no-print flex min-h-screen flex-col lg:mr-[262px]">
+        <div className="no-print flex min-h-screen flex-col lg:ms-[262px]">
           <Topbar
             activeView={activeView}
             isEditing={Boolean(editingWarrantyId)}
@@ -1216,12 +1672,21 @@ export default function App() {
               activeOffersCount={activeOffersForConsumerCount}
               onOpenPortal={handleOpenPortal}
               onOpenOffers={() => setActiveView('offers')}
+              onOpenConsumerQR={() => setConsumerQROpen(true)}
             />
           )}
 
           {activeView === 'scan' && (
             <ScanInvoiceView
+              existingWarranties={warranties}
               onConfirmSave={handleConfirmScannedWarranty}
+              onClaimTransfer={(code) => {
+                setRedeemInitialCode(code);
+                setRedeemTransferOpen(true);
+              }}
+              onClaimIssuedWarranty={handleClaimIssuedWarranty}
+              onOpenMinistryReport={handleOpenMinistryReport}
+              onLogSecurityAlert={handleLogSecurityAlert}
               onSwitchToManual={handleOpenAddForm}
               onNotify={showToast}
             />
@@ -1252,6 +1717,10 @@ export default function App() {
                 setCategoryFilter('all');
               }}
               onExportCSV={handleExportCSV}
+              onOpenRedeemTransfer={() => {
+                setRedeemInitialCode('');
+                setRedeemTransferOpen(true);
+              }}
               onOpenDetails={(w) => setSelectedWarrantyId(w.id)}
               onEdit={handleEditWarranty}
               onStartClaim={handleStartClaim}
@@ -1263,6 +1732,9 @@ export default function App() {
             <WarrantyFormView
               initialValues={formInitialValues}
               isEditing={Boolean(editingWarrantyId)}
+              editingWarrantyId={editingWarrantyId ?? undefined}
+              existingWarranties={warranties}
+              onLogSecurityAlert={handleLogSecurityAlert}
               onSubmit={handleSaveWarrantyForm}
               onCancel={() => {
                 setEditingWarrantyId(null);
@@ -1300,8 +1772,13 @@ export default function App() {
             <ConsumerRightsView
               warranties={warranties}
               profile={profile}
+              onOpenMinistryReport={handleOpenMinistryReport}
               onNotify={showToast}
             />
+          )}
+
+          {activeView === 'promo' && (
+            <PromoVideoView onOpenScanner={() => setActiveView('scan')} />
           )}
 
           {activeView === 'settings' && (
@@ -1311,13 +1788,14 @@ export default function App() {
               claimsCount={claims.length}
               onSaveProfile={(next) => {
                 setProfile(next);
-                showToast('تم حفظ الإعدادات بنجاح');
+                showToast(isEn ? 'Settings saved successfully' : 'تم حفظ الإعدادات بنجاح');
               }}
               onExportJSON={() => void handleExportJSON()}
               onExportCSV={handleExportCSV}
               onImportJSON={handleImportJSON}
               onRequestResetDemoData={() => setConfirmAction({ kind: 'reset_demo' })}
               onRequestClearAllData={() => setConfirmAction({ kind: 'clear_all' })}
+              onOpenConsumerQR={() => setConsumerQROpen(true)}
               onNotify={showToast}
             />
           )}
@@ -1341,10 +1819,44 @@ export default function App() {
           setConfirmAction({ kind: 'delete_warranty', id: w.id, label: w.product })
         }
         onStartClaim={handleStartClaim}
-        onCopyComplaint={(w) => void copyComplaintForWarranty(w)}
+        onOpenMinistryReport={handleOpenMinistryReport}
+        onOpenTransfer={handleOpenTransferModal}
+        onAddServiceRecord={handleAddServiceRecord}
+        onDeleteServiceRecord={handleDeleteServiceRecord}
         onShareOrPrint={(warranty, status, receipt) =>
           void handleShareOrPrintWarranty(warranty, status, receipt)
         }
+      />
+
+      <MinistryReportModal
+        isOpen={Boolean(ministryReportContext)}
+        context={ministryReportContext}
+        customerName={profile.name}
+        customerPhone={profile.phone}
+        onClose={() => setMinistryReportContext(null)}
+        onCopied={() => showToast(t.ministry.copiedReport)}
+      />
+
+      <GenerateTransferModal
+        isOpen={Boolean(transferModalWarrantyId)}
+        warranty={warranties.find((w) => w.id === transferModalWarrantyId) ?? null}
+        transferRecord={transferModalRecord}
+        onRegenerate={handleRegenerateTransfer}
+        onClose={() => {
+          setTransferModalWarrantyId(null);
+          setTransferModalRecord(null);
+        }}
+        onCopied={() => showToast(t.transfer.codeCopied)}
+      />
+
+      <RedeemTransferModal
+        isOpen={redeemTransferOpen}
+        initialCode={redeemInitialCode}
+        onClaim={handleRedeemTransfer}
+        onClose={() => {
+          setRedeemTransferOpen(false);
+          setRedeemInitialCode('');
+        }}
       />
 
       <ClaimFormModal
@@ -1380,6 +1892,15 @@ export default function App() {
         tone={confirmDialogConfig?.tone}
         onConfirm={executeConfirmedAction}
         onCancel={() => setConfirmAction(null)}
+      />
+
+      <ConsumerQRModal
+        isOpen={consumerQROpen}
+        fullName={portalSession.fullName || profile.name}
+        phone={portalSession.phone || profile.phone}
+        accountId={portalSession.phone ? `usr-${normalizePhoneNumber(portalSession.phone).slice(-6)}` : undefined}
+        onClose={() => setConsumerQROpen(false)}
+        onNotify={(msg: string) => showToast(msg)}
       />
 
       <PortalAuthModal

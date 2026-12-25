@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useLanguage } from '../i18n';
 
 interface ConfirmModalProps {
   open: boolean;
@@ -16,12 +17,17 @@ export function ConfirmModal({
   open,
   title,
   description,
-  confirmLabel = 'تأكيد الحذف',
-  cancelLabel = 'إلغاء',
+  confirmLabel,
+  cancelLabel,
   tone = 'danger',
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
+  const { t, lang } = useLanguage();
+  const isEn = lang === 'en';
+  const resolvedConfirm = confirmLabel ?? (isEn ? 'Confirm' : 'تأكيد الحذف');
+  const resolvedCancel = cancelLabel ?? (isEn ? 'Cancel' : 'إلغاء');
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -73,7 +79,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            aria-label="إغلاق"
+            aria-label={t.nav.close}
             className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f2e20]"
           >
             <X className="h-4 w-4" />
@@ -86,7 +92,7 @@ export function ConfirmModal({
             onClick={onCancel}
             className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4faf6]"
           >
-            {cancelLabel}
+            {resolvedCancel}
           </button>
           <button
             type="button"
@@ -97,7 +103,7 @@ export function ConfirmModal({
                 : 'bg-[#198754] hover:bg-[#146c43]'
             }`}
           >
-            {confirmLabel}
+            {resolvedConfirm}
           </button>
         </div>
       </div>

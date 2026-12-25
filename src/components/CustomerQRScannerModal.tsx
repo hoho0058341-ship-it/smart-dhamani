@@ -1,0 +1,317 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import jsQR from 'jsqr';
+import { Camera, ImagePlus, Loader2, QrCode, Sparkles, X } from 'lucide-react';
+import { useLanguage } from '../i18n';
+import {
+  decodeConsumerQRPayload,
+  encodeConsumerQRPayload,
+  normalizePhoneNumber,
+  type ConsumerIdentityQRPayload,
+} from '../services/warrantyTransferService';
+
+interface CustomerQRScannerModalProps {
+  isOpen: boolean;
+  demoPhone?: string;
+  demoName?: string;
+  onDetected: (customer: ConsumerIdentityQRPayload) => void;
+  onClose: () => void;
+}
+
+export function CustomerQRScannerModal({
+  isOpen,
+  demoPhone = '0501234567',
+  demoName = 'Mohammed Al-Saeed',
+  onDetected,
+  onClose,
+}: CustomerQRScannerModalProps) {
+  const { lang, dir } = useLanguage();
+  const isEn = lang === 'en';
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [cameraActive, setCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState('');
+  const [processing, setProcessing] = useState(false);
+  const [manualCode, setManualCode] = useState('');
+
+  const stopCamera = useCallback(() => {
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => {
+        try {
+          t.stop();
+        } catch {
+          // ignore
+        }
+      });
+      streamRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  const parseAndEmit = useCallback(
+    (raw: string): boolean => {
+      const decoded = decodeConsumerQRPayload(raw);
+      if (decoded) {
+        stopCamera();
+        onDetected(decoded);
+        onClose();
+        return true;
+      }
+      // Fallback: plain Saudi mobile number encoded directly
+      const normalized = normalizePhoneNumber(raw);
+      if (/^05\d{8}$/.test(normalized)) {
+        stopCamera();
+        onDetected({
+          type: 'DHM_CONSUMER_ID',
+          phone: normalized,
+          accountId: `usr-${normalized.slice(-6)}`,
+        });
+        onClose();
+        return true;
+      }
+      return false;
+    },
+    [stopCamera, onDetected, onClose]
+  );
+
+  const scanFrame = useCallback(() => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || video.readyState < 2) {
+      rafRef.current = requestAnimationFrame(scanFrame);
+      return;
+    }
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+    if (code?.data && parseAndEmit(code.data)) {
+      return;
+    }
+    rafRef.current = requestAnimationFrame(scanFrame);
+  }, [parseAndEmit]);
+
+  const startCamera = useCallback(async () => {
+    setCameraError('');
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraError(
+        isEn
+          ? 'Camera unavailable in this browser. Upload a QR screenshot or use Demo Scan.'
+          : 'الكاميرا غير متاحة في هذا المتصفح. ارفع صورة الرمز أو استخدم المسح التجريبي.'
+      );
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraActive(true);
+      rafRef.current = requestAnimationFrame(scanFrame);
+    } catch {
+      setCameraError(
+        isEn
+          ? 'Could not access the camera. Allow permission or upload a QR image.'
+          : 'تعذر تشغيل الكاميرا. اسمح بالوصول أو ارفع صورة لرمز QR العميل.'
+      );
+    }
+  }, [isEn, scanFrame]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      stopCamera();
+      setCameraError('');
+      setManualCode('');
+      return;
+    }
+    void startCamera();
+    return () => stopCamera();
+  }, [isOpen, startCamera, stopCamera]);
+
+  const handleFileUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setProcessing(true);
+    setCameraError('');
+    try {
+      const bitmap = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      ctx.drawImage(bitmap, 0, 0);
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+      if (!qr?.data || !parseAndEmit(qr.data)) {
+        setCameraError(
+          isEn
+            ? 'No valid Damani Smart consumer QR found in this image.'
+            : 'لم يتم العثور على رمز QR صالح لعميل ضماني الذكي في الصورة.'
+        );
+      }
+    } catch {
+      setCameraError(isEn ? 'Could not read image file.' : 'تعذر قراءة ملف الصورة.');
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleDemoScan = () => {
+    const payload = encodeConsumerQRPayload({
+      phone: demoPhone,
+      accountId: `usr-${demoPhone.slice(-6)}`,
+      name: isEn ? demoName : 'محمد السعيد',
+    });
+    parseAndEmit(payload);
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <div
+      dir={dir}
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEn ? 'Scan Customer QR' : 'مسح QR العميل'}
+      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#062215]/75 p-4 backdrop-blur-[2px]"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="animate-modal-in w-full max-w-[440px] overflow-hidden rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15">
+              <QrCode className="h-5 w-5 text-[#8fe4b8]" />
+            </span>
+            <div>
+              <h3 className="text-[15.5px] font-extrabold">
+                {isEn ? 'Scan Customer QR' : 'مسح QR العميل'}
+              </h3>
+              <p className="text-[11px] text-[#bfe3d0]">
+                {isEn
+                  ? 'Point the camera at the customer’s personal ID code'
+                  : 'وجّه الكاميرا نحو رمز العميل الشخصي في تطبيق ضماني الذكي'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={isEn ? 'Close' : 'إغلاق'}
+            className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="space-y-4 p-4 sm:p-5">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#072919]">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              className="h-full w-full object-cover"
+            />
+            <canvas ref={canvasRef} className="hidden" />
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="h-44 w-44 rounded-2xl border-2 border-[#6ee7a8] shadow-[0_0_0_9999px_rgba(6,34,21,0.42)]" />
+            </div>
+            {!cameraActive && !cameraError && (
+              <div className="absolute inset-0 grid place-items-center text-white">
+                <Loader2 className="h-7 w-7 animate-spin text-[#8fe4b8]" />
+              </div>
+            )}
+          </div>
+
+          {cameraError && (
+            <div className="rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3 py-2 text-[12px] font-medium text-[#b42318]">
+              {cameraError}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={processing}
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+            >
+              {processing ? (
+                <Loader2 className="h-4 w-4 animate-spin text-[#198754]" />
+              ) : (
+                <ImagePlus className="h-4 w-4 text-[#198754]" />
+              )}
+              <span>{isEn ? 'Upload QR Image' : 'رفع صورة الرمز'}</span>
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => void handleFileUpload(e)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={handleDemoScan}
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#198754] px-3 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
+            >
+              <Sparkles className="h-4 w-4" />
+              <span>{isEn ? 'Test Customer QR' : 'تجربة مسح عميل'}</span>
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!parseAndEmit(manualCode)) {
+                setCameraError(
+                  isEn
+                    ? 'Enter a valid DHM-USER code or Saudi mobile (05XXXXXXXX).'
+                    : 'أدخل رمز DHM-USER صالح أو رقم جوال يبدأ بـ 05.'
+                );
+              }
+            }}
+            className="flex items-center gap-2 border-t border-[#e8f2ec] pt-3"
+          >
+            <input
+              type="text"
+              dir="ltr"
+              value={manualCode}
+              onChange={(e) => setManualCode(e.target.value)}
+              placeholder={isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX'}
+              className="min-h-[40px] flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 font-mono text-[12px] outline-none focus:border-[#198754] focus:bg-white"
+            />
+            <button
+              type="submit"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#0f5132] px-3.5 text-[12px] font-bold text-white hover:bg-[#0b3d26]"
+            >
+              <Camera className="h-3.5 w-3.5" />
+              <span>{isEn ? 'Use' : 'اعتماد'}</span>
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

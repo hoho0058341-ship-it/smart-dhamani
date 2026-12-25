@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import jsQR from 'jsqr';
 import {
+  AlertTriangle,
+  ArrowLeftRight,
   BadgeCheck,
   Camera,
   CheckCircle2,
@@ -13,18 +15,36 @@ import {
   Loader2,
   QrCode,
   ScanLine,
+  ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
-import type { ReceiptAttachment, WarrantyCategory } from '../types/warranty';
+import type {
+  MinistryReportContext,
+  ReceiptAttachment,
+  SecurityAlertEvent,
+  Warranty,
+  WarrantyCategory,
+} from '../types/warranty';
 import { WARRANTY_CATEGORIES, formatFileSize } from '../utils/warrantyLogic';
 import { compressImageFile, readFileAsDataUrl } from '../utils/receiptDb';
 import {
+  buildDemoZatcaPayload,
   buildDraftFromBarcode,
   buildDraftFromZatca,
   buildSmartInvoiceDraft,
+  decodeTransferQRPayload,
   decodeZatcaTLV,
+  findDuplicateInvoice,
+  findDuplicateSerial,
+  verifyZatcaInvoice,
+  type DecodedTransferQR,
   type ExtractedWarrantyDraft,
 } from '../utils/zatcaDecoder';
+import {
+  decodeIssuedWarrantyBackupQR,
+  type IssuedWarrantyBackupQRPayload,
+} from '../services/warrantyTransferService';
+import { useLanguage } from '../i18n';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -41,11 +61,16 @@ type BarcodeDetectorConstructor = new (options?: {
 }) => BarcodeDetectorInstance;
 
 interface ScanInvoiceViewProps {
+  existingWarranties: Warranty[];
   onConfirmSave: (payload: {
     draft: ExtractedWarrantyDraft;
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
   }) => void;
+  onClaimTransfer: (code: string) => void;
+  onClaimIssuedWarranty?: (rawPayload: string) => void;
+  onOpenMinistryReport: (context: MinistryReportContext) => void;
+  onLogSecurityAlert: (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => void;
   onSwitchToManual: () => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
@@ -62,10 +87,16 @@ function stopMediaStream(stream: MediaStream | null) {
 }
 
 export function ScanInvoiceView({
+  existingWarranties,
   onConfirmSave,
+  onClaimTransfer,
+  onClaimIssuedWarranty,
+  onOpenMinistryReport,
+  onLogSecurityAlert,
   onSwitchToManual,
   onNotify,
 }: ScanInvoiceViewProps) {
+  const { t, lang, formatCategory } = useLanguage();
   const [scanMode, setScanMode] = useState<ScanMode>('barcode');
   const [cameraState, setCameraState] = useState<'initializing' | 'live' | 'fallback'>(
     'initializing'
@@ -74,10 +105,12 @@ export function ScanInvoiceView({
   const [torchSupported, setTorchSupported] = useState(false);
 
   const [scanningStatus, setScanningStatus] = useState<'idle' | 'verifying' | 'detected'>('idle');
-  const [statusMessage, setStatusMessage] = useState<string>('');
-  const [verifiedBadge, setVerifiedBadge] = useState(false);
-
   const [draft, setDraft] = useState<ExtractedWarrantyDraft | null>(null);
+  const [detectedTransfer, setDetectedTransfer] = useState<DecodedTransferQR | null>(null);
+  const [detectedIssuedClaim, setDetectedIssuedClaim] = useState<{
+    raw: string;
+    payload: IssuedWarrantyBackupQRPayload;
+  } | null>(null);
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
@@ -90,19 +123,74 @@ export function ScanInvoiceView({
   const mountedRef = useRef(true);
   const detectedLockRef = useRef(false);
 
+  const liveVerification = useMemo(() => {
+    if (!draft) return null;
+    return verifyZatcaInvoice(
+      {
+        sellerName: draft.store,
+        vatNumber: draft.vatNumber,
+        purchaseDate: draft.purchase,
+        timestamp: draft.purchase,
+        totalAmount: draft.price,
+        vatAmount: draft.vatAmount,
+        hasDigitalSignature: draft.zatcaSignaturePresent,
+      },
+      lang
+    );
+  }, [draft, lang]);
+
+  const duplicateInvoiceMatch = useMemo(() => {
+    if (!draft) return undefined;
+    return findDuplicateInvoice(existingWarranties, {
+      vatNumber: draft.vatNumber,
+      store: draft.store,
+      invoice: draft.invoice,
+      purchase: draft.purchase,
+    });
+  }, [draft, existingWarranties]);
+
+  const duplicateSerialMatch = useMemo(() => {
+    if (!draft?.serialNumber) return undefined;
+    return findDuplicateSerial(existingWarranties, draft.serialNumber);
+  }, [draft?.serialNumber, existingWarranties]);
+
   const handleDecodedPayload = useCallback(
     (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
       if (!mountedRef.current) return;
       detectedLockRef.current = true;
-      setVerifiedBadge(true);
       setScanningStatus('verifying');
-      setStatusMessage('تم اكتشاف الفاتورة والباركود... جاري التحقق من المتجر والضمان');
+      setDetectedTransfer(null);
+      setDetectedIssuedClaim(null);
+
+      // Check for merchant backup issued warranty QR code (`DHM-CLAIM:...`)
+      const issuedClaimQr = rawValue ? decodeIssuedWarrantyBackupQR(rawValue) : null;
+      if (issuedClaimQr) {
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setDraft(null);
+          setDetectedIssuedClaim({ raw: rawValue, payload: issuedClaimQr });
+          setScanningStatus('detected');
+        }, 380);
+        return;
+      }
+
+      // Check for official warranty transfer QR code (`DHM-TR:...`)
+      const transferQr = rawValue ? decodeTransferQRPayload(rawValue) : null;
+      if (transferQr) {
+        window.setTimeout(() => {
+          if (!mountedRef.current) return;
+          setDraft(null);
+          setDetectedTransfer(transferQr);
+          setScanningStatus('detected');
+        }, 400);
+        return;
+      }
 
       const zatca = rawValue ? decodeZatcaTLV(rawValue) : null;
       const nextDraft = zatca
-        ? buildDraftFromZatca(zatca)
+        ? buildDraftFromZatca(zatca, undefined, lang)
         : rawValue
-          ? buildDraftFromBarcode(rawValue)
+          ? buildDraftFromBarcode(rawValue, undefined, lang)
           : buildSmartInvoiceDraft(hint);
 
       if (capturedReceipt) {
@@ -114,15 +202,41 @@ export function ScanInvoiceView({
         setDraft(nextDraft);
         setScanningStatus('detected');
         setValidationError(null);
+
+        if (nextDraft.verificationStatus === 'warning') {
+          onLogSecurityAlert({
+            kind: 'suspicious_invoice',
+            store: nextDraft.store,
+            invoice: nextDraft.invoice,
+            vatNumber: nextDraft.vatNumber,
+            message: t.verification.warning,
+          });
+        }
+
+        const dupInv = findDuplicateInvoice(existingWarranties, {
+          vatNumber: nextDraft.vatNumber,
+          store: nextDraft.store,
+          invoice: nextDraft.invoice,
+          purchase: nextDraft.purchase,
+        });
+        if (dupInv) {
+          onLogSecurityAlert({
+            kind: 'duplicate_invoice',
+            store: nextDraft.store,
+            invoice: nextDraft.invoice,
+            vatNumber: nextDraft.vatNumber,
+            message: t.antiFraud.duplicateInvoiceAlert,
+          });
+        }
+
         window.setTimeout(() => {
           previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }, 60);
-      }, 650);
+      }, 450);
     },
-    []
+    [existingWarranties, lang, onLogSecurityAlert, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
-  // Initialize WebRTC camera and clean up tracks reliably on unmount/exit
   useEffect(() => {
     mountedRef.current = true;
     let cancelled = false;
@@ -156,9 +270,7 @@ export function ScanInvoiceView({
         setTorchSupported(Boolean(caps?.torch));
         setCameraState('live');
       } catch {
-        if (!cancelled) {
-          setCameraState('fallback');
-        }
+        if (!cancelled) setCameraState('fallback');
       }
     }
 
@@ -172,7 +284,6 @@ export function ScanInvoiceView({
     };
   }, []);
 
-  // Periodic live frame scanning using native BarcodeDetector or offline jsQR
   useEffect(() => {
     if (cameraState !== 'live') return;
 
@@ -232,10 +343,14 @@ export function ScanInvoiceView({
   }, [cameraState, handleDecodedPayload]);
 
   const handleToggleTorch = async () => {
-    const stream = streamRef.current;
-    const track = stream?.getVideoTracks()[0];
+    const track = streamRef.current?.getVideoTracks()[0];
     if (!track || !torchSupported) {
-      onNotify('الفلاش غير مدعوم على هذا الجهاز أو الكاميرا غير متصلة.', 'error');
+      onNotify(
+        lang === 'ar'
+          ? 'الفلاش غير مدعوم على هذا الجهاز أو الكاميرا غير متصلة.'
+          : 'Torch is not supported on this device.',
+        'error'
+      );
       return;
     }
     const next = !torchOn;
@@ -245,7 +360,7 @@ export function ScanInvoiceView({
       });
       setTorchOn(next);
     } catch {
-      onNotify('تعذر تشغيل الفلاش على هذه الكاميرا.', 'error');
+      onNotify(lang === 'ar' ? 'تعذر تشغيل الفلاش.' : 'Could not toggle torch.', 'error');
     }
   };
 
@@ -262,19 +377,16 @@ export function ScanInvoiceView({
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const code = jsQR(imageData.data, imageData.width, imageData.height);
           const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
-          const capturedReceipt: ReceiptAttachment = {
+          handleDecodedPayload(code?.data ?? '', {
             name: `invoice-${Date.now()}.jpg`,
             mimeType: 'image/jpeg',
             sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
             dataUrl: snapshotUrl,
-          };
-          handleDecodedPayload(code?.data ?? '', capturedReceipt);
+          });
           return;
         }
       }
     }
-
-    // Fallback smart extraction simulation when no camera is active
     handleDecodedPayload('', receipt);
   };
 
@@ -293,10 +405,7 @@ export function ScanInvoiceView({
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) {
-          resolve('');
-          return;
-        }
+        if (!ctx) return resolve('');
         ctx.drawImage(img, 0, 0, width, height);
         const imageData = ctx.getImageData(0, 0, width, height);
         const result = jsQR(imageData.data, imageData.width, imageData.height);
@@ -315,7 +424,12 @@ export function ScanInvoiceView({
     const isImage = file.type.startsWith('image/');
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isImage && !isPdf) {
-      onNotify('يرجى اختيار صورة فاتورة (JPG/PNG) أو ملف PDF.', 'error');
+      onNotify(
+        lang === 'ar'
+          ? 'يرجى اختيار صورة فاتورة (JPG/PNG) أو ملف PDF.'
+          : 'Please select an invoice image (JPG/PNG) or PDF.',
+        'error'
+      );
       return;
     }
 
@@ -330,7 +444,7 @@ export function ScanInvoiceView({
       const qrText = isImage ? await decodeImageElementForQR(dataUrl) : '';
       handleDecodedPayload(qrText, attachment, file.name);
     } catch {
-      onNotify('تعذرت قراءة الملف المختار.', 'error');
+      onNotify(lang === 'ar' ? 'تعذرت قراءة الملف المختار.' : 'Failed to read selected file.', 'error');
     }
   };
 
@@ -343,58 +457,131 @@ export function ScanInvoiceView({
     }
     setScanMode(mode);
     detectedLockRef.current = false;
-    setVerifiedBadge(false);
     setScanningStatus('idle');
-    setStatusMessage('');
+    setDetectedTransfer(null);
+    setDetectedIssuedClaim(null);
+  };
+
+  const handleTestDemoQR = (kind: 'verified' | 'suspicious') => {
+    detectedLockRef.current = false;
+    const payload = buildDemoZatcaPayload(kind);
+    handleDecodedPayload(payload);
   };
 
   const handleConfirm = () => {
     if (!draft) return;
     if (!draft.product.trim() || !draft.store.trim()) {
-      setValidationError('يرجى التأكد من تعبئة اسم المنتج واسم المتجر قبل الحفظ.');
+      setValidationError(
+        lang === 'ar'
+          ? 'يرجى التأكد من تعبئة اسم المنتج واسم المتجر قبل الحفظ.'
+          : 'Please fill in product name and store name before saving.'
+      );
       return;
     }
     const months = Number(draft.months);
     if (!Number.isInteger(months) || months < 1) {
-      setValidationError('يرجى إدخال مدة ضمان صحيحة بالأشهر.');
+      setValidationError(
+        lang === 'ar'
+          ? 'يرجى إدخال مدة ضمان صحيحة بالأشهر.'
+          : 'Please enter a valid warranty duration in months.'
+      );
       return;
     }
+
+    if (duplicateSerialMatch) {
+      setValidationError(t.antiFraud.duplicateSerialAlert);
+      onLogSecurityAlert({
+        kind: 'duplicate_serial',
+        store: draft.store,
+        invoice: draft.invoice,
+        serialNumber: draft.serialNumber,
+        message: t.antiFraud.duplicateSerialAlert,
+      });
+      return;
+    }
+
+    if (duplicateInvoiceMatch) {
+      setValidationError(t.antiFraud.duplicateInvoiceAlert);
+      onLogSecurityAlert({
+        kind: 'duplicate_invoice',
+        store: draft.store,
+        invoice: draft.invoice,
+        vatNumber: draft.vatNumber,
+        message: t.antiFraud.duplicateInvoiceAlert,
+      });
+      return;
+    }
+
+    const finalVerification = liveVerification ?? verifyZatcaInvoice({
+      sellerName: draft.store,
+      vatNumber: draft.vatNumber,
+      purchaseDate: draft.purchase,
+      timestamp: draft.purchase,
+      totalAmount: draft.price,
+      vatAmount: draft.vatAmount,
+      hasDigitalSignature: draft.zatcaSignaturePresent,
+    }, lang);
+
     stopMediaStream(streamRef.current);
     streamRef.current = null;
     onConfirmSave({
-      draft,
+      draft: {
+        ...draft,
+        verifiedStore: finalVerification.status === 'verified',
+        verificationStatus: finalVerification.status,
+        verificationIssues: finalVerification.issues,
+      },
       returnReminderEnabled,
       receipt,
     });
   };
 
   return (
-    <div className="mx-auto max-w-[820px] space-y-5">
+    <div className="mx-auto max-w-[840px] space-y-5">
       {/* Intro Header Card */}
       <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex items-start gap-3.5">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-            <ScanLine className="h-6 w-6" />
-          </span>
-          <div>
-            <h2 className="text-[18px] font-bold text-[#0f5132] sm:text-[20px]">
-              إضافة ضمان تلقائي بالمسح الضوئي
-            </h2>
-            <p className="mt-1 text-[13px] leading-relaxed text-[#3f5c4d] sm:text-[14px]">
-              صور الفاتورة أو امسح الباركود ليتم حفظ الضمان تلقائياً من المتجر — يدعم فك تشفير
-              الفاتورة الإلكترونية السعودية (ZATCA QR) دون إنترنت.
-            </p>
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+          <div className="flex items-start gap-3.5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+              <ScanLine className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="text-[18px] font-bold text-[#0f5132] sm:text-[20px]">
+                {t.scanner.title}
+              </h2>
+              <p className="mt-1 text-[13px] leading-relaxed text-[#3f5c4d]">
+                {t.scanner.subtitle}
+              </p>
+            </div>
           </div>
+        </div>
+
+        {/* Demo Verification Test Buttons */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f4faf6] px-3.5 py-2.5">
+          <span className="text-[11.5px] font-bold text-[#3f5c4d]">{t.scanner.demoHint}</span>
+          <button
+            type="button"
+            onClick={() => handleTestDemoQR('verified')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#198754] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#146c43]"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>{t.scanner.demoVerifiedBtn}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => handleTestDemoQR('suspicious')}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#e88b32] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#cf7721]"
+          >
+            <ShieldAlert className="h-3.5 w-3.5" />
+            <span>{t.scanner.demoSuspiciousBtn}</span>
+          </button>
         </div>
       </section>
 
-      {/* Interactive Camera / Simulation Viewport */}
+      {/* Camera / Fallback Viewport */}
       <section className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-4 shadow-xs sm:p-5">
-        <div className="relative aspect-[4/3] max-h-[370px] w-full overflow-hidden rounded-2xl bg-[#0b291a] sm:aspect-[16/9]">
-          {/* Hidden canvas for QR decoding */}
+        <div className="relative aspect-[4/3] max-h-[360px] w-full overflow-hidden rounded-2xl bg-[#0b291a] sm:aspect-[16/9]">
           <canvas ref={canvasRef} className="hidden" />
-
-          {/* Live video stream */}
           <video
             ref={videoRef}
             playsInline
@@ -402,13 +589,14 @@ export function ScanInvoiceView({
             className={`h-full w-full object-cover ${cameraState === 'live' ? 'block' : 'hidden'}`}
           />
 
-          {/* Graceful simulation fallback backdrop */}
           {cameraState !== 'live' && (
             <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[#0d3521] via-[#0b2a1b] to-[#082015] px-6 text-center text-white">
               {cameraState === 'initializing' ? (
                 <>
                   <Loader2 className="mb-3 h-8 w-8 animate-spin text-[#5ee09e]" />
-                  <p className="text-[14px] font-semibold">جاري تشغيل الكاميرا...</p>
+                  <p className="text-[14px] font-semibold">
+                    {lang === 'ar' ? 'جاري تشغيل الكاميرا...' : 'Starting camera...'}
+                  </p>
                 </>
               ) : (
                 <>
@@ -421,41 +609,27 @@ export function ScanInvoiceView({
                   </div>
                   <p className="text-[15px] font-bold text-white">
                     {receipt
-                      ? 'تم إرفاق الفاتورة بنجاح وجاهزة للمراجعة'
-                      : 'وضع المسح الذكي (جاهز بدون كاميرا)'}
-                  </p>
-                  <p className="mt-1 max-w-sm text-[12px] leading-relaxed text-[#b9e2cb]">
-                    لم يتم العثور على كاميرا نشطة أو تم رفض الصلاحية. يمكنك الضغط على زر المسح بالأسفل
-                    للتجربة الفورية أو رفع صورة الفاتورة من الاستوديو.
+                      ? lang === 'ar'
+                        ? 'تم إرفاق الفاتورة بنجاح'
+                        : 'Invoice image attached'
+                      : t.scanner.cameraUnavailable}
                   </p>
                 </>
               )}
             </div>
           )}
 
-          {/* Top verified store badge */}
-          {verifiedBadge && (
-            <div className="absolute top-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-[#198754] px-3.5 py-1.5 text-[12px] font-bold text-white shadow-lg">
-              <BadgeCheck className="h-4 w-4" />
-              <span>متجر معتمد</span>
-            </div>
-          )}
-
-          {/* Scan framing corners + animated laser */}
+          {/* Corners + laser */}
           <div className="pointer-events-none absolute inset-6 z-10 sm:inset-10">
-            {/* 4 thick emerald scan corners */}
             <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#198754]" />
             <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#198754]" />
             <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#198754]" />
             <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#198754]" />
-
-            {/* Moving emerald laser line */}
             <div className="absolute inset-x-2 inset-y-2 overflow-hidden">
               <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-l from-transparent via-[#34d399] to-transparent shadow-[0_0_16px_3px_rgba(25,135,84,0.85)]" />
             </div>
           </div>
 
-          {/* In-frame status banner */}
           {(scanningStatus === 'verifying' || scanningStatus === 'detected') && (
             <div className="absolute inset-x-4 bottom-3.5 z-20 mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white backdrop-blur-xs">
               {scanningStatus === 'verifying' ? (
@@ -465,14 +639,16 @@ export function ScanInvoiceView({
               )}
               <span>
                 {scanningStatus === 'verifying'
-                  ? statusMessage
-                  : 'تم استخراج البيانات بنجاح — راجع التفاصيل بالأسفل قبل الحفظ'}
+                  ? t.scanner.processing
+                  : lang === 'ar'
+                    ? 'تم التحليل — راجع التفاصيل بالأسفل'
+                    : 'Decoded — review details below'}
               </span>
             </div>
           )}
         </div>
 
-        {/* Camera Control Row */}
+        {/* Camera Controls */}
         <div className="mt-5 flex items-center justify-center gap-6 sm:gap-10">
           <input
             ref={fileInputRef}
@@ -480,22 +656,22 @@ export function ScanInvoiceView({
             accept="image/*,.pdf"
             onChange={handleUploadFromStudio}
             className="hidden"
-            aria-label="رفع صورة فاتورة أو ملف PDF من الاستوديو"
+            aria-label={t.scanner.uploadImage}
           />
 
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[48px] min-w-[92px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+            className="flex min-h-[48px] min-w-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
           >
             <ImagePlus className="h-5 w-5 text-[#198754]" />
-            <span>من الاستوديو</span>
+            <span>{lang === 'ar' ? 'من الاستوديو' : 'Upload'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleCaptureNow}
-            aria-label="التقاط ومسح الفاتورة أو الباركود"
+            aria-label={t.scanner.startCamera}
             className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#198754] text-white shadow-lg transition-transform hover:bg-[#146c43] active:scale-95"
           >
             <ScanLine className="h-8 w-8" />
@@ -505,7 +681,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={() => void handleToggleTorch()}
             aria-pressed={torchOn}
-            className={`flex min-h-[48px] min-w-[92px] flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
+            className={`flex min-h-[48px] min-w-[96px] flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
               torchOn
                 ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
                 : 'border-[#dcebe2] bg-[#f7fbf8] text-[#3f5c4d] hover:bg-[#e8f5ee]'
@@ -516,21 +692,19 @@ export function ScanInvoiceView({
             ) : (
               <FlashlightOff className="h-5 w-5 text-[#5d786a]" />
             )}
-            <span>{torchOn ? 'إيقاف الفلاش' : 'الفلاش'}</span>
+            <span>{lang === 'ar' ? (torchOn ? 'إيقاف الفلاش' : 'الفلاش') : 'Flash'}</span>
           </button>
         </div>
 
-        {/* Segmented Control below controls */}
         <div
           role="tablist"
-          aria-label="وضع الإضافة السريعة"
           className="mx-auto mt-5 grid max-w-md grid-cols-3 gap-1 rounded-xl bg-[#e8f5ee] p-1"
         >
           {(
             [
-              { id: 'barcode', label: 'مسح باركود' },
-              { id: 'invoice', label: 'تصوير الفاتورة' },
-              { id: 'manual', label: 'إدخال يدوي' },
+              { id: 'barcode', label: lang === 'ar' ? 'مسح باركود' : 'QR / Barcode' },
+              { id: 'invoice', label: lang === 'ar' ? 'تصوير الفاتورة' : 'Photo Invoice' },
+              { id: 'manual', label: lang === 'ar' ? 'إدخال يدوي' : 'Manual Entry' },
             ] as Array<{ id: ScanMode; label: string }>
           ).map((tab) => {
             const active = scanMode === tab.id;
@@ -541,7 +715,7 @@ export function ScanInvoiceView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleModeSwitch(tab.id)}
-                className={`min-h-[44px] whitespace-nowrap rounded-lg px-2 text-[12px] font-semibold transition-colors sm:text-[13px] ${
+                className={`min-h-[44px] whitespace-nowrap rounded-lg px-2 text-[12px] font-semibold transition-colors ${
                   active
                     ? 'bg-white text-[#0f5132] shadow-xs'
                     : 'text-[#3f5c4d] hover:text-[#0f5132]'
@@ -554,46 +728,248 @@ export function ScanInvoiceView({
         </div>
       </section>
 
-      {/* Auto Extraction Preview Card */}
-      {draft && (
-        <section
-          ref={previewRef}
-          aria-label="معاينة الاستخراج التلقائي"
-          className="animate-modal-in rounded-2xl border border-[#198754]/40 bg-white p-5 shadow-sm sm:p-6"
-        >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#dcebe2] pb-3.5">
-            <div className="flex items-center gap-2.5">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                <ShieldCheck className="h-5 w-5" />
+      {/* Issued Backup Warranty Pickup QR Detected Card */}
+      {detectedIssuedClaim && (
+        <section className="animate-modal-in rounded-2xl border-2 border-[#198754] bg-[#edf8f1] p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+                <BadgeCheck className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-[16px] font-bold text-[#0f5132]">
-                  معاينة الاستخراج التلقائي
+                <h3 className="text-[16px] font-extrabold text-[#0f5132]">
+                  {lang === 'ar'
+                    ? 'تم رصد ضمان رقمي صادر من المتجر'
+                    : 'Store-Issued Digital Warranty Detected'}
                 </h3>
-                <p className="text-[12px] text-[#5d786a]">
-                  {draft.source === 'zatca_qr'
-                    ? 'تم فك تشفير رمز ZATCA السعودي بنجاح — يمكنك التعديل قبل الحفظ'
-                    : draft.source === 'barcode'
-                      ? 'تمت قراءة الباركود بنجاح — أكمل السعر واسم المنتج'
-                      : 'استخراج ذكي جاهز للتعديل السريع قبل الحفظ'}
+                <p className="mt-1 text-[12.5px] text-[#3f5c4d]">
+                  {detectedIssuedClaim.payload.product} · {detectedIssuedClaim.payload.store}
+                </p>
+                <p className="mt-1.5 font-mono text-[12.5px] font-bold text-[#0f5132]" dir="ltr">
+                  {detectedIssuedClaim.payload.claimCode} · {detectedIssuedClaim.payload.invoice}
                 </p>
               </div>
             </div>
-            {draft.verifiedStore && (
+            <button
+              type="button"
+              onClick={() => onClaimIssuedWarranty?.(detectedIssuedClaim.raw)}
+              className="rounded-xl bg-[#198754] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#146c43]"
+            >
+              {lang === 'ar' ? 'استلام الضمان الآن' : 'Claim Warranty Now'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Transfer QR Detected Card */}
+      {detectedTransfer && (
+        <section className="animate-modal-in rounded-2xl border-2 border-[#198754] bg-[#edf8f1] p-5 shadow-sm">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+                <ArrowLeftRight className="h-5 w-5" />
+              </span>
+              <div>
+                <h3 className="text-[16px] font-extrabold text-[#0f5132]">
+                  {t.scanner.transferDetectedTitle}
+                </h3>
+                <p className="mt-1 text-[12.5px] text-[#3f5c4d]">
+                  {t.scanner.transferDetectedDesc}
+                </p>
+                <p className="mt-2 font-mono text-[13px] font-bold text-[#0f5132]" dir="ltr">
+                  {detectedTransfer.code}
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => onClaimTransfer(detectedTransfer.code)}
+              className="rounded-xl bg-[#198754] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#146c43]"
+            >
+              {t.scanner.claimTransferNow}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Extracted Draft + ZATCA TLV Breakdown + Fraud Alerts */}
+      {draft && liveVerification && (
+        <section
+          ref={previewRef}
+          className={`animate-modal-in rounded-2xl border-2 bg-white p-5 shadow-sm sm:p-6 ${
+            liveVerification.status === 'verified' ? 'border-[#198754]/50' : 'border-[#e88b32]'
+          }`}
+        >
+          {/* Prominent Verification Badge */}
+          <div
+            className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
+              liveVerification.status === 'verified'
+                ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                : 'border-[#f5c2c7] bg-[#fff4e6] text-[#a5560e]'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              {liveVerification.status === 'verified' ? (
+                <ShieldCheck className="h-6 w-6 shrink-0 text-[#198754]" />
+              ) : (
+                <ShieldAlert className="h-6 w-6 shrink-0 text-[#c84b4b]" />
+              )}
+              <div>
+                <p className="text-[14px] font-extrabold">
+                  {liveVerification.status === 'verified'
+                    ? t.verification.verified
+                    : t.verification.warning}
+                </p>
+                {liveVerification.issues.length > 0 && (
+                  <p className="mt-0.5 text-[11.5px] font-medium text-[#7c2d2d]">
+                    {liveVerification.issues.join(' · ')}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {liveVerification.status === 'warning' && (
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenMinistryReport({
+                    store: draft.store,
+                    product: draft.product,
+                    vatNumber: draft.vatNumber,
+                    invoice: draft.invoice,
+                    serialNumber: draft.serialNumber,
+                    purchaseDate: draft.purchase,
+                    violationType: 'suspicious_invoice',
+                    details: liveVerification.issues.join(' - '),
+                  })
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#c84b4b] px-3.5 py-2 text-[12px] font-bold text-white transition hover:bg-[#a93b3b]"
+              >
+                <ShieldAlert className="h-4 w-4" />
+                <span>{t.ministry.button}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Duplicate Invoice Alert */}
+          {duplicateInvoiceMatch && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3.5 text-[#c84b4b]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-[13px] font-extrabold">{t.antiFraud.duplicateInvoiceAlert}</p>
+                  <p className="text-[11.5px] text-[#7c2d2d]">
+                    {t.antiFraud.duplicateInvoiceDesc} {duplicateInvoiceMatch.product} ({duplicateInvoiceMatch.invoice})
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  onOpenMinistryReport({
+                    store: draft.store,
+                    product: draft.product,
+                    vatNumber: draft.vatNumber,
+                    invoice: draft.invoice,
+                    violationType: 'duplicate_invoice',
+                  })
+                }
+                className="rounded-lg bg-[#c84b4b] px-3 py-1.5 text-[11.5px] font-bold text-white"
+              >
+                {t.ministry.button}
+              </button>
+            </div>
+          )}
+
+          {/* Duplicate Serial Number Lock Alert */}
+          {duplicateSerialMatch && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3.5 text-[#c84b4b]">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <p className="text-[13px] font-extrabold">{t.antiFraud.duplicateSerialAlert}</p>
+                <p className="text-[11.5px] text-[#7c2d2d]">
+                  {t.antiFraud.duplicateSerialDesc} {duplicateSerialMatch.product} ({duplicateSerialMatch.serialNumber})
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* Full ZATCA TLV Breakdown Panel */}
+          {draft.zatcaData && (
+            <div className="mb-5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-[12.5px] font-extrabold text-[#0f5132]">
+                  {t.verification.tlvTitle}
+                </h4>
+                <span className="font-mono text-[10.5px] font-bold text-[#5d786a]">
+                  {t.verification.decodedTags}: [{draft.zatcaData.decodedTags.join(', ')}]
+                </span>
+              </div>
+              <dl className="grid grid-cols-2 gap-2.5 text-[11.5px] sm:grid-cols-3">
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.sellerName}</dt>
+                  <dd className="mt-0.5 font-bold text-[#0f2e20]">
+                    {draft.zatcaData.sellerName || t.verification.notProvided}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.vatNumber}</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]" dir="ltr">
+                    {draft.zatcaData.vatNumber || t.verification.notProvided}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.dateTime}</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]" dir="ltr">
+                    {draft.zatcaData.purchaseDate || t.verification.notProvided}{' '}
+                    {draft.zatcaData.invoiceTime || ''}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.totalAmount}</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]">
+                    {draft.zatcaData.totalAmount || t.verification.notProvided}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.vatAmount}</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]">
+                    {draft.zatcaData.vatAmount || t.verification.notProvided}
+                  </dd>
+                </div>
+                <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
+                  <dt className="text-[#5d786a]">{t.verification.digitalSignature}</dt>
+                  <dd
+                    className={`mt-0.5 font-bold ${
+                      draft.zatcaData.hasDigitalSignature ? 'text-[#198754]' : 'text-[#a5560e]'
+                    }`}
+                  >
+                    {draft.zatcaData.hasDigitalSignature
+                      ? t.verification.signaturePresent
+                      : t.verification.signatureMissing}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+          )}
+
+          {/* Editable Draft Fields */}
+          <div className="mb-4 flex items-center justify-between border-b border-[#dcebe2] pb-3">
+            <h3 className="text-[16px] font-bold text-[#0f5132]">{t.scanner.draftTitle}</h3>
+            {liveVerification.status === 'verified' && (
               <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#198754]">
                 <BadgeCheck className="h-4 w-4" />
-                <span>متجر معتمد</span>
+                <span>{t.warranties.verifiedStoreBadge}</span>
               </span>
             )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="scanStore" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                اسم المتجر *
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.storeField} *
               </label>
               <input
-                id="scanStore"
                 type="text"
                 value={draft.store}
                 onChange={(e) => setDraft({ ...draft, store: e.target.value })}
@@ -602,24 +978,10 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label htmlFor="scanBranch" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                الفرع
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.productField} *
               </label>
               <input
-                id="scanBranch"
-                type="text"
-                value={draft.branch}
-                onChange={(e) => setDraft({ ...draft, branch: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="scanProduct" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                اسم المنتج *
-              </label>
-              <input
-                id="scanProduct"
                 type="text"
                 value={draft.product}
                 onChange={(e) => setDraft({ ...draft, product: e.target.value })}
@@ -628,11 +990,10 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label htmlFor="scanBrand" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                الماركة / العلامة التجارية
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.brandField}
               </label>
               <input
-                id="scanBrand"
                 type="text"
                 value={draft.brand}
                 onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
@@ -641,26 +1002,53 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label htmlFor="scanMonths" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                مدة الضمان (شهر)
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.vatField}
               </label>
               <input
-                id="scanMonths"
-                type="number"
-                min={1}
-                max={240}
-                value={draft.months}
-                onChange={(e) => setDraft({ ...draft, months: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                type="text"
+                dir="ltr"
+                value={draft.vatNumber || ''}
+                onChange={(e) => setDraft({ ...draft, vatNumber: e.target.value })}
+                placeholder="300000000000003"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="scanPrice" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                السعر شامل الضريبة (ر.س)
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.invoiceField}
               </label>
               <input
-                id="scanPrice"
+                type="text"
+                dir="ltr"
+                value={draft.invoice}
+                onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.serialField}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={draft.serialNumber}
+                onChange={(e) => setDraft({ ...draft, serialNumber: e.target.value })}
+                placeholder="SN / IMEI"
+                className={`min-h-[44px] w-full rounded-xl border bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:bg-white ${
+                  duplicateSerialMatch ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'
+                }`}
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.priceField}
+              </label>
+              <input
                 type="number"
                 min={0}
                 step="0.01"
@@ -671,11 +1059,10 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label htmlFor="scanPurchase" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                تاريخ الشراء
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.purchaseField}
               </label>
               <input
-                id="scanPurchase"
                 type="date"
                 value={draft.purchase}
                 onChange={(e) => setDraft({ ...draft, purchase: e.target.value })}
@@ -684,67 +1071,45 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label htmlFor="scanInvoice" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                رقم الفاتورة
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.monthsField}
               </label>
               <input
-                id="scanInvoice"
-                type="text"
-                dir="ltr"
-                value={draft.invoice}
-                onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-right font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                type="number"
+                min={1}
+                max={240}
+                value={draft.months}
+                onChange={(e) => setDraft({ ...draft, months: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="scanSerial" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                الرقم التسلسلي (اختياري)
-              </label>
-              <input
-                id="scanSerial"
-                type="text"
-                dir="ltr"
-                value={draft.serialNumber}
-                onChange={(e) => setDraft({ ...draft, serialNumber: e.target.value })}
-                placeholder="SN / IMEI"
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-right font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="scanCategory" className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                التصنيف
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {t.scanner.categoryField}
               </label>
               <div className="relative">
                 <select
-                  id="scanCategory"
                   value={draft.category}
                   onChange={(e) =>
                     setDraft({ ...draft, category: e.target.value as WarrantyCategory })
                   }
-                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pl-9 pr-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
                 >
                   {WARRANTY_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {formatCategory(cat)}
                     </option>
                   ))}
                 </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+                <ChevronDown className="pointer-events-none absolute top-1/2 end-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
               </div>
             </div>
           </div>
 
-          {/* 7-day return reminder toggle */}
           <label className="mt-4 flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-2.5">
-            <span>
-              <span className="block text-[13px] font-semibold text-[#0f5132]">
-                تذكير مدة الاستبدال والاسترجاع (7 أيام)
-              </span>
-              <span className="block text-[11px] text-[#5d786a]">
-                ينبّهك قبل انتهاء المهلة النظامية للاسترجاع والاستبدال في السعودية
-              </span>
+            <span className="text-[13px] font-semibold text-[#0f5132]">
+              {t.scanner.returnReminder}
             </span>
             <input
               type="checkbox"
@@ -759,7 +1124,7 @@ export function ScanInvoiceView({
               {receipt.mimeType.startsWith('image/') ? (
                 <img
                   src={receipt.dataUrl}
-                  alt="صورة الفاتورة الملتقطة"
+                  alt={receipt.name}
                   className="h-14 w-14 shrink-0 rounded-lg border border-[#dcebe2] object-cover"
                 />
               ) : (
@@ -770,23 +1135,24 @@ export function ScanInvoiceView({
               <div className="min-w-0 flex-1 text-[12px]">
                 <span className="block truncate font-semibold text-[#0f2e20]">{receipt.name}</span>
                 <span className="text-[#5d786a] tabular-nums">
-                  {formatFileSize(receipt.sizeBytes)} · سيُحفظ في IndexedDB للعمل دون إنترنت
+                  {formatFileSize(receipt.sizeBytes)}
                 </span>
               </div>
             </div>
           )}
 
           {validationError && (
-            <p className="mt-3 text-[13px] font-medium text-[#c84b4b]">{validationError}</p>
+            <p className="mt-3 text-[13px] font-bold text-[#c84b4b]">{validationError}</p>
           )}
 
           <button
             type="button"
             onClick={handleConfirm}
-            className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43]"
+            disabled={Boolean(duplicateInvoiceMatch || duplicateSerialMatch)}
+            className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCircle2 className="h-5 w-5" />
-            <span>تأكيد وحفظ الضمان تلقائياً</span>
+            <span>{t.scanner.confirmSave}</span>
           </button>
         </section>
       )}

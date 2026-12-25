@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, DragEvent, FormEvent } from 'react';
-import { Calendar, ChevronDown, FileText, Trash2, Upload } from 'lucide-react';
+import { AlertTriangle, Calendar, ChevronDown, FileText, Trash2, Upload } from 'lucide-react';
 import type {
   ReceiptAttachment,
+  SecurityAlertEvent,
+  Warranty,
   WarrantyCategory,
   WarrantyFormErrors,
   WarrantyFormValues,
@@ -10,29 +12,36 @@ import type {
 import {
   WARRANTY_CATEGORIES,
   addMonthsClamped,
-  formatArabicDate,
-  formatDurationArabic,
   formatFileSize,
   validateWarrantyForm,
 } from '../utils/warrantyLogic';
 import { compressImageFile, readFileAsDataUrl } from '../utils/receiptDb';
+import { findDuplicateInvoice, findDuplicateSerial } from '../utils/zatcaDecoder';
+import { useLanguage } from '../i18n';
 
 interface WarrantyFormViewProps {
   initialValues: WarrantyFormValues;
   isEditing: boolean;
+  editingWarrantyId?: string;
+  existingWarranties: Warranty[];
+  onLogSecurityAlert: (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => void;
   onSubmit: (values: WarrantyFormValues) => void;
   onCancel: () => void;
 }
 
 const MONTH_PRESETS = [6, 12, 24, 36, 60];
-const MAX_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB stored cleanly in IndexedDB
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function WarrantyFormView({
   initialValues,
   isEditing,
+  editingWarrantyId,
+  existingWarranties,
+  onLogSecurityAlert,
   onSubmit,
   onCancel,
 }: WarrantyFormViewProps) {
+  const { t, lang, formatDate, formatDuration, formatCategory } = useLanguage();
   const [values, setValues] = useState<WarrantyFormValues>(initialValues);
   const [errors, setErrors] = useState<WarrantyFormErrors>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -44,6 +53,26 @@ export function WarrantyFormView({
     setErrors({});
     setUploadError(null);
   }, [initialValues]);
+
+  const duplicateSerialMatch = useMemo(
+    () => findDuplicateSerial(existingWarranties, values.serialNumber, editingWarrantyId),
+    [existingWarranties, values.serialNumber, editingWarrantyId]
+  );
+
+  const duplicateInvoiceMatch = useMemo(
+    () =>
+      findDuplicateInvoice(
+        existingWarranties,
+        {
+          vatNumber: values.vatNumber,
+          store: values.store,
+          invoice: values.invoice,
+          purchase: values.purchase,
+        },
+        editingWarrantyId
+      ),
+    [existingWarranties, values.vatNumber, values.store, values.invoice, values.purchase, editingWarrantyId]
+  );
 
   const setField = <K extends keyof WarrantyFormValues>(
     field: K,
@@ -60,11 +89,19 @@ export function WarrantyFormView({
     const isImage = file.type.startsWith('image/');
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     if (!isImage && !isPdf) {
-      setUploadError('يرجى رفع صورة (PNG أو JPG أو WebP) أو ملف PDF فقط.');
+      setUploadError(
+        lang === 'ar'
+          ? 'يرجى رفع صورة (PNG أو JPG أو WebP) أو ملف PDF فقط.'
+          : 'Please upload PNG/JPG/WebP or PDF only.'
+      );
       return;
     }
     if (file.size > MAX_UPLOAD_BYTES) {
-      setUploadError('حجم الملف يتجاوز الحد المسموح به (15 ميجابايت).');
+      setUploadError(
+        lang === 'ar'
+          ? 'حجم الملف يتجاوز الحد المسموح به (15 ميجابايت).'
+          : 'File exceeds the 15 MB limit.'
+      );
       return;
     }
 
@@ -83,7 +120,7 @@ export function WarrantyFormView({
         sizeBytes: attachment.sizeBytes,
       });
     } catch {
-      setUploadError('تعذرت قراءة الملف. يرجى المحاولة مرة أخرى.');
+      setUploadError(lang === 'ar' ? 'تعذرت قراءة الملف.' : 'Failed to read file.');
     }
   };
 
@@ -103,6 +140,29 @@ export function WarrantyFormView({
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     const validationErrors = validateWarrantyForm(values);
+
+    if (duplicateSerialMatch) {
+      validationErrors.serialNumber = t.antiFraud.duplicateSerialAlert;
+      onLogSecurityAlert({
+        kind: 'duplicate_serial',
+        store: values.store,
+        invoice: values.invoice,
+        serialNumber: values.serialNumber,
+        message: t.antiFraud.duplicateSerialAlert,
+      });
+    }
+
+    if (duplicateInvoiceMatch) {
+      validationErrors.invoice = t.antiFraud.duplicateInvoiceAlert;
+      onLogSecurityAlert({
+        kind: 'duplicate_invoice',
+        store: values.store,
+        invoice: values.invoice,
+        vatNumber: values.vatNumber,
+        message: t.antiFraud.duplicateInvoiceAlert,
+      });
+    }
+
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
       return;
@@ -128,106 +188,117 @@ export function WarrantyFormView({
       <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6 lg:col-span-8">
         <div className="mb-5 border-b border-[#e8f2ec] pb-4">
           <h2 className="text-[17px] font-bold text-[#0f5132]">
-            {isEditing ? 'تحديث بيانات الضمان' : 'بيانات المنتج والفاتورة'}
+            {isEditing ? t.warranties.editTitle : t.warranties.addTitle}
           </h2>
           <p className="mt-0.5 text-[12px] text-[#5d786a]">
-            الحقول المعلّمة بعلامة * مطلوبة لحساب موعد انتهاء الضمان وتفعيل التنبيهات التلقائية.
+            {t.antiFraud.serialLockHint}
           </p>
         </div>
+
+        {(duplicateSerialMatch || duplicateInvoiceMatch) && (
+          <div className="mb-4 space-y-2">
+            {duplicateSerialMatch && (
+              <div className="flex items-start gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3 text-[12.5px] font-bold text-[#c84b4b]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {t.antiFraud.duplicateSerialAlert} ({duplicateSerialMatch.product})
+                </span>
+              </div>
+            )}
+            {duplicateInvoiceMatch && (
+              <div className="flex items-start gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3 text-[12.5px] font-bold text-[#c84b4b]">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  {t.antiFraud.duplicateInvoiceAlert} ({duplicateInvoiceMatch.product})
+                </span>
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="productName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              اسم المنتج *
+              {t.scanner.productField} *
             </label>
             <input
               id="productName"
               type="text"
               value={values.product}
               onChange={(e) => setField('product', e.target.value)}
-              placeholder="مثال: هاتف آيفون 16 برو"
               aria-invalid={Boolean(errors.product)}
               className={`${inputBase} ${errors.product ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
             />
-            {errors.product && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.product}</p>
-            )}
+            {errors.product && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.product}</p>}
           </div>
 
           <div>
             <label htmlFor="productBrand" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              العلامة التجارية *
+              {t.scanner.brandField} *
             </label>
             <input
               id="productBrand"
               type="text"
               value={values.brand}
               onChange={(e) => setField('brand', e.target.value)}
-              placeholder="مثال: Apple / Samsung"
               aria-invalid={Boolean(errors.brand)}
               className={`${inputBase} ${errors.brand ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
             />
-            {errors.brand && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.brand}</p>
-            )}
+            {errors.brand && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.brand}</p>}
           </div>
 
           <div>
             <label htmlFor="storeName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              اسم المتجر أو الوكيل *
+              {t.scanner.storeField} *
             </label>
             <input
               id="storeName"
               type="text"
               value={values.store}
               onChange={(e) => setField('store', e.target.value)}
-              placeholder="مثال: جرير، اكسترا، نون"
               aria-invalid={Boolean(errors.store)}
               className={`${inputBase} ${errors.store ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
             />
-            {errors.store && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.store}</p>
-            )}
+            {errors.store && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.store}</p>}
           </div>
 
           <div>
             <label htmlFor="storeBranch" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              الفرع (اختياري)
+              {t.warranties.branchLabel}
             </label>
             <input
               id="storeBranch"
               type="text"
               value={values.branch}
               onChange={(e) => setField('branch', e.target.value)}
-              placeholder="مثال: فرع طريق الملك فهد"
               className={`${inputBase} border-[#dcebe2] focus:border-[#198754]`}
             />
           </div>
 
           <div>
             <label htmlFor="category" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              تصنيف المنتج
+              {t.scanner.categoryField}
             </label>
             <div className="relative">
               <select
                 id="category"
                 value={values.category}
                 onChange={(e) => setField('category', e.target.value as WarrantyCategory)}
-                className={`${inputBase} appearance-none border-[#dcebe2] pl-9 pr-3 focus:border-[#198754]`}
+                className={`${inputBase} appearance-none border-[#dcebe2] px-3 pe-9 focus:border-[#198754]`}
               >
                 {WARRANTY_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {cat}
+                    {formatCategory(cat)}
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+              <ChevronDown className="pointer-events-none absolute top-1/2 end-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
             </div>
           </div>
 
           <div>
             <label htmlFor="invoiceNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              رقم الفاتورة
+              {t.warranties.invoiceNo}
             </label>
             <input
               id="invoiceNumber"
@@ -236,13 +307,33 @@ export function WarrantyFormView({
               value={values.invoice}
               onChange={(e) => setField('invoice', e.target.value)}
               placeholder="INV-2026-1042"
-              className={`${inputBase} border-[#dcebe2] text-right font-mono text-[13px] focus:border-[#198754]`}
+              className={`${inputBase} text-start font-mono text-[13px] ${
+                errors.invoice || duplicateInvoiceMatch
+                  ? 'border-[#c84b4b]'
+                  : 'border-[#dcebe2] focus:border-[#198754]'
+              }`}
+            />
+            {errors.invoice && <p className="mt-1 text-[12px] font-bold text-[#c84b4b]">{errors.invoice}</p>}
+          </div>
+
+          <div>
+            <label htmlFor="vatNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+              {t.warranties.vatLabel}
+            </label>
+            <input
+              id="vatNumber"
+              type="text"
+              dir="ltr"
+              value={values.vatNumber || ''}
+              onChange={(e) => setField('vatNumber', e.target.value)}
+              placeholder="300000000000003"
+              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#198754]`}
             />
           </div>
 
           <div>
             <label htmlFor="serialNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              الرقم التسلسلي (Serial / IMEI) — اختياري
+              {t.warranties.serialLabel}
             </label>
             <input
               id="serialNumber"
@@ -250,14 +341,21 @@ export function WarrantyFormView({
               dir="ltr"
               value={values.serialNumber}
               onChange={(e) => setField('serialNumber', e.target.value)}
-              placeholder="SN-XXXXXX"
-              className={`${inputBase} border-[#dcebe2] text-right font-mono text-[13px] focus:border-[#198754]`}
+              placeholder="SN / IMEI"
+              className={`${inputBase} text-start font-mono text-[13px] ${
+                errors.serialNumber || duplicateSerialMatch
+                  ? 'border-[#c84b4b]'
+                  : 'border-[#dcebe2] focus:border-[#198754]'
+              }`}
             />
+            {errors.serialNumber && (
+              <p className="mt-1 text-[12px] font-bold text-[#c84b4b]">{errors.serialNumber}</p>
+            )}
           </div>
 
           <div>
             <label htmlFor="storePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              رقم خدمة العملاء / المتجر
+              {t.warranties.storePhoneLabel}
             </label>
             <input
               id="storePhone"
@@ -266,30 +364,26 @@ export function WarrantyFormView({
               value={values.storePhone}
               onChange={(e) => setField('storePhone', e.target.value)}
               placeholder="9200XXXXX"
-              className={`${inputBase} border-[#dcebe2] text-right font-mono text-[13px] focus:border-[#198754]`}
+              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#198754]`}
             />
           </div>
 
           <div>
             <label htmlFor="purchaseDate" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              تاريخ الشراء *
+              {t.warranties.purchaseDate} *
             </label>
             <input
               id="purchaseDate"
               type="date"
               value={values.purchase}
               onChange={(e) => setField('purchase', e.target.value)}
-              aria-invalid={Boolean(errors.purchase)}
               className={`${inputBase} tabular-nums ${errors.purchase ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
             />
-            {errors.purchase && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.purchase}</p>
-            )}
           </div>
 
           <div>
             <label htmlFor="warrantyMonths" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              مدة الضمان (بالأشهر) *
+              {t.scanner.monthsField} *
             </label>
             <input
               id="warrantyMonths"
@@ -298,7 +392,6 @@ export function WarrantyFormView({
               max={240}
               value={values.months}
               onChange={(e) => setField('months', e.target.value)}
-              aria-invalid={Boolean(errors.months)}
               className={`${inputBase} tabular-nums ${errors.months ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
@@ -310,21 +403,18 @@ export function WarrantyFormView({
                   className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums transition-colors ${
                     Number(values.months) === preset
                       ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
-                      : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4] hover:text-[#0f5132]'
+                      : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'
                   }`}
                 >
-                  {preset === 6 ? '6 أشهر' : `${preset} شهراً`}
+                  {lang === 'ar' ? (preset === 6 ? '6 أشهر' : `${preset} شهراً`) : `${preset} mo`}
                 </button>
               ))}
             </div>
-            {errors.months && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.months}</p>
-            )}
           </div>
 
-          <div className="sm:col-span-2">
+          <div>
             <label htmlFor="purchasePrice" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              قيمة الشراء (ر.س)
+              {t.scanner.priceField}
             </label>
             <input
               id="purchasePrice"
@@ -334,24 +424,14 @@ export function WarrantyFormView({
               value={values.price}
               onChange={(e) => setField('price', e.target.value)}
               placeholder="0.00"
-              aria-invalid={Boolean(errors.price)}
-              className={`${inputBase} tabular-nums ${errors.price ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
+              className={`${inputBase} tabular-nums border-[#dcebe2] focus:border-[#198754]`}
             />
-            {errors.price && (
-              <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.price}</p>
-            )}
           </div>
 
-          {/* 7-day Exchange & Return Reminder Toggle */}
           <div className="sm:col-span-2">
             <label className="flex min-h-[54px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-3">
-              <span>
-                <span className="block text-[13px] font-semibold text-[#0f5132]">
-                  تذكير مدة الاستبدال والاسترجاع (7 أيام)
-                </span>
-                <span className="block text-[11px] text-[#5d786a]">
-                  يعرض عداداً تنازلياً وتنبيهاً خلال أول 7 أيام من تاريخ الشراء
-                </span>
+              <span className="text-[13px] font-semibold text-[#0f5132]">
+                {t.scanner.returnReminder}
               </span>
               <input
                 type="checkbox"
@@ -364,15 +444,14 @@ export function WarrantyFormView({
 
           <div className="sm:col-span-2">
             <label htmlFor="notes" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              ملاحظات وشروط الضمان
+              {t.warranties.notesLabel}
             </label>
             <textarea
               id="notes"
               rows={3}
               value={values.notes}
               onChange={(e) => setField('notes', e.target.value)}
-              placeholder="مثال: الضمان يشمل القطع والعمالة ولا يشمل الكسر أو السوائل..."
-              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
             />
           </div>
         </div>
@@ -383,22 +462,22 @@ export function WarrantyFormView({
             onClick={onCancel}
             className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-5 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4faf6]"
           >
-            إلغاء
+            {t.nav.cancel}
           </button>
           <button
             type="submit"
-            className="min-h-[44px] rounded-xl bg-[#198754] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+            disabled={Boolean(duplicateSerialMatch || duplicateInvoiceMatch)}
+            className="min-h-[44px] rounded-xl bg-[#198754] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {isEditing ? 'حفظ التعديلات' : 'حفظ الضمان'}
+            {isEditing ? t.warranties.saveChanges : t.warranties.saveWarranty}
           </button>
         </div>
       </div>
 
-      {/* Receipt upload + live summary */}
+      {/* Receipt Upload + Expiry Preview */}
       <div className="flex flex-col gap-5 lg:col-span-4">
         <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs">
-          <h3 className="mb-3 text-[14px] font-bold text-[#0f5132]">مرفق الفاتورة (IndexedDB)</h3>
-
+          <h3 className="mb-3 text-[14px] font-bold text-[#0f5132]">{t.warranties.receiptLabel}</h3>
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -416,15 +495,13 @@ export function WarrantyFormView({
               accept="image/*,.pdf"
               onChange={handleFileChange}
               className="hidden"
-              aria-label="رفع صورة الفاتورة أو ملف PDF"
             />
-
             {values.receipt ? (
               <div className="space-y-3">
                 {values.receipt.mimeType.startsWith('image/') ? (
                   <img
                     src={values.receipt.dataUrl}
-                    alt="معاينة الفاتورة"
+                    alt={values.receipt.name}
                     className="mx-auto max-h-[210px] w-full rounded-lg border border-[#dcebe2] bg-white object-contain"
                   />
                 ) : (
@@ -436,9 +513,7 @@ export function WarrantyFormView({
                   </div>
                 )}
                 <div className="text-[11px] text-[#5d786a]">
-                  <span className="block truncate font-semibold text-[#0f2e20]">
-                    {values.receipt.name}
-                  </span>
+                  <span className="block truncate font-semibold text-[#0f2e20]">{values.receipt.name}</span>
                   <span className="tabular-nums">{formatFileSize(values.receipt.sizeBytes)}</span>
                 </div>
                 <div className="flex items-center justify-center gap-2">
@@ -447,7 +522,7 @@ export function WarrantyFormView({
                     onClick={() => fileInputRef.current?.click()}
                     className="min-h-[40px] rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
-                    تغيير الملف
+                    {t.warranties.uploadReceipt}
                   </button>
                   <button
                     type="button"
@@ -455,11 +530,10 @@ export function WarrantyFormView({
                       setField('receipt', undefined);
                       setField('receiptMeta', undefined);
                     }}
-                    aria-label="حذف المرفق"
                     className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#f5d0d0] bg-white px-3 text-[12px] font-semibold text-[#c84b4b] hover:bg-[#fceeee]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
-                    <span>إزالة</span>
+                    <span>{t.warranties.removeReceipt}</span>
                   </button>
                 </div>
               </div>
@@ -468,60 +542,45 @@ export function WarrantyFormView({
                 <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-[#e8f5ee] text-[#198754]">
                   <Upload className="h-5 w-5" />
                 </div>
-                <p className="text-[14px] font-bold text-[#0f5132]">اسحب الفاتورة هنا</p>
-                <p className="mt-1 text-[12px] text-[#5d786a]">
-                  PNG أو JPG أو PDF — حتى 15 ميجابايت
-                </p>
+                <p className="text-[13px] font-bold text-[#0f5132]">PNG / JPG / PDF</p>
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="mt-4 min-h-[44px] rounded-xl border border-[#b7d6c4] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                 >
-                  اختيار ملف من الجهاز
+                  {t.warranties.uploadReceipt}
                 </button>
               </div>
             )}
           </div>
-
-          {uploadError && (
-            <p className="mt-2.5 text-[12px] font-medium text-[#c84b4b]">{uploadError}</p>
-          )}
-          <p className="mt-2.5 text-[11px] leading-relaxed text-[#5d786a]">
-            تُضغط الصور وتُحفظ في قاعدة بيانات المتصفح <span className="font-mono">IndexedDB</span> لتعمل بالكامل بدون إنترنت ودون استهلاك مساحة البيانات النصية.
-          </p>
+          {uploadError && <p className="mt-2.5 text-[12px] font-medium text-[#c84b4b]">{uploadError}</p>}
         </div>
 
         <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs">
           <div className="flex items-center gap-2 text-[13px] font-bold text-[#0f5132]">
             <Calendar className="h-4 w-4 text-[#198754]" />
-            <span>معاينة مدة الضمان</span>
+            <span>{t.warranties.duration}</span>
           </div>
           {previewExpiryDate ? (
             <dl className="mt-4 space-y-2.5 text-[13px]">
               <div className="flex items-center justify-between">
-                <dt className="text-[#5d786a]">تاريخ البداية</dt>
+                <dt className="text-[#5d786a]">{t.warranties.purchaseDate}</dt>
                 <dd className="font-semibold tabular-nums text-[#0f2e20]">
-                  {formatArabicDate(values.purchase)}
+                  {formatDate(values.purchase)}
                 </dd>
               </div>
               <div className="flex items-center justify-between">
-                <dt className="text-[#5d786a]">المدة</dt>
-                <dd className="font-semibold text-[#0f2e20]">
-                  {formatDurationArabic(numericMonths)}
-                </dd>
+                <dt className="text-[#5d786a]">{t.warranties.duration}</dt>
+                <dd className="font-semibold text-[#0f2e20]">{formatDuration(numericMonths)}</dd>
               </div>
               <div className="flex items-center justify-between border-t border-[#e8f2ec] pt-2.5">
-                <dt className="font-semibold text-[#0f5132]">ينتهي في</dt>
+                <dt className="font-semibold text-[#0f5132]">{t.warranties.expiryDate}</dt>
                 <dd className="font-bold tabular-nums text-[#198754]">
-                  {formatArabicDate(previewExpiryDate)}
+                  {formatDate(previewExpiryDate)}
                 </dd>
               </div>
             </dl>
-          ) : (
-            <p className="mt-3 text-[12px] text-[#5d786a]">
-              أدخل تاريخ شراء صحيح ومدة الضمان لعرض تاريخ الانتهاء تلقائياً.
-            </p>
-          )}
+          ) : null}
         </div>
       </div>
     </form>

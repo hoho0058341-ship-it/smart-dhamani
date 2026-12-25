@@ -5,7 +5,9 @@ import type {
   MerchantOffer,
   MerchantSettings,
   NotificationState,
+  PendingTransferRecord,
   PortalSession,
+  SecurityAlertEvent,
   StoredPortalAccount,
   UserProfile,
   Warranty,
@@ -30,6 +32,9 @@ const STORAGE_KEYS = {
   merchantOffers: 'dhamani-merchant-offers-v1',
   merchantBranches: 'dhamani-merchant-branches-v1',
   merchantSettings: 'dhamani-merchant-settings-v1',
+  securityAlerts: 'dhamani-security-alerts-v1',
+  pendingTransfers: 'dhamani-transfers-v1',
+  language: 'dhamani-language-v1',
 } as const;
 
 export function loadWarranties(): Warranty[] {
@@ -289,9 +294,70 @@ export function saveMerchantSettings(settings: MerchantSettings): boolean {
   }
 }
 
+export function loadSecurityAlerts(): SecurityAlertEvent[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.securityAlerts);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as SecurityAlertEvent[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSecurityAlerts(alerts: SecurityAlertEvent[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.securityAlerts, JSON.stringify(alerts.slice(0, 100)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadPendingTransfers(): PendingTransferRecord[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.pendingTransfers);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PendingTransferRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function savePendingTransfers(transfers: PendingTransferRecord[]): boolean {
+  try {
+    localStorage.setItem(STORAGE_KEYS.pendingTransfers, JSON.stringify(transfers));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function loadLanguagePreference(): 'ar' | 'en' {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.language);
+    return raw === 'en' ? 'en' : 'ar';
+  } catch {
+    return 'ar';
+  }
+}
+
+export function saveLanguagePreference(lang: 'ar' | 'en'): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.language, lang);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function clearAllStoredKeys(): void {
   try {
-    Object.values(STORAGE_KEYS).forEach((k) => localStorage.removeItem(k));
+    Object.values(STORAGE_KEYS).forEach((k) => {
+      if (k !== STORAGE_KEYS.language) {
+        localStorage.removeItem(k);
+      }
+    });
     localStorage.removeItem('dhamani-warranties-v2');
     localStorage.removeItem('dhamani-claims-v2');
     localStorage.removeItem('dhamani-profile-v2');

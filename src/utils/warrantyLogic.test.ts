@@ -155,6 +155,7 @@ test('validateWarrantyForm rejects empty or invalid inputs', () => {
     store: '',
     branch: '',
     invoice: '',
+    vatNumber: '',
     serialNumber: '',
     storePhone: '',
     purchase: '',

@@ -9,8 +9,9 @@ import {
   Users,
 } from 'lucide-react';
 import type { Claim, Warranty } from '../../types/warranty';
-import { formatArabicDate, formatSAR, getWarrantyStatus } from '../../utils/warrantyLogic';
+import { getWarrantyStatus } from '../../utils/warrantyLogic';
 import { triggerFileDownload } from '../../utils/storage';
+import { useLanguage } from '../../i18n';
 
 interface MerchantCustomersTabProps {
   warranties: Warranty[];
@@ -22,6 +23,7 @@ interface MerchantCustomersTabProps {
 
 interface CustomerSummary {
   phone: string;
+  hasPhone: boolean;
   totalWarranties: number;
   activeCount: number;
   expiringCount: number;
@@ -38,16 +40,20 @@ export function MerchantCustomersTab({
   onSendOfferToPhone,
   onNotify,
 }: MerchantCustomersTabProps) {
+  const { lang, formatDate, formatSAR } = useLanguage();
+  const isEn = lang === 'en';
   const [query, setQuery] = useState('');
 
   const customers = useMemo<CustomerSummary[]>(() => {
     const map = new Map<string, CustomerSummary>();
     for (const w of warranties) {
-      const phone = w.consumerPhone?.trim() || 'غير مسجل';
+      const cleaned = w.consumerPhone?.trim() || '';
+      const key = cleaned || '__unregistered__';
       const st = getWarrantyStatus(w, warningDays);
       const price = Number.parseFloat(w.price);
-      const existing = map.get(phone) ?? {
-        phone,
+      const existing = map.get(key) ?? {
+        phone: cleaned,
+        hasPhone: Boolean(cleaned),
         totalWarranties: 0,
         activeCount: 0,
         expiringCount: 0,
@@ -62,7 +68,7 @@ export function MerchantCustomersTab({
       if (Number.isFinite(price) && price > 0) existing.totalSpent += price;
       if (w.purchase > existing.lastPurchase) existing.lastPurchase = w.purchase;
       if (!existing.products.includes(w.product)) existing.products.push(w.product);
-      map.set(phone, existing);
+      map.set(key, existing);
     }
 
     for (const c of claims) {
@@ -85,17 +91,12 @@ export function MerchantCustomersTab({
   }, [customers, query]);
 
   const handleExport = () => {
-    const header = [
-      'رقم الجوال',
-      'عدد الضمانات',
-      'الضمانات النشطة',
-      'قريب الانتهاء',
-      'المشتريات ر.س',
-      'آخر شراء',
-    ];
+    const header = isEn
+      ? ['Mobile Number', 'Warranties', 'Active', 'Expiring Soon', 'Total Spent (SAR)', 'Last Purchase']
+      : ['رقم الجوال', 'عدد الضمانات', 'الضمانات النشطة', 'قريب الانتهاء', 'المشتريات ر.س', 'آخر شراء'];
     const rows = customers.map((c) =>
       [
-        c.phone,
+        c.hasPhone ? c.phone : isEn ? 'Unregistered' : 'غير مسجل',
         c.totalWarranties,
         c.activeCount,
         c.expiringCount,
@@ -108,7 +109,7 @@ export function MerchantCustomersTab({
       `merchant-customers-${Date.now()}.csv`,
       'text/csv;charset=utf-8'
     );
-    onNotify('تم تصدير سجل العملاء بصيغة CSV');
+    onNotify(isEn ? 'Customers directory exported as CSV' : 'تم تصدير سجل العملاء بصيغة CSV');
   };
 
   return (
@@ -119,9 +120,13 @@ export function MerchantCustomersTab({
             <Users className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-[17px] font-extrabold text-[#0f5132]">سجل العملاء</h2>
+            <h2 className="text-[17px] font-extrabold text-[#0f5132]">
+              {isEn ? 'Customers Directory' : 'سجل العملاء'}
+            </h2>
             <p className="text-[12px] text-[#5d786a]">
-              يتجمع تلقائياً من الضمانات الرقمية الصادرة مع إمكانية إرسال عرض خاص لكل عميل.
+              {isEn
+                ? 'Automatically built from issued digital warranties with direct offer targeting.'
+                : 'يتجمع تلقائياً من الضمانات الرقمية الصادرة مع إمكانية إرسال عرض خاص لكل عميل.'}
             </p>
           </div>
         </div>
@@ -132,20 +137,24 @@ export function MerchantCustomersTab({
             className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
           >
             <Download className="h-3.5 w-3.5 text-[#198754]" />
-            <span>تصدير CSV</span>
+            <span>{isEn ? 'Export CSV' : 'تصدير CSV'}</span>
           </button>
         )}
       </div>
 
       {customers.length > 0 && (
         <div className="relative mb-4 max-w-md">
-          <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+          <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث برقم جوال العميل أو اسم المنتج..."
-            className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pr-9 pl-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+            placeholder={
+              isEn
+                ? 'Search by customer mobile or product...'
+                : 'ابحث برقم جوال العميل أو اسم المنتج...'
+            }
+            className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-9 pe-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
           />
         </div>
       )}
@@ -154,17 +163,25 @@ export function MerchantCustomersTab({
         <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
           <Users className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
           <p className="text-[14px] font-bold text-[#0f5132]">
-            {customers.length === 0 ? 'لا يوجد عملاء مسجّلون بعد' : 'لا توجد نتائج مطابقة'}
+            {customers.length === 0
+              ? isEn
+                ? 'No registered customers yet'
+                : 'لا يوجد عملاء مسجّلون بعد'
+              : isEn
+                ? 'No matching results'
+                : 'لا توجد نتائج مطابقة'}
           </p>
           <p className="mt-1 text-[12.5px] text-[#5d786a]">
-            بمجرد إصدار أول ضمان رقمي من قسم «إصدار الضمانات» سيظهر ملف العميل هنا تلقائياً.
+            {isEn
+              ? 'Once you issue a digital warranty, the customer profile appears here automatically.'
+              : 'بمجرد إصدار أول ضمان رقمي من قسم «إصدار الضمانات» سيظهر ملف العميل هنا تلقائياً.'}
           </p>
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {filtered.map((customer) => (
             <article
-              key={customer.phone}
+              key={customer.hasPhone ? customer.phone : '__unregistered__'}
               className="flex flex-col justify-between rounded-2xl border border-[#dcebe2] bg-[#fbfefd] p-4 transition-shadow hover:shadow-sm"
             >
               <div>
@@ -175,10 +192,10 @@ export function MerchantCustomersTab({
                     </span>
                     <div>
                       <h3 className="font-mono text-[15px] font-extrabold text-[#0f2e20]" dir="ltr">
-                        {customer.phone}
+                        {customer.hasPhone ? customer.phone : isEn ? 'Unregistered' : 'غير مسجل'}
                       </h3>
                       <p className="text-[11.5px] text-[#5d786a]">
-                        آخر شراء: {formatArabicDate(customer.lastPurchase)}
+                        {isEn ? 'Last purchase:' : 'آخر شراء:'} {formatDate(customer.lastPurchase)}
                       </p>
                     </div>
                   </div>
@@ -188,31 +205,39 @@ export function MerchantCustomersTab({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2 text-[11.5px] font-bold">
-                  <span className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-[#0f5132] border border-[#e3efe8]">
+                  <span className="inline-flex items-center gap-1 rounded-lg border border-[#e3efe8] bg-white px-2.5 py-1 text-[#0f5132]">
                     <ShieldCheck className="h-3.5 w-3.5 text-[#198754]" />
-                    <span>{customer.totalWarranties} ضمانات</span>
+                    <span>
+                      {isEn
+                        ? `${customer.totalWarranties} warranties`
+                        : `${customer.totalWarranties} ضمانات`}
+                    </span>
                   </span>
                   {customer.expiringCount > 0 && (
                     <span className="inline-flex items-center gap-1 rounded-lg bg-[#fff4e6] px-2.5 py-1 text-[#a5560e]">
                       <AlertTriangle className="h-3.5 w-3.5" />
-                      <span>{customer.expiringCount} ينتهي قريباً</span>
+                      <span>
+                        {isEn
+                          ? `${customer.expiringCount} expiring soon`
+                          : `${customer.expiringCount} ينتهي قريباً`}
+                      </span>
                     </span>
                   )}
                 </div>
 
                 <p className="mt-2 truncate text-[12px] text-[#5d786a]">
-                  المنتجات: {customer.products.join(' · ')}
+                  {isEn ? 'Products:' : 'المنتجات:'} {customer.products.join(' · ')}
                 </p>
               </div>
 
-              {customer.phone !== 'غير مسجل' && (
+              {customer.hasPhone && (
                 <div className="mt-3.5 flex items-center justify-end gap-2 border-t border-[#e8f2ec] pt-3">
                   <a
                     href={`tel:${customer.phone}`}
                     className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
                     <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                    <span>اتصال</span>
+                    <span>{isEn ? 'Call' : 'اتصال'}</span>
                   </a>
                   <button
                     type="button"
@@ -220,7 +245,7 @@ export function MerchantCustomersTab({
                     className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#198754] px-3.5 text-[12px] font-bold text-white hover:bg-[#146c43]"
                   >
                     <Megaphone className="h-3.5 w-3.5" />
-                    <span>إرسال عرض خاص</span>
+                    <span>{isEn ? 'Send Special Offer' : 'إرسال عرض خاص'}</span>
                   </button>
                 </div>
               )}

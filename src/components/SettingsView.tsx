@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { BellRing, Download, RotateCcw, Trash2, Upload } from 'lucide-react';
+import { BellRing, Download, Globe, QrCode, RotateCcw, Trash2, Upload } from 'lucide-react';
 import type { UserProfile } from '../types/warranty';
+import { useLanguage } from '../i18n';
 
 interface SettingsViewProps {
   profile: UserProfile;
@@ -13,6 +14,7 @@ interface SettingsViewProps {
   onImportJSON: (jsonText: string) => void;
   onRequestResetDemoData: () => void;
   onRequestClearAllData: () => void;
+  onOpenConsumerQR?: () => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -28,8 +30,10 @@ export function SettingsView({
   onImportJSON,
   onRequestResetDemoData,
   onRequestClearAllData,
+  onOpenConsumerQR,
   onNotify,
 }: SettingsViewProps) {
+  const { t, lang, setLang } = useLanguage();
   const [name, setName] = useState(profile.name);
   const [email, setEmail] = useState(profile.email);
   const [phone, setPhone] = useState(profile.phone);
@@ -52,7 +56,6 @@ export function SettingsView({
 
   const handleThresholdSelect = (days: number) => {
     setThreshold(days);
-    // Apply immediately so dashboard & statuses reflect it right away
     onSaveProfile({
       ...profile,
       name: name.trim() || profile.name,
@@ -80,7 +83,12 @@ export function SettingsView({
 
   const handleRequestPermission = async () => {
     if (typeof Notification === 'undefined') {
-      onNotify('متصفحك لا يدعم إشعارات النظام.', 'error');
+      onNotify(
+        lang === 'ar'
+          ? 'متصفحك لا يدعم إشعارات النظام.'
+          : 'Your browser does not support system notifications.',
+        'error'
+      );
       return;
     }
     try {
@@ -93,12 +101,24 @@ export function SettingsView({
           warningThresholdDays: threshold,
           notificationsEnabled: true,
         });
-        onNotify('تم تفعيل إذن إشعارات المتصفح بنجاح');
+        onNotify(
+          lang === 'ar'
+            ? 'تم تفعيل إذن إشعارات المتصفح بنجاح'
+            : 'Browser notification permission enabled'
+        );
       } else {
-        onNotify('لم يتم منح إذن الإشعارات من المتصفح.', 'error');
+        onNotify(
+          lang === 'ar'
+            ? 'لم يتم منح إذن الإشعارات من المتصفح.'
+            : 'Notification permission was not granted.',
+          'error'
+        );
       }
     } catch {
-      onNotify('تعذر طلب إذن الإشعارات حالياً.', 'error');
+      onNotify(
+        lang === 'ar' ? 'تعذر طلب إذن الإشعارات حالياً.' : 'Unable to request permission right now.',
+        'error'
+      );
     }
   };
 
@@ -131,31 +151,92 @@ export function SettingsView({
 
   const permissionLabel =
     permissionState === 'granted'
-      ? 'مفعّل'
+      ? lang === 'ar'
+        ? 'مفعّل'
+        : 'Enabled'
       : permissionState === 'denied'
-        ? 'مرفوض'
+        ? lang === 'ar'
+          ? 'مرفوض'
+          : 'Denied'
         : permissionState === 'unsupported'
-          ? 'غير مدعوم'
-          : 'بانتظار الموافقة';
+          ? lang === 'ar'
+            ? 'غير مدعوم'
+            : 'Unsupported'
+          : lang === 'ar'
+            ? 'بانتظار الموافقة'
+            : 'Pending';
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       <div className="space-y-5 lg:col-span-7">
+        {/* Language Switcher Card */}
+        <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
+          <div className="mb-4 flex items-center gap-3 border-b border-[#e8f2ec] pb-3.5">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
+              <Globe className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="text-[16px] font-bold text-[#0f5132]">
+                {t.settings.languageSection}
+              </h2>
+              <p className="mt-0.5 text-[12px] text-[#5d786a]">
+                {t.settings.languageSubtitle}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setLang('ar');
+                onNotify('تم تغيير اللغة إلى العربية');
+              }}
+              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold transition-all ${
+                lang === 'ar'
+                  ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
+                  : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'
+              }`}
+            >
+              <Globe className="h-4 w-4" />
+              <span>العربية (RTL)</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setLang('en');
+                onNotify('Language switched to English');
+              }}
+              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold transition-all ${
+                lang === 'en'
+                  ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
+                  : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'
+              }`}
+            >
+              <Globe className="h-4 w-4" />
+              <span>English (LTR)</span>
+            </button>
+          </div>
+        </section>
+
         {/* Reminder Threshold & Notifications Card */}
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
           <div className="mb-4 border-b border-[#e8f2ec] pb-3.5">
             <h2 className="text-[16px] font-bold text-[#0f5132]">
-              فترة التذكير المسبق والإشعارات
+              {t.settings.alertsSection}
             </h2>
             <p className="mt-0.5 text-[12px] text-[#5d786a]">
-              تُطبّق التغييرات فوراً على حالة «تنتهي قريباً» في لوحة المعلومات وعدّاد التنبيهات.
+              {lang === 'ar'
+                ? 'تُطبّق التغييرات فوراً على حالة «تنتهي قريباً» في لوحة المعلومات وعدّاد التنبيهات.'
+                : 'Changes apply immediately to Expiring Soon status and notification badges.'}
             </p>
           </div>
 
           <div className="space-y-5">
             <div>
               <span className="mb-2 block text-[13px] font-semibold text-[#0f5132]">
-                يبدأ تنبيه «ينتهي قريباً» قبل:
+                {t.settings.thresholdLabel}:
               </span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {THRESHOLD_OPTIONS.map((days) => (
@@ -169,7 +250,7 @@ export function SettingsView({
                         : 'border-[#dcebe2] bg-[#f7fbf8] text-[#0f5132] hover:bg-[#e8f5ee]'
                     }`}
                   >
-                    {days} {days <= 10 ? 'أيام' : 'يوماً'}
+                    {days} {lang === 'ar' ? (days <= 10 ? 'أيام' : 'يوماً') : 'days'}
                   </button>
                 ))}
               </div>
@@ -180,10 +261,11 @@ export function SettingsView({
                 <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-[#198754]" />
                 <div>
                   <span className="block text-[13px] font-bold text-[#0f5132]">
-                    تفعيل الإشعارات التلقائية
+                    {t.settings.enableAlerts}
                   </span>
                   <span className="mt-0.5 block text-[12px] text-[#5d786a]">
-                    حالة إذن المتصفح: <strong className="text-[#0f2e20]">{permissionLabel}</strong>
+                    {lang === 'ar' ? 'حالة إذن المتصفح:' : 'Browser permission:'}{' '}
+                    <strong className="text-[#0f2e20]">{permissionLabel}</strong>
                   </span>
                 </div>
               </div>
@@ -193,7 +275,7 @@ export function SettingsView({
                   type="button"
                   role="switch"
                   aria-checked={notificationsEnabled}
-                  aria-label="تفعيل أو إيقاف الإشعارات"
+                  aria-label={t.settings.enableAlerts}
                   onClick={handleToggleNotifications}
                   className={`relative h-7 w-12 rounded-full transition-colors ${
                     notificationsEnabled ? 'bg-[#198754]' : 'bg-[#b7cbbd]'
@@ -201,7 +283,7 @@ export function SettingsView({
                 >
                   <span
                     className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow-xs transition-all ${
-                      notificationsEnabled ? 'left-1' : 'right-1'
+                      notificationsEnabled ? 'end-1' : 'start-1'
                     }`}
                   />
                 </button>
@@ -212,7 +294,7 @@ export function SettingsView({
                     onClick={() => void handleRequestPermission()}
                     className="min-h-[40px] whitespace-nowrap rounded-xl border border-[#198754]/40 bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
-                    طلب إذن المتصفح
+                    {lang === 'ar' ? 'طلب إذن المتصفح' : 'Allow Alerts'}
                   </button>
                 )}
               </div>
@@ -225,17 +307,31 @@ export function SettingsView({
           onSubmit={handleSubmit}
           className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6"
         >
-          <div className="mb-4 border-b border-[#e8f2ec] pb-3.5">
-            <h2 className="text-[16px] font-bold text-[#0f5132]">بيانات الملف الشخصي</h2>
-            <p className="mt-0.5 text-[12px] text-[#5d786a]">
-              تُستخدم تلقائياً في بطاقات المطالبة ونصوص شكاوى وزارة التجارة.
-            </p>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#e8f2ec] pb-3.5">
+            <div>
+              <h2 className="text-[16px] font-bold text-[#0f5132]">{t.settings.profileSection}</h2>
+              <p className="mt-0.5 text-[12px] text-[#5d786a]">
+                {lang === 'ar'
+                  ? 'تُستخدم تلقائياً في بطاقات المطالبة ونصوص شكاوى وزارة التجارة.'
+                  : 'Auto-filled into warranty claims and Ministry of Commerce reports.'}
+              </p>
+            </div>
+            {onOpenConsumerQR && (
+              <button
+                type="button"
+                onClick={onOpenConsumerQR}
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-[#0f5132] px-3.5 text-[12.5px] font-bold text-white transition hover:bg-[#0b3e26]"
+              >
+                <QrCode className="h-4 w-4 text-[#a7f3d0]" />
+                <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="profileName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                الاسم الكامل
+                {t.settings.nameLabel}
               </label>
               <input
                 id="profileName"
@@ -248,7 +344,7 @@ export function SettingsView({
 
             <div>
               <label htmlFor="profileEmail" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                البريد الإلكتروني
+                {t.settings.emailLabel}
               </label>
               <input
                 id="profileEmail"
@@ -256,13 +352,13 @@ export function SettingsView({
                 dir="ltr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-right text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
               <label htmlFor="profilePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                رقم الجوال
+                {t.settings.phoneLabel}
               </label>
               <input
                 id="profilePhone"
@@ -270,13 +366,13 @@ export function SettingsView({
                 dir="ltr"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-right font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
               <label htmlFor="profileCity" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                المدينة
+                {t.settings.cityLabel}
               </label>
               <input
                 id="profileCity"
@@ -293,7 +389,7 @@ export function SettingsView({
               type="submit"
               className="min-h-[44px] rounded-xl bg-[#198754] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
             >
-              حفظ بيانات الحساب
+              {t.settings.saveProfile}
             </button>
           </div>
         </form>
@@ -302,12 +398,22 @@ export function SettingsView({
       {/* Backup & Data management */}
       <div className="space-y-5 lg:col-span-5">
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
-          <h2 className="text-[16px] font-bold text-[#0f5132]">النسخ الاحتياطي والبيانات</h2>
+          <h2 className="text-[16px] font-bold text-[#0f5132]">{t.settings.backupSection}</h2>
           <p className="mt-1 text-[12px] text-[#5d786a]">
-            محفظتك الحالية تحتوي على{' '}
-            <strong className="tabular-nums text-[#0f5132]">{warrantiesCount}</strong> ضمانات و{' '}
-            <strong className="tabular-nums text-[#0f5132]">{claimsCount}</strong> مطالبات، مع حفظ
-            ملفات الفواتير داخل <span className="font-mono">IndexedDB</span> للعمل دون إنترنت.
+            {lang === 'ar' ? (
+              <>
+                محفظتك الحالية تحتوي على{' '}
+                <strong className="tabular-nums text-[#0f5132]">{warrantiesCount}</strong> ضمانات و{' '}
+                <strong className="tabular-nums text-[#0f5132]">{claimsCount}</strong> مطالبات، مع حفظ
+                ملفات الفواتير محلياً للعمل دون إنترنت.
+              </>
+            ) : (
+              <>
+                Your local vault holds{' '}
+                <strong className="tabular-nums text-[#0f5132]">{warrantiesCount}</strong> warranties and{' '}
+                <strong className="tabular-nums text-[#0f5132]">{claimsCount}</strong> claims saved offline.
+              </>
+            )}
           </p>
 
           <div className="mt-5 space-y-2.5">
@@ -317,7 +423,7 @@ export function SettingsView({
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
             >
               <Download className="h-4 w-4 text-[#198754]" />
-              <span>تصدير نسخة احتياطية (JSON)</span>
+              <span>{t.settings.exportBackup}</span>
             </button>
 
             <button
@@ -326,7 +432,7 @@ export function SettingsView({
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
             >
               <Download className="h-4 w-4 text-[#0f5132]" />
-              <span>تصدير جدول الضمانات (CSV / Excel)</span>
+              <span>{t.warranties.exportCSV}</span>
             </button>
 
             <input
@@ -335,7 +441,7 @@ export function SettingsView({
               accept=".json,application/json"
               onChange={handleImportFile}
               className="hidden"
-              aria-label="استيراد ملف نسخة احتياطية JSON"
+              aria-label={t.settings.importBackup}
             />
             <button
               type="button"
@@ -343,15 +449,19 @@ export function SettingsView({
               className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
             >
               <Upload className="h-4 w-4 text-[#3f5c4d]" />
-              <span>استيراد نسخة احتياطية (JSON)</span>
+              <span>{t.settings.importBackup}</span>
             </button>
           </div>
         </section>
 
         <section className="rounded-2xl border border-[#f2d0d0] bg-[#fffafa] p-5">
-          <h3 className="text-[14px] font-bold text-[#9c2a2a]">إدارة وإعادة تعيين البيانات</h3>
+          <h3 className="text-[14px] font-bold text-[#9c2a2a]">
+            {lang === 'ar' ? 'إدارة وإعادة تعيين البيانات' : 'Data Reset Controls'}
+          </h3>
           <p className="mt-1 text-[12px] leading-relaxed text-[#7c3535]">
-            ستظهر نافذة تأكيد قبل تنفيذ أي إجراء حذف أو استعادة.
+            {lang === 'ar'
+              ? 'ستظهر نافذة تأكيد قبل تنفيذ أي إجراء حذف أو استعادة.'
+              : 'A confirmation prompt will appear before deleting or resetting data.'}
           </p>
           <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
             <button
@@ -360,7 +470,7 @@ export function SettingsView({
               className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>بيانات تجريبية</span>
+              <span>{t.settings.resetData}</span>
             </button>
             <button
               type="button"
@@ -368,7 +478,7 @@ export function SettingsView({
               className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#c84b4b] px-3 text-[12px] font-semibold text-white hover:bg-[#a93b3b]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              <span>مسح جميع البيانات</span>
+              <span>{lang === 'ar' ? 'مسح جميع البيانات' : 'Clear All Data'}</span>
             </button>
           </div>
         </section>

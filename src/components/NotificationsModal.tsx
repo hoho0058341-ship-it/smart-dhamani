@@ -12,6 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { NotificationItem } from '../types/warranty';
+import { useLanguage } from '../i18n';
 
 interface NotificationsModalProps {
   open: boolean;
@@ -38,6 +39,9 @@ export function NotificationsModal({
   onMarkRead,
   onMarkAllRead,
 }: NotificationsModalProps) {
+  const { t, lang } = useLanguage();
+  const isEn = lang === 'en';
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -68,11 +72,11 @@ export function NotificationsModal({
         <div className="flex items-center justify-between border-b border-[#dcebe2] px-5 py-4">
           <div className="flex items-center gap-2">
             <h2 id="notifications-modal-title" className="text-[16px] font-bold text-[#0f5132]">
-              التنبيهات والمتابعة
+              {isEn ? 'Alerts & Reminders' : 'التنبيهات والمتابعة'}
             </h2>
             {unreadCount > 0 && (
               <span className="font-mono text-[12px] font-semibold text-[#c84b4b] tabular-nums">
-                ({unreadCount} جديد)
+                ({unreadCount} {isEn ? 'new' : 'جديد'})
               </span>
             )}
           </div>
@@ -83,13 +87,13 @@ export function NotificationsModal({
                 onClick={onMarkAllRead}
                 className="min-h-[36px] rounded-lg px-2.5 text-[12px] font-semibold text-[#198754] hover:bg-[#e8f5ee]"
               >
-                قراءة الكل
+                {isEn ? 'Mark all read' : 'قراءة الكل'}
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
-              aria-label="إغلاق التنبيهات"
+              aria-label={t.nav.close}
               className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f5132]"
             >
               <X className="h-5 w-5" />
@@ -101,9 +105,13 @@ export function NotificationsModal({
           {visibleItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <Bell className="mb-3 h-9 w-9 text-[#8aa998]" />
-              <p className="text-[14px] font-semibold text-[#0f5132]">كل ضماناتك في وضع ممتاز</p>
+              <p className="text-[14px] font-semibold text-[#0f5132]">
+                {isEn ? 'All your warranties are in great shape' : 'كل ضماناتك في وضع ممتاز'}
+              </p>
               <p className="mt-1 text-[12px] text-[#5d786a]">
-                لا توجد تنبيهات نشطة حالياً (أو تم تأجيلها للغد).
+                {isEn
+                  ? 'No active reminders right now (or they have been snoozed).'
+                  : 'لا توجد تنبيهات نشطة حالياً (أو تم تأجيلها للغد).'}
               </p>
             </div>
           ) : (
@@ -138,7 +146,7 @@ export function NotificationsModal({
                         else if (item.warrantyId) onSelectWarranty(item.warrantyId);
                         else onOpenClaims();
                       }}
-                      className="flex w-full items-start gap-3 text-right"
+                      className="flex w-full items-start gap-3 text-start"
                     >
                       <span
                         className={`mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-xl ${style.bg} ${style.text}`}
@@ -166,7 +174,7 @@ export function NotificationsModal({
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-semibold text-white hover:bg-[#146c43]"
                         >
                           <FilePlus2 className="h-3.5 w-3.5" />
-                          <span>تقديم مطالبة</span>
+                          <span>{t.warranties.createClaim}</span>
                         </button>
                       )}
 
@@ -176,7 +184,7 @@ export function NotificationsModal({
                         className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#3f5c4d] hover:bg-[#f4faf6]"
                       >
                         <Clock className="h-3.5 w-3.5" />
-                        <span>تذكيري غداً</span>
+                        <span>{isEn ? 'Snooze until tomorrow' : 'تذكيري غداً'}</span>
                       </button>
 
                       {!item.isRead && (
@@ -186,7 +194,7 @@ export function NotificationsModal({
                           className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#0f5132] hover:bg-[#e8f5ee]"
                         >
                           <Check className="h-3.5 w-3.5" />
-                          <span>تحديد كمقروء</span>
+                          <span>{isEn ? 'Mark read' : 'تحديد كمقروء'}</span>
                         </button>
                       )}
                     </div>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { BadgeCheck, Calendar, Copy, Megaphone, Search, Tag } from 'lucide-react';
 import type { MerchantOffer, OfferTypeKey } from '../types/warranty';
-import { formatArabicDate, getTodayISODate } from '../utils/warrantyLogic';
+import { getTodayISODate } from '../utils/warrantyLogic';
+import { useLanguage } from '../i18n';
 
 interface OffersViewProps {
   offers: MerchantOffer[];
@@ -9,14 +10,11 @@ interface OffersViewProps {
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
 }
 
-const OFFER_TYPE_LABELS: Record<OfferTypeKey, string> = {
-  discount: 'خصم مباشر',
-  extended_warranty: 'تمديد ضمان',
-  maintenance: 'صيانة مخفضة',
-  bundle: 'باقة توفير',
-};
+const OFFER_TYPE_KEYS: OfferTypeKey[] = ['discount', 'extended_warranty', 'maintenance', 'bundle'];
 
 export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps) {
+  const { t, lang, formatDate, formatOfferType } = useLanguage();
+  const isEn = lang === 'en';
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<OfferTypeKey | 'all'>('all');
   const today = getTodayISODate();
@@ -47,9 +45,9 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
   const handleCopy = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
-      onNotify(`تم نسخ كود الخصم: ${code}`);
+      onNotify(isEn ? `Promo code copied: ${code}` : `تم نسخ كود الخصم: ${code}`);
     } catch {
-      onNotify('تعذر النسخ التلقائي إلى الحافظة', 'error');
+      onNotify(isEn ? 'Could not copy automatically' : 'تعذر النسخ التلقائي إلى الحافظة', 'error');
     }
   };
 
@@ -62,33 +60,29 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
               <Megaphone className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[17px] font-extrabold text-[#0f5132]">
-                عروض المتاجر والشركات المعتمدة
-              </h2>
-              <p className="text-[12.5px] text-[#5d786a]">
-                تمديد ضمان مجاني، خصومات صيانة، وعروض حصرية تصلك مباشرة من المتاجر الموثّقة.
-              </p>
+              <h2 className="text-[17px] font-extrabold text-[#0f5132]">{t.offers.title}</h2>
+              <p className="text-[12.5px] text-[#5d786a]">{t.offers.subtitle}</p>
             </div>
           </div>
 
           <div className="relative min-w-[220px]">
-            <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+            <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث بالمتجر أو العرض..."
-              className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pr-9 pl-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+              placeholder={isEn ? 'Search store or offer...' : 'ابحث بالمتجر أو العرض...'}
+              className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-9 pe-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
             />
           </div>
         </div>
 
         <div className="mt-4 flex flex-wrap gap-2">
           {[
-            { id: 'all' as const, label: 'الكل' },
-            ...Object.entries(OFFER_TYPE_LABELS).map(([id, label]) => ({
-              id: id as OfferTypeKey,
-              label,
+            { id: 'all' as const, label: isEn ? 'All' : 'الكل' },
+            ...OFFER_TYPE_KEYS.map((id) => ({
+              id,
+              label: formatOfferType(id),
             })),
           ].map((tab) => (
             <button
@@ -110,9 +104,11 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
       {visibleOffers.length === 0 ? (
         <section className="dhamani-card flex flex-col items-center justify-center border border-[#dcebe2] bg-white px-6 py-16 text-center">
           <Tag className="mb-3 h-10 w-10 text-[#8aa998]" />
-          <h3 className="text-[15px] font-bold text-[#0f5132]">لا توجد عروض متاحة حالياً</h3>
+          <h3 className="text-[15px] font-bold text-[#0f5132]">{t.offers.empty}</h3>
           <p className="mt-1 max-w-sm text-[13px] text-[#5d786a]">
-            ستظهر هنا تلقائياً العروض الجديدة المرسلة من الشركات والمتاجر المعتمدة في ضماني الذكي.
+            {isEn
+              ? 'Offers from verified stores will automatically appear here.'
+              : 'ستظهر هنا تلقائياً العروض الجديدة المرسلة من الشركات والمتاجر المعتمدة في ضماني الذكي.'}
           </p>
         </section>
       ) : (
@@ -130,7 +126,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
                       <span className="truncate">{offer.merchantName}</span>
                     </p>
                     <span className="mt-1 inline-block rounded-full bg-[#edf6f0] px-2.5 py-0.5 text-[10.5px] font-bold text-[#3f5c4d]">
-                      {OFFER_TYPE_LABELS[offer.offerType]}
+                      {formatOfferType(offer.offerType)}
                       {offer.category ? ` · ${offer.category}` : ''}
                     </span>
                   </div>
@@ -141,7 +137,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
 
                 {offer.targetAudience === 'specific_phone' && (
                   <p className="mt-2 inline-block rounded-lg bg-[#fff4e6] px-2 py-0.5 text-[11px] font-bold text-[#a5560e]">
-                    عرض خاص مُرسل لرقمك
+                    {isEn ? 'Exclusive offer for your number' : 'عرض خاص مُرسل لرقمك'}
                   </p>
                 )}
 
@@ -155,7 +151,9 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
                 <div className="flex items-center justify-between gap-2 text-[12px] text-[#5d786a]">
                   <span className="inline-flex items-center gap-1">
                     <Calendar className="h-3.5 w-3.5 text-[#198754]" />
-                    <span>ساري حتى {formatArabicDate(offer.validUntil)}</span>
+                    <span>
+                      {t.offers.validUntil} {formatDate(offer.validUntil)}
+                    </span>
                   </span>
                 </div>
 
@@ -164,7 +162,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
                   onClick={() => void handleCopy(offer.promoCode)}
                   className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-dashed border-[#198754] bg-[#eef8f2] px-3.5 text-[#0f5132] transition-colors hover:bg-[#e1f3e8]"
                 >
-                  <span className="text-[12px] font-bold">انسخ كود العرض</span>
+                  <span className="text-[12px] font-bold">{t.offers.copyCode}</span>
                   <span className="inline-flex items-center gap-1.5 font-mono text-[13.5px] font-extrabold tracking-wider">
                     <span>{offer.promoCode}</span>
                     <Copy className="h-3.5 w-3.5 text-[#198754]" />

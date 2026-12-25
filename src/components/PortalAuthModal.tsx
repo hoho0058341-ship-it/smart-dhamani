@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Building2, LogOut, Phone, Store, User, X } from 'lucide-react';
 import type { PortalRole, PortalSession } from '../types/warranty';
+import { useLanguage } from '../i18n';
 
 interface PortalAuthModalProps {
   open: boolean;
@@ -19,21 +20,26 @@ export function PortalAuthModal({
   initialRole = 'merchant',
   currentSession,
   defaultPhone = '0501234567',
-  defaultName = 'محمد السعيد',
+  defaultName = '',
   onClose,
   onLogin,
   onOpenFullAuth,
   onLogout,
 }: PortalAuthModalProps) {
+  const { t, lang } = useLanguage();
+  const isEn = lang === 'en';
+  const fallbackName = isEn ? 'Mohammed Al-Saeed' : 'محمد السعيد';
+  const fallbackMerchant = isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات';
+
   const [role, setRole] = useState<PortalRole>(initialRole);
   const [consumerName, setConsumerName] = useState(
-    currentSession?.fullName || defaultName || 'محمد السعيد'
+    currentSession?.fullName || defaultName || fallbackName
   );
   const [consumerPhone, setConsumerPhone] = useState(
     currentSession?.phone || defaultPhone || '0501234567'
   );
   const [merchantName, setMerchantName] = useState(
-    currentSession?.merchantName || 'متجر النخبة للإلكترونيات'
+    currentSession?.merchantName || fallbackMerchant
   );
   const [merchantCR, setMerchantCR] = useState(currentSession?.merchantCR || '4031000000');
   const [error, setError] = useState('');
@@ -58,12 +64,12 @@ export function PortalAuthModal({
     if (role === 'consumer') {
       const cleanedPhone = consumerPhone.trim();
       if (!cleanedPhone) {
-        setError('يرجى إدخال رقم الجوال');
+        setError(isEn ? 'Please enter your mobile number.' : 'يرجى إدخال رقم الجوال');
         return;
       }
       onLogin({
         role: 'consumer',
-        fullName: consumerName.trim() || defaultName,
+        fullName: consumerName.trim() || defaultName || fallbackName,
         phone: cleanedPhone,
         isGuest: false,
         rememberMe: true,
@@ -72,14 +78,14 @@ export function PortalAuthModal({
     } else {
       const cleanedName = merchantName.trim();
       if (!cleanedName) {
-        setError('يرجى إدخال اسم الشركة أو المتجر');
+        setError(isEn ? 'Please enter the company or store name.' : 'يرجى إدخال اسم الشركة أو المتجر');
         return;
       }
       onLogin({
         role: 'merchant',
         merchantName: cleanedName,
         merchantCR: merchantCR.trim() || '4031000000',
-        branch: currentSession?.branch || 'الرياض',
+        branch: currentSession?.branch || (isEn ? 'Riyadh' : 'الرياض'),
         isGuest: false,
         rememberMe: true,
         loggedInAt: nowIso,
@@ -107,25 +113,27 @@ export function PortalAuthModal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="إغلاق النافذة"
-            className="absolute top-4 left-4 z-10 grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white transition-colors hover:bg-white/20"
+            aria-label={t.nav.close}
+            className="absolute top-4 end-4 z-10 grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white transition-colors hover:bg-white/20"
           >
             <X className="h-4 w-4" />
           </button>
-          <div className="relative z-10 flex items-center gap-3">
-            <span className="grid h-11 w-11 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-sm">
+          <div className="relative z-10 flex items-center gap-3 pe-10">
+            <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1 shadow-sm">
               <img
                 src={`${import.meta.env.BASE_URL}logo-shield.png`}
-                alt="شعار ضماني الذكي"
+                alt={t.brandName}
                 className="h-full w-full object-contain"
               />
             </span>
             <div>
               <h2 id="portal-auth-title" className="text-[18px] font-extrabold">
-                تسجيل الدخول — أفراد وشركات
+                {isEn ? 'Sign In — Individuals & Business' : 'تسجيل الدخول — أفراد وشركات'}
               </h2>
               <p className="text-[12px] text-[#c6e8d5]">
-                بدّل بسرعة بين حساب المستهلك وبوابة الشركات
+                {isEn
+                  ? 'Switch quickly between Consumer and Business portals'
+                  : 'بدّل بسرعة بين حساب المستهلك وبوابة الشركات'}
               </p>
             </div>
           </div>
@@ -147,7 +155,7 @@ export function PortalAuthModal({
               }`}
             >
               <User className="h-4 w-4" />
-              <span>أفراد (مستهلك)</span>
+              <span>{t.auth.consumerTab}</span>
             </button>
             <button
               type="button"
@@ -162,7 +170,7 @@ export function PortalAuthModal({
               }`}
             >
               <Store className="h-4 w-4" />
-              <span>شركات (أعمال)</span>
+              <span>{t.auth.merchantTab}</span>
             </button>
           </div>
 
@@ -180,14 +188,14 @@ export function PortalAuthModal({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <User className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>الاسم</span>
+                  <span>{isEn ? 'Full Name' : 'الاسم الكامل'}</span>
                 </label>
                 <input
                   id="portal-consumer-name"
                   type="text"
                   value={consumerName}
                   onChange={(e) => setConsumerName(e.target.value)}
-                  placeholder="محمد السعيد"
+                  placeholder={fallbackName}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                 />
               </div>
@@ -197,7 +205,7 @@ export function PortalAuthModal({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>رقم الجوال</span>
+                  <span>{isEn ? 'Mobile Number' : 'رقم الجوال'}</span>
                 </label>
                 <input
                   id="portal-consumer-phone"
@@ -206,7 +214,7 @@ export function PortalAuthModal({
                   value={consumerPhone}
                   onChange={(e) => setConsumerPhone(e.target.value)}
                   placeholder="0501234567"
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                 />
               </div>
               <button
@@ -214,7 +222,7 @@ export function PortalAuthModal({
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43]"
               >
                 <User className="h-4 w-4" />
-                <span>دخول الأفراد</span>
+                <span>{isEn ? 'Enter Consumer Account' : 'دخول الأفراد'}</span>
               </button>
             </div>
           ) : (
@@ -225,14 +233,14 @@ export function PortalAuthModal({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Store className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>اسم الشركة / المتجر</span>
+                  <span>{isEn ? 'Business Name' : 'اسم المنشأة / المتجر'}</span>
                 </label>
                 <input
                   id="portal-merchant-name"
                   type="text"
                   value={merchantName}
                   onChange={(e) => setMerchantName(e.target.value)}
-                  placeholder="مثال: متجر النخبة للإلكترونيات"
+                  placeholder={fallbackMerchant}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                 />
               </div>
@@ -242,7 +250,7 @@ export function PortalAuthModal({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Building2 className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>رقم السجل التجاري</span>
+                  <span>{isEn ? 'Commercial Registration (CR)' : 'رقم السجل التجاري'}</span>
                 </label>
                 <input
                   id="portal-merchant-cr"
@@ -251,7 +259,7 @@ export function PortalAuthModal({
                   value={merchantCR}
                   onChange={(e) => setMerchantCR(e.target.value)}
                   placeholder="4031000000"
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                 />
               </div>
               <button
@@ -259,7 +267,7 @@ export function PortalAuthModal({
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0b3d26]"
               >
                 <Store className="h-4 w-4" />
-                <span>دخول بوابة الشركات</span>
+                <span>{isEn ? 'Enter Business Portal' : 'دخول بوابة الشركات'}</span>
               </button>
             </div>
           )}
@@ -270,7 +278,9 @@ export function PortalAuthModal({
               onClick={() => onOpenFullAuth(role)}
               className="text-[12.5px] font-bold text-[#198754] hover:underline"
             >
-              فتح صفحة التسجيل الكاملة / حساب جديد
+              {isEn
+                ? 'Open full sign-in / create new account'
+                : 'فتح صفحة التسجيل الكاملة / حساب جديد'}
             </button>
 
             {currentSession && !currentSession.isGuest && onLogout && (
@@ -280,7 +290,7 @@ export function PortalAuthModal({
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                <span>تسجيل الخروج</span>
+                <span>{t.merchant.logout}</span>
               </button>
             )}
           </div>

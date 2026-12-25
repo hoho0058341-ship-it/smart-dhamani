@@ -38,6 +38,7 @@ test('buildDraftFromZatca populates verified draft with extracted store and pric
       purchaseDate: '2026-11-15',
       totalAmount: '2899.00',
       vatNumber: '300123456700003',
+      decodedTags: [1, 2, 3, 4, 5],
       rawText: 'dummy',
     },
     '2026-12-23'

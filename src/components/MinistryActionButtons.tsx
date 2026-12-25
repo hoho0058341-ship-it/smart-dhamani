@@ -1,4 +1,5 @@
 import { ExternalLink, PhoneCall } from 'lucide-react';
+import { useLanguage } from '../i18n';
 
 function getBalaghTijariHref(): string {
   if (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)) {
@@ -16,6 +17,8 @@ interface MinistryActionButtonsProps {
  * (1900 & Balagh Tijari) arranged in a single balanced row across mobile and desktop.
  */
 export function MinistryActionButtons({ compact = false }: MinistryActionButtonsProps) {
+  const { lang } = useLanguage();
+  const isEn = lang === 'en';
   const balaghHref = getBalaghTijariHref();
 
   return (
@@ -31,7 +34,7 @@ export function MinistryActionButtons({ compact = false }: MinistryActionButtons
         }`}
       >
         <PhoneCall className="h-4 w-4 shrink-0" />
-        <span>اتصال مباشر (1900)</span>
+        <span>{isEn ? 'Call Directly (1900)' : 'اتصال مباشر (1900)'}</span>
       </a>
 
       <a
@@ -43,7 +46,9 @@ export function MinistryActionButtons({ compact = false }: MinistryActionButtons
         }`}
       >
         <ExternalLink className="h-4 w-4 shrink-0 text-[#198754]" />
-        <span>فتح تطبيق الوزارة (بلاغ تجاري)</span>
+        <span>
+          {isEn ? 'Open Balagh Tijari App' : 'فتح تطبيق الوزارة (بلاغ تجاري)'}
+        </span>
       </a>
     </div>
   );

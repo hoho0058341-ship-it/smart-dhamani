@@ -1,139 +1,152 @@
 import { useMemo, useState } from 'react';
 import {
-  Check,
   ChevronDown,
-  Copy,
-  FileWarning,
+  PhoneCall,
   RefreshCw,
   Scale,
   Search,
+  ShieldAlert,
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import type { UserProfile, Warranty } from '../types/warranty';
-import { formatArabicDate } from '../utils/warrantyLogic';
-import { generateMinistryComplaintText } from '../utils/zatcaDecoder';
-import { MinistryActionButtons } from './MinistryActionButtons';
+import type { MinistryReportContext, UserProfile, Warranty } from '../types/warranty';
+import { useLanguage } from '../i18n';
 
 interface ConsumerRightsViewProps {
   warranties: Warranty[];
   profile: UserProfile;
+  onOpenMinistryReport: (context: MinistryReportContext) => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
 
 interface RightCardItem {
   id: string;
-  title: string;
-  summary: string;
+  titleAr: string;
+  titleEn: string;
+  summaryAr: string;
+  summaryEn: string;
   icon: typeof RefreshCw;
-  points: string[];
-  keywords: string;
+  pointsAr: string[];
+  pointsEn: string[];
 }
 
 const CONSUMER_RIGHTS: RightCardItem[] = [
   {
     id: 'return-7',
-    title: 'سياسة الاستبدال والاسترجاع (7 أيام)',
-    summary: 'حقك النظامي في إرجاع السلعة أو استبدالها خلال المهلة المحددة من تاريخ الشراء.',
+    titleAr: 'سياسة الاستبدال والاسترجاع (7 أيام)',
+    titleEn: 'Exchange & Return Policy (7 Days)',
+    summaryAr: 'حقك النظامي في إرجاع السلعة أو استبدالها خلال المهلة المحددة من تاريخ الشراء.',
+    summaryEn: 'Your statutory right to return or exchange goods within the legal window.',
     icon: RefreshCw,
-    keywords: 'استبدال استرجاع 7 أيام فاتورة عيب مصنعي ترجيع',
-    points: [
+    pointsAr: [
       'يحق للمستهلك استرجاع أو استبدال السلعة المعيبة أو غير المطابقة للمواصفات فوراً أو استرداد كامل قيمتها.',
-      'يُتيح لك النظام متابعة مهلة 7 أيام عبر تفعيل خيار «تذكير مدة الاستبدال والاسترجاع» عند إضافة أي ضمان.',
+      'يُتيح لك النظام متابعة مهلة 7 أيام عبر تفعيل خيار «تذكير مدة الاستبدال والاسترجاع».',
       'لا يحق للمتجر تعليق عبارة «البضاعة المباعة لا ترد ولا تستبدل» لأنها تخالف نظام وزارة التجارة.',
-      'في حال الشراء عبر المتاجر الإلكترونية يحق لك إلغاء الطلب أو استرجاع المنتج خلال 7 أيام من الاستلام وفق شروط اللائحة.',
+    ],
+    pointsEn: [
+      'Consumers may immediately return/exchange defective or non-conforming goods for a full refund.',
+      'Track your 7-day window easily using the return reminder toggle on every warranty.',
+      'Stores cannot post "No returns or exchanges" notices — this violates Ministry of Commerce rules.',
     ],
   },
   {
     id: 'maintenance',
-    title: 'حقوقك أثناء الصيانة والإصلاح',
-    summary: 'المدة النظامية للإصلاح، توفير جهاز بديل عند التأخر، وحق الاسترداد عند تكرار العطل.',
+    titleAr: 'حقوقك أثناء الصيانة والإصلاح',
+    titleEn: 'Rights During Repair & Maintenance',
+    summaryAr: 'المدة النظامية للإصلاح، توفير جهاز بديل عند التأخر، وحق الاستبدال عند تكرار العطل.',
+    summaryEn: 'Maximum repair time, loaner devices, and replacement rights for recurring defects.',
     icon: Wrench,
-    keywords: 'صيانة إصلاح 15 يوم جهاز بديل تأخر تكرار عطل وكيل',
-    points: [
-      'يلتزم الوكيل أو مركز الصيانة بإنهاء الإصلاح خلال 15 يوماً كحد أقصى من تاريخ تسليم الجهاز (للعيوب المشمولة بالضمان).',
-      'يحق لك الحصول على منتج بديل مؤقت أو تعويض مالي يومي يعادل (1/400) من قيمة المنتج في حال تأخر الصيانة عن المدة المحددة.',
-      'إذا تكرر العطل نفسه مرتين خلال فترة الضمان بعد إصلاحه، يحق لك المطالبة بمنتج جديد بديل أو استرداد كامل المبلغ.',
-      'احرص دائماً على أخذ إيصال استلام للصيانة يوضح تاريخ التسليم ووصف العطل وحالة الجهاز.',
+    pointsAr: [
+      'يلتزم الوكيل أو مركز الصيانة بإنهاء الإصلاح خلال 15 يوماً كحد أقصى للعيوب المشمولة بالضمان.',
+      'يحق لك الحصول على منتج بديل مؤقت أو تعويض مالي يومي عند تأخر الصيانة عن المدة النظامية.',
+      'إذا تكرر نفس العطل أكثر من مرتين، يحق لك نظاماً المطالبة باستبدال الجهاز أو استرداد كامل المبلغ.',
+    ],
+    pointsEn: [
+      'Authorized service centers must finish warranty repairs within 15 days maximum.',
+      'You are entitled to a temporary replacement or daily compensation if repair is delayed.',
+      'If the same defect recurs more than twice, you may demand a replacement or full refund.',
     ],
   },
   {
     id: 'warranty-terms',
-    title: 'شروط الضمان الأساسية',
-    summary: 'الفاتورة والرقم التسلسلي تغني عن الكرتون الأصلي، وما يشمله الضمان النظامي.',
+    titleAr: 'شروط الضمان الأساسية',
+    titleEn: 'Core Warranty Terms',
+    summaryAr: 'الفاتورة والرقم التسلسلي تغني عن الكرتون الأصلي، وما يشمله الضمان النظامي.',
+    summaryEn: 'Invoice & serial number replace the original box; minimum statutory coverage.',
     icon: ShieldCheck,
-    keywords: 'كرتون أصلي رقم تسلسلي فاتورة ضمان سنتين عيوب مصنعية',
-    points: [
+    pointsAr: [
       'المدة النظامية للضمان على الأجهزة الكهربائية والإلكترونية الجديدة في المملكة لا تقل عن سنتين.',
-      'لا يحق للمتجر أو الوكيل رفض الضمان بسبب ضياع الكرتون الأصلي؛ الفاتورة أو الرقم التسلسلي (Serial / IMEI) تكفي لإثبات الحق.',
-      'يشمل الضمان العيوب المصنعية وقطع الغيار وأجور اليد العاملة، ولا يشمل سوء الاستخدام أو الكسر أو السوائل.',
-      'عند صيانة المنتج أو تبديل قطعة داخله، تُضاف مدة التوقف خارج يد المستهلك إلى مدة الضمان الأساسية.',
+      'لا يحق للمتجر أو الوكيل رفض الضمان بسبب ضياع الكرتون الأصلي؛ الفاتورة أو الرقم التسلسلي (Serial/IMEI) تكفي.',
+      'عند صيانة المنتج، تُضاف مدة التوقف خارج يد المستهلك إلى مدة الضمان الأساسية.',
+    ],
+    pointsEn: [
+      'Minimum statutory warranty on new electronics & appliances in Saudi Arabia is 2 years.',
+      'Agents cannot reject warranty claims just because the original box is missing.',
+      'Time spent in repair is added to the end of your warranty duration.',
     ],
   },
   {
     id: 'spare-parts',
-    title: 'توفير قطع الغيار والضمان الممتد',
-    summary: 'التزامات الوكيل بتوفير قطع الغيار الأساسية وحرية اختيار الضمان الممتد.',
+    titleAr: 'توفير قطع الغيار ومكافحة الفواتير الوهمية',
+    titleEn: 'Spare Parts & Anti-Fraud Protection',
+    summaryAr: 'التزامات الوكيل بقطع الغيار والتحقق من الرقم الضريبي عبر باركود ZATCA.',
+    summaryEn: 'Spare part obligations and verifying 15-digit VAT numbers via ZATCA QR.',
     icon: Scale,
-    keywords: 'قطع غيار ضمان ممتد وكيل أسعار صيانة',
-    points: [
-      'يلتزم الوكيل بتوفير قطع الغيار ذات الطلب المستمر بشكل دائم، والقطع النادرة خلال 14 يوماً من تاريخ الطلب.',
-      'يُعد شراء «الضمان الممتد» خياراً إضافياً اختيارياً ولا يحق للبائع إجبارك عليه أو ربطه بالضمان النظامي.',
-      'يمكنك طلب نسخة رسمية من فاتورة الشراء إلكترونياً من المتجر وحفظها داخل تطبيق ضماني الذكي للرجوع إليها في أي وقت.',
+    pointsAr: [
+      'يلتزم الوكيل بتوفير قطع الغيار ذات الطلب المستمر بشكل دائم، والقطع النادرة خلال 14 يوماً.',
+      'تحقق دائماً من وجود الرقم الضريبي المكون من 15 رقماً وتطابق ضريبة 15% عند مسح الفاتورة.',
+      'في حال رصد فاتورة مشتبه بها أو مكررة، استخدم زر «إبلاغ وزارة التجارة» لتوليد بلاغ موثق فوراً.',
+    ],
+    pointsEn: [
+      'Agents must keep common spare parts available and deliver rare parts within 14 days.',
+      'Always verify the 15-digit VAT number and 15% tax calculation via ZATCA QR scan.',
+      'For suspicious or duplicate invoices, click "Report to Ministry of Commerce" immediately.',
     ],
   },
 ];
 
 export function ConsumerRightsView({
   warranties,
-  profile,
-  onNotify,
+  onOpenMinistryReport,
 }: ConsumerRightsViewProps) {
+  const { t, lang } = useLanguage();
   const [query, setQuery] = useState('');
   const [openId, setOpenId] = useState<string>('return-7');
   const [selectedWarrantyId, setSelectedWarrantyId] = useState<string>(warranties[0]?.id ?? '');
-  const [customIssue, setCustomIssue] = useState('');
-  const [copied, setCopied] = useState(false);
 
   const filteredRights = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return CONSUMER_RIGHTS;
     return CONSUMER_RIGHTS.filter((item) => {
-      const text = `${item.title} ${item.summary} ${item.keywords} ${item.points.join(' ')}`.toLowerCase();
+      const text = `${item.titleAr} ${item.titleEn} ${item.summaryAr} ${item.summaryEn} ${item.pointsAr.join(' ')} ${item.pointsEn.join(' ')}`.toLowerCase();
       return text.includes(q);
     });
   }, [query]);
 
   const selectedWarranty = useMemo(
-    () => warranties.find((w) => w.id === selectedWarrantyId) ?? warranties[0],
+    () => warranties.find((w) => w.id === selectedWarrantyId),
     [warranties, selectedWarrantyId]
   );
 
-  const generatedComplaint = useMemo(() => {
-    if (!selectedWarranty) return '';
-    return generateMinistryComplaintText({
-      store: selectedWarranty.branch
-        ? `${selectedWarranty.store} (${selectedWarranty.branch})`
-        : selectedWarranty.store,
-      product: selectedWarranty.product,
-      invoice: selectedWarranty.invoice,
-      serialNumber: selectedWarranty.serialNumber,
-      purchaseDateFormatted: formatArabicDate(selectedWarranty.purchase),
-      issue: customIssue,
-      customerName: profile.name,
-      customerPhone: profile.phone,
-    });
-  }, [selectedWarranty, customIssue, profile.name, profile.phone]);
-
-  const handleCopyComplaint = async () => {
-    if (!generatedComplaint) return;
-    try {
-      await navigator.clipboard.writeText(generatedComplaint);
-      setCopied(true);
-      onNotify('تم نسخ نص شكوى وزارة التجارة (1900) بنجاح');
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      onNotify('تعذر النسخ التلقائي — يمكنك تحديد النص ونسخه يدوياً.', 'error');
+  const handleOpenReport = () => {
+    if (selectedWarranty) {
+      onOpenMinistryReport({
+        store: selectedWarranty.store,
+        product: selectedWarranty.product,
+        vatNumber: selectedWarranty.vatNumber,
+        invoice: selectedWarranty.invoice,
+        serialNumber: selectedWarranty.serialNumber,
+        purchaseDate: selectedWarranty.purchase,
+        violationType:
+          selectedWarranty.verificationStatus === 'warning'
+            ? 'suspicious_invoice'
+            : 'warranty_refusal',
+      });
+    } else {
+      onOpenMinistryReport({
+        store: '',
+        violationType: 'warranty_refusal',
+      });
     }
   };
 
@@ -143,162 +156,120 @@ export function ConsumerRightsView({
       <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h2 className="text-[19px] font-bold text-[#0f5132]">
-              اعرف حقك — حماية المستهلك في المملكة العربية السعودية
-            </h2>
-            <p className="mt-1 text-[13px] text-[#3f5c4d]">
-              ملخص مبسّط لأبرز حقوقك النظامية في الضمان والصيانة والاستبدال وفق لوائح وزارة التجارة.
-            </p>
+            <h2 className="text-[19px] font-bold text-[#0f5132]">{t.rights.title}</h2>
+            <p className="mt-1 text-[13px] text-[#3f5c4d]">{t.rights.subtitle}</p>
           </div>
-
           <div className="relative w-full md:w-[290px]">
-            <Search className="pointer-events-none absolute top-1/2 right-3.5 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+            <Search className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
             <input
               type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="ابحث عن أي حق أو حالة..."
-              aria-label="ابحث في حقوق المستهلك"
-              className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pr-10 pl-3 text-[13px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
+              placeholder={t.nav.search}
+              className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 ps-10 text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
             />
           </div>
         </div>
       </section>
 
-      {/* Accordion Awareness Cards */}
-      <section className="space-y-3" aria-label="البطاقات التوعوية">
-        {filteredRights.length === 0 ? (
-          <div className="rounded-2xl border border-[#dcebe2] bg-white p-10 text-center text-[14px] text-[#5d786a]">
-            لا توجد نتائج مطابقة لكلمة البحث «{query}».
-          </div>
-        ) : (
-          filteredRights.map((item) => {
-            const Icon = item.icon;
-            const isOpen = openId === item.id || query.trim() !== '';
-            return (
-              <div
-                key={item.id}
-                className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-xs transition-colors"
+      {/* Accordion Cards */}
+      <section className="space-y-3">
+        {filteredRights.map((item) => {
+          const Icon = item.icon;
+          const isOpen = openId === item.id || query.trim() !== '';
+          const title = lang === 'ar' ? item.titleAr : item.titleEn;
+          const summary = lang === 'ar' ? item.summaryAr : item.summaryEn;
+          const points = lang === 'ar' ? item.pointsAr : item.pointsEn;
+          return (
+            <div
+              key={item.id}
+              className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-xs"
+            >
+              <button
+                type="button"
+                aria-expanded={isOpen}
+                onClick={() => setOpenId(isOpen ? '' : item.id)}
+                className="flex min-h-[68px] w-full items-center justify-between gap-4 px-5 py-4 text-start transition-colors hover:bg-[#f7fbf8]"
               >
-                <button
-                  type="button"
-                  aria-expanded={isOpen}
-                  onClick={() => setOpenId(isOpen ? '' : item.id)}
-                  className="flex min-h-[68px] w-full items-center justify-between gap-4 px-5 py-4 text-right transition-colors hover:bg-[#f7fbf8]"
-                >
-                  <div className="flex items-start gap-3.5">
-                    <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                      <Icon className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h3 className="text-[15px] font-bold text-[#0f5132]">{item.title}</h3>
-                      <p className="mt-0.5 text-[12px] text-[#5d786a]">{item.summary}</p>
-                    </div>
+                <div className="flex items-start gap-3.5">
+                  <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                    <Icon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="text-[15px] font-bold text-[#0f5132]">{title}</h3>
+                    <p className="mt-0.5 text-[12px] text-[#5d786a]">{summary}</p>
                   </div>
-                  <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-[#5d786a] transition-transform duration-200 ${
-                      isOpen ? 'rotate-180 text-[#198754]' : ''
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="border-t border-[#e8f2ec] bg-[#fafdfb] px-5 py-4">
-                    <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#0f2e20]">
-                      {item.points.map((point, idx) => (
-                        <li key={idx} className="flex items-start gap-2.5">
-                          <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#198754]" />
-                          <span>{point}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            );
-          })
-        )}
+                </div>
+                <ChevronDown
+                  className={`h-5 w-5 shrink-0 text-[#5d786a] transition-transform duration-200 ${
+                    isOpen ? 'rotate-180 text-[#198754]' : ''
+                  }`}
+                />
+              </button>
+              {isOpen && (
+                <div className="border-t border-[#e8f2ec] bg-[#fafdfb] px-5 py-4">
+                  <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#0f2e20]">
+                    {points.map((point, idx) => (
+                      <li key={idx} className="flex items-start gap-2.5">
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#198754]" />
+                        <span>{point}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </section>
 
-      {/* Escalation & Complaints Generator */}
-      <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
-        <div className="flex items-start gap-3 border-b border-[#e8f2ec] pb-4">
+      {/* Verified Ministry of Commerce Report Card */}
+      <section className="rounded-2xl border border-[#f2c6c6] bg-[#fffafa] p-5 shadow-xs sm:p-6">
+        <div className="flex items-start gap-3 border-b border-[#f2d0d0] pb-4">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#fceeee] text-[#c84b4b]">
-            <FileWarning className="h-5 w-5" />
+            <ShieldAlert className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-[17px] font-bold text-[#0f5132]">التصعيد والشكاوى الرسمية</h2>
-            <p className="mt-0.5 text-[12px] text-[#5d786a]">
-              في حال مخالفة المتجر أو الوكيل يمكنك توليد نص شكوى جاهز ثم التواصل مباشرة مع وزارة التجارة.
-            </p>
+            <h2 className="text-[17px] font-bold text-[#0f5132]">{t.rights.reportSectionTitle}</h2>
+            <p className="mt-0.5 text-[12px] text-[#5d786a]">{t.rights.reportSectionDesc}</p>
           </div>
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-5">
-            <div>
-              <label htmlFor="complaintWarranty" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                اختر الضمان لإرفاق بياناته
-              </label>
-              <div className="relative">
-                <select
-                  id="complaintWarranty"
-                  value={selectedWarranty?.id ?? ''}
-                  onChange={(e) => setSelectedWarrantyId(e.target.value)}
-                  disabled={warranties.length === 0}
-                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pl-9 pr-3 text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
-                >
-                  {warranties.length === 0 ? (
-                    <option value="">لا توجد ضمانات محفوظة</option>
-                  ) : (
-                    warranties.map((w) => (
-                      <option key={w.id} value={w.id}>
-                        {w.product} — {w.store}
-                      </option>
-                    ))
-                  )}
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="complaintReason" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-                سبب الشكوى (اختياري)
-              </label>
-              <textarea
-                id="complaintReason"
-                rows={4}
-                value={customIssue}
-                onChange={(e) => setCustomIssue(e.target.value)}
-                placeholder="مثال: رفض الوكيل صيانة الجهاز بحجة عدم وجود الكرتون الأصلي رغم توفر الفاتورة والرقم التسلسلي."
-                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[13px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-
-            <button
-              type="button"
-              disabled={!generatedComplaint}
-              onClick={() => void handleCopyComplaint()}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:opacity-50"
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="flex-1">
+            <label className="mb-1.5 block text-[12.5px] font-bold text-[#0f5132]">
+              {t.rights.selectWarrantyLabel}
+            </label>
+            <select
+              value={selectedWarrantyId}
+              onChange={(e) => setSelectedWarrantyId(e.target.value)}
+              className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[13px] text-[#0f2e20]"
             >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-              <span>{copied ? 'تم نسخ نص الشكوى' : 'توليد ونسخ نص الشكوى'}</span>
-            </button>
+              <option value="">{t.rights.noWarrantySelected}</option>
+              {warranties.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.product} — {w.store} ({w.invoice || '—'})
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="lg:col-span-7">
-            <div className="mb-1.5 flex items-center justify-between text-[12px]">
-              <span className="font-semibold text-[#0f5132]">معاينة نص الشكوى الجاهز</span>
-              <span className="text-[#5d786a]">جاهز للصق في تطبيق بلاغ تجاري أو موقع الوزارة</span>
-            </div>
-            <pre className="min-h-[210px] whitespace-pre-wrap rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4 font-sans text-[13px] leading-relaxed text-[#0f2e20]">
-              {generatedComplaint || 'أضف ضماناً أولاً ليتم توليد نص الشكوى الرسمية تلقائياً.'}
-            </pre>
-          </div>
-        </div>
+          <button
+            type="button"
+            onClick={handleOpenReport}
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#c84b4b] px-5 text-sm font-bold text-white transition hover:bg-[#a93b3b]"
+          >
+            <ShieldAlert className="h-4 w-4" />
+            <span>{t.ministry.button}</span>
+          </button>
 
-        <div className="mt-5">
-          <MinistryActionButtons />
+          <a
+            href="tel:1900"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-sm font-bold text-[#0f5132] transition hover:bg-[#e8f5ee]"
+          >
+            <PhoneCall className="h-4 w-4 text-[#198754]" />
+            <span>1900</span>
+          </a>
         </div>
       </section>
     </div>

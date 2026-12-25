@@ -18,7 +18,8 @@ import type {
   OfferTypeKey,
   WarrantyCategory,
 } from '../../types/warranty';
-import { formatArabicDate, getTodayISODate, toISODateUTC } from '../../utils/warrantyLogic';
+import { getTodayISODate, toISODateUTC } from '../../utils/warrantyLogic';
+import { useLanguage } from '../../i18n';
 
 interface MerchantOffersTabProps {
   merchantName: string;
@@ -32,19 +33,6 @@ interface MerchantOffersTabProps {
   onSwitchToConsumerOffers: () => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
 }
-
-const OFFER_TYPE_LABELS: Record<OfferTypeKey, string> = {
-  discount: 'خصم مباشر',
-  extended_warranty: 'تمديد ضمان',
-  maintenance: 'صيانة مجانية / مخفضة',
-  bundle: 'باقة توفير',
-};
-
-const AUDIENCE_LABELS: Record<OfferAudienceKey, string> = {
-  all: 'جميع العملاء',
-  expiring_soon: 'العملاء القريب انتهاء ضمانهم',
-  specific_phone: 'عميل محدد برقم الجوال',
-};
 
 const CATEGORIES: WarrantyCategory[] = [
   'إلكترونيات',
@@ -80,6 +68,22 @@ export function MerchantOffersTab({
   onSwitchToConsumerOffers,
   onNotify,
 }: MerchantOffersTabProps) {
+  const { lang, formatDate, formatCategory } = useLanguage();
+  const isEn = lang === 'en';
+
+  const offerTypeLabels: Record<OfferTypeKey, string> = {
+    discount: isEn ? 'Direct Discount' : 'خصم مباشر',
+    extended_warranty: isEn ? 'Extended Warranty' : 'تمديد ضمان',
+    maintenance: isEn ? 'Free / Discounted Service' : 'صيانة مجانية / مخفضة',
+    bundle: isEn ? 'Value Bundle' : 'باقة توفير',
+  };
+
+  const audienceLabels: Record<OfferAudienceKey, string> = {
+    all: isEn ? 'All Customers' : 'جميع العملاء',
+    expiring_soon: isEn ? 'Expiring Soon Customers' : 'العملاء القريب انتهاء ضمانهم',
+    specific_phone: isEn ? 'Specific Mobile Number' : 'عميل محدد برقم الجوال',
+  };
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [offerType, setOfferType] = useState<OfferTypeKey>('discount');
@@ -106,15 +110,17 @@ export function MerchantOffersTab({
     e.preventDefault();
     setError('');
     if (!title.trim()) {
-      setError('يرجى إدخال عنوان العرض.');
+      setError(isEn ? 'Please enter an offer title.' : 'يرجى إدخال عنوان العرض.');
       return;
     }
     if (!description.trim()) {
-      setError('يرجى كتابة وصف مختصر للعرض.');
+      setError(isEn ? 'Please enter a short description.' : 'يرجى كتابة وصف مختصر للعرض.');
       return;
     }
     if (targetAudience === 'specific_phone' && !targetPhone.trim()) {
-      setError('يرجى إدخال رقم جوال العميل المستهدف.');
+      setError(
+        isEn ? 'Please enter the target customer mobile number.' : 'يرجى إدخال رقم جوال العميل المستهدف.'
+      );
       return;
     }
 
@@ -124,7 +130,7 @@ export function MerchantOffersTab({
       title: title.trim(),
       description: description.trim(),
       offerType,
-      discountValue: discountValue.trim() || 'عرض خاص',
+      discountValue: discountValue.trim() || (isEn ? 'Special Offer' : 'عرض خاص'),
       promoCode: promoCode.trim().toUpperCase() || generatePromoCode(),
       targetAudience,
       targetPhone: targetAudience === 'specific_phone' ? targetPhone.trim() : undefined,
@@ -142,9 +148,9 @@ export function MerchantOffersTab({
   const handleCopyCode = async (code: string) => {
     try {
       await navigator.clipboard.writeText(code);
-      onNotify(`تم نسخ كود الخصم: ${code}`);
+      onNotify(isEn ? `Promo code copied: ${code}` : `تم نسخ كود الخصم: ${code}`);
     } catch {
-      onNotify('تعذر النسخ التلقائي', 'error');
+      onNotify(isEn ? 'Could not copy automatically' : 'تعذر النسخ التلقائي', 'error');
     }
   };
 
@@ -153,19 +159,25 @@ export function MerchantOffersTab({
       {/* Mini KPIs */}
       <div className="grid grid-cols-3 gap-3">
         <div className="dhamani-card border border-[#dcebe2] bg-white p-4 text-center">
-          <p className="text-[12px] font-medium text-[#5d786a]">إجمالي العروض</p>
+          <p className="text-[12px] font-medium text-[#5d786a]">
+            {isEn ? 'Total Offers' : 'إجمالي العروض'}
+          </p>
           <p className="mt-1 font-mono text-[24px] font-extrabold text-[#0f5132] tabular-nums">
             {offers.length}
           </p>
         </div>
         <div className="dhamani-card border border-[#dcebe2] bg-white p-4 text-center">
-          <p className="text-[12px] font-medium text-[#5d786a]">عروض نشطة</p>
+          <p className="text-[12px] font-medium text-[#5d786a]">
+            {isEn ? 'Active Offers' : 'عروض نشطة'}
+          </p>
           <p className="mt-1 font-mono text-[24px] font-extrabold text-[#198754] tabular-nums">
             {activeOffersCount}
           </p>
         </div>
         <div className="dhamani-card border border-[#dcebe2] bg-white p-4 text-center">
-          <p className="text-[12px] font-medium text-[#5d786a]">موقوفة مؤقتاً</p>
+          <p className="text-[12px] font-medium text-[#5d786a]">
+            {isEn ? 'Paused' : 'موقوفة مؤقتاً'}
+          </p>
           <p className="mt-1 font-mono text-[24px] font-extrabold text-[#c96f18] tabular-nums">
             {pausedOffersCount}
           </p>
@@ -182,10 +194,12 @@ export function MerchantOffersTab({
               </span>
               <div>
                 <h2 className="text-[17px] font-extrabold text-[#0f5132]">
-                  إنشاء وإرسال عرض للعملاء
+                  {isEn ? 'Create & Send Customer Offer' : 'إنشاء وإرسال عرض للعملاء'}
                 </h2>
                 <p className="text-[12px] text-[#5d786a]">
-                  يصل العرض فوراً لقسم «عروض المتاجر» وإشعارات المستهلك.
+                  {isEn
+                    ? 'Appears instantly in Store Offers and consumer notifications.'
+                    : 'يصل العرض فوراً لقسم «عروض المتاجر» وإشعارات المستهلك.'}
                 </p>
               </div>
             </div>
@@ -194,7 +208,7 @@ export function MerchantOffersTab({
               onClick={onSwitchToConsumerOffers}
               className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-1.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
-              معاينة عند المستهلك
+              {isEn ? 'Preview as Consumer' : 'معاينة عند المستهلك'}
             </button>
           </div>
 
@@ -207,14 +221,18 @@ export function MerchantOffersTab({
           <form onSubmit={handleSubmit} className="space-y-3.5">
             <div>
               <label htmlFor="offer-title" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                عنوان العرض
+                {isEn ? 'Offer Title' : 'عنوان العرض'}
               </label>
               <input
                 id="offer-title"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
-                placeholder="مثال: خصم 20% على تمديد ضمان الأجهزة المنزلية"
+                placeholder={
+                  isEn
+                    ? 'e.g., 20% off extended warranty on home appliances'
+                    : 'مثال: خصم 20% على تمديد ضمان الأجهزة المنزلية'
+                }
                 className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
               />
             </div>
@@ -222,7 +240,7 @@ export function MerchantOffersTab({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="offer-type" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                  نوع العرض
+                  {isEn ? 'Offer Type' : 'نوع العرض'}
                 </label>
                 <select
                   id="offer-type"
@@ -230,23 +248,23 @@ export function MerchantOffersTab({
                   onChange={(e) => setOfferType(e.target.value as OfferTypeKey)}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 >
-                  {Object.entries(OFFER_TYPE_LABELS).map(([k, label]) => (
+                  {(Object.keys(offerTypeLabels) as OfferTypeKey[]).map((k) => (
                     <option key={k} value={k}>
-                      {label}
+                      {offerTypeLabels[k]}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label htmlFor="offer-value" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                  قيمة الخصم / الميزة
+                  {isEn ? 'Discount / Perk Value' : 'قيمة الخصم / الميزة'}
                 </label>
                 <input
                   id="offer-value"
                   type="text"
                   value={discountValue}
                   onChange={(e) => setDiscountValue(e.target.value)}
-                  placeholder="مثال: 20% أو سنة إضافية"
+                  placeholder={isEn ? 'e.g., 20% or +1 Year' : 'مثال: 20% أو سنة إضافية'}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
@@ -255,7 +273,7 @@ export function MerchantOffersTab({
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <label htmlFor="offer-code" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                  كود الخصم
+                  {isEn ? 'Promo Code' : 'كود الخصم'}
                 </label>
                 <div className="flex gap-1.5">
                   <input
@@ -269,7 +287,7 @@ export function MerchantOffersTab({
                   <button
                     type="button"
                     onClick={() => setPromoCode(generatePromoCode())}
-                    aria-label="توليد كود جديد"
+                    aria-label={isEn ? 'Generate new code' : 'توليد كود جديد'}
                     className="grid h-[44px] w-[44px] shrink-0 place-items-center rounded-xl border border-[#c2dccd] bg-white text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
                     <RefreshCw className="h-4 w-4" />
@@ -278,7 +296,7 @@ export function MerchantOffersTab({
               </div>
               <div>
                 <label htmlFor="offer-valid" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                  ساري حتى تاريخ
+                  {isEn ? 'Valid Until' : 'ساري حتى تاريخ'}
                 </label>
                 <input
                   id="offer-valid"
@@ -298,7 +316,7 @@ export function MerchantOffersTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Users className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>الجمهور المستهدف</span>
+                  <span>{isEn ? 'Target Audience' : 'الجمهور المستهدف'}</span>
                 </label>
                 <select
                   id="offer-audience"
@@ -306,16 +324,16 @@ export function MerchantOffersTab({
                   onChange={(e) => setTargetAudience(e.target.value as OfferAudienceKey)}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
                 >
-                  {Object.entries(AUDIENCE_LABELS).map(([k, label]) => (
+                  {(Object.keys(audienceLabels) as OfferAudienceKey[]).map((k) => (
                     <option key={k} value={k}>
-                      {label}
+                      {audienceLabels[k]}
                     </option>
                   ))}
                 </select>
               </div>
               <div>
                 <label htmlFor="offer-cat" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                  التصنيف المشمول
+                  {isEn ? 'Included Category' : 'التصنيف المشمول'}
                 </label>
                 <select
                   id="offer-cat"
@@ -325,7 +343,7 @@ export function MerchantOffersTab({
                 >
                   {CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
-                      {cat}
+                      {formatCategory(cat)}
                     </option>
                   ))}
                 </select>
@@ -338,7 +356,7 @@ export function MerchantOffersTab({
                   htmlFor="offer-phone"
                   className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]"
                 >
-                  رقم جوال العميل المستهدف
+                  {isEn ? 'Target Customer Mobile' : 'رقم جوال العميل المستهدف'}
                 </label>
                 <input
                   id="offer-phone"
@@ -347,28 +365,34 @@ export function MerchantOffersTab({
                   value={targetPhone}
                   onChange={(e) => setTargetPhone(e.target.value)}
                   placeholder="0501234567"
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
             )}
 
             <div>
               <label htmlFor="offer-desc" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                تفاصيل العرض وشروطه
+                {isEn ? 'Offer Details & Terms' : 'تفاصيل العرض وشروطه'}
               </label>
               <textarea
                 id="offer-desc"
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="اكتب مزايا العرض وطريقة الاستفادة منه في فروعكم..."
+                placeholder={
+                  isEn
+                    ? 'Describe the offer benefits and how to redeem in your branches...'
+                    : 'اكتب مزايا العرض وطريقة الاستفادة منه في فروعكم...'
+                }
                 className="w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 py-2.5 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
               />
             </div>
 
             {/* Live Preview Card */}
             <div className="rounded-2xl border border-dashed border-[#a6cfb7] bg-[#f2faf5] p-3.5">
-              <p className="mb-2 text-[11px] font-bold text-[#3f5c4d]">معاينة العرض لدى العميل</p>
+              <p className="mb-2 text-[11px] font-bold text-[#3f5c4d]">
+                {isEn ? 'Customer Preview' : 'معاينة العرض لدى العميل'}
+              </p>
               <div className="rounded-xl border border-[#dcebe2] bg-white p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -377,15 +401,18 @@ export function MerchantOffersTab({
                       <span>{merchantName}</span>
                     </p>
                     <h4 className="mt-0.5 text-[14px] font-extrabold text-[#0f2e20]">
-                      {title.trim() || 'عنوان عرضك يظهر هنا'}
+                      {title.trim() || (isEn ? 'Your offer title appears here' : 'عنوان عرضك يظهر هنا')}
                     </h4>
                   </div>
                   <span className="shrink-0 rounded-full bg-[#0f5132] px-2.5 py-1 text-[11px] font-bold text-white">
-                    {discountValue.trim() || 'خصم'}
+                    {discountValue.trim() || (isEn ? 'Offer' : 'خصم')}
                   </span>
                 </div>
                 <p className="mt-1.5 text-[12px] text-[#5d786a]">
-                  {description.trim() || 'تفاصيل وشروط العرض التي سيقرؤها العميل...'}
+                  {description.trim() ||
+                    (isEn
+                      ? 'Offer details and terms customers will see...'
+                      : 'تفاصيل وشروط العرض التي سيقرؤها العميل...')}
                 </p>
               </div>
             </div>
@@ -395,28 +422,36 @@ export function MerchantOffersTab({
               className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#0b3d26]"
             >
               <Send className="h-4.5 w-4.5" />
-              <span>إرسال ونشر العرض الآن</span>
+              <span>{isEn ? 'Publish & Send Offer' : 'إرسال ونشر العرض الآن'}</span>
             </button>
           </form>
         </section>
 
         {/* Sent Offers List */}
         <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
-          <h2 className="mb-1 text-[17px] font-extrabold text-[#0f5132]">سجل العروض والحملات</h2>
+          <h2 className="mb-1 text-[17px] font-extrabold text-[#0f5132]">
+            {isEn ? 'Offers & Campaigns History' : 'سجل العروض والحملات'}
+          </h2>
           <p className="mb-4 text-[12px] text-[#5d786a]">
-            تحكم في تفعيل أو إيقاف العروض المرسلة لعملائك في أي وقت.
+            {isEn
+              ? 'Activate or pause offers sent to your customers at any time.'
+              : 'تحكم في تفعيل أو إيقاف العروض المرسلة لعملائك في أي وقت.'}
           </p>
 
           {offers.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
               <Tag className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
-              <p className="text-[14px] font-bold text-[#0f5132]">لا توجد عروض مرسلة بعد</p>
+              <p className="text-[14px] font-bold text-[#0f5132]">
+                {isEn ? 'No offers sent yet' : 'لا توجد عروض مرسلة بعد'}
+              </p>
               <p className="mt-1 text-[12px] text-[#5d786a]">
-                استخدم النموذج المقابل لإنشاء أول حملة عروض ترويجية لعملائك.
+                {isEn
+                  ? 'Use the form to launch your first promotional campaign.'
+                  : 'استخدم النموذج المقابل لإنشاء أول حملة عروض ترويجية لعملائك.'}
               </p>
             </div>
           ) : (
-            <div className="max-h-[600px] space-y-3 overflow-y-auto pl-1">
+            <div className="max-h-[600px] space-y-3 overflow-y-auto pe-1">
               {offers.map((offer) => (
                 <article
                   key={offer.id}
@@ -436,10 +471,16 @@ export function MerchantOffersTab({
                               : 'bg-[#fff4e6] text-[#a5560e]'
                           }`}
                         >
-                          {offer.status === 'active' ? 'نشط' : 'موقوف'}
+                          {offer.status === 'active'
+                            ? isEn
+                              ? 'Active'
+                              : 'نشط'
+                            : isEn
+                              ? 'Paused'
+                              : 'موقوف'}
                         </span>
                         <span className="rounded-full bg-[#edf3ef] px-2 py-0.5 text-[10.5px] font-bold text-[#3f5c4d]">
-                          {OFFER_TYPE_LABELS[offer.offerType]}
+                          {offerTypeLabels[offer.offerType]}
                         </span>
                       </div>
                       <h3 className="mt-1.5 text-[14.5px] font-extrabold text-[#0f2e20]">
@@ -467,13 +508,15 @@ export function MerchantOffersTab({
                     <span className="inline-flex items-center gap-1">
                       <Users className="h-3.5 w-3.5 text-[#198754]" />
                       <span>
-                        {AUDIENCE_LABELS[offer.targetAudience]}
+                        {audienceLabels[offer.targetAudience]}
                         {offer.targetPhone ? ` (${offer.targetPhone})` : ''}
                       </span>
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>حتى {formatArabicDate(offer.validUntil)}</span>
+                      <span>
+                        {isEn ? 'Until' : 'حتى'} {formatDate(offer.validUntil)}
+                      </span>
                     </span>
                   </div>
 
@@ -486,12 +529,12 @@ export function MerchantOffersTab({
                       {offer.status === 'active' ? (
                         <>
                           <PauseCircle className="h-3.5 w-3.5 text-[#c96f18]" />
-                          <span>إيقاف مؤقت</span>
+                          <span>{isEn ? 'Pause' : 'إيقاف مؤقت'}</span>
                         </>
                       ) : (
                         <>
                           <PlayCircle className="h-3.5 w-3.5 text-[#198754]" />
-                          <span>إعادة التفعيل</span>
+                          <span>{isEn ? 'Resume' : 'إعادة التفعيل'}</span>
                         </>
                       )}
                     </button>
@@ -501,7 +544,7 @@ export function MerchantOffersTab({
                       className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>حذف</span>
+                      <span>{isEn ? 'Delete' : 'حذف'}</span>
                     </button>
                   </div>
                 </article>

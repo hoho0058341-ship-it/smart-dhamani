@@ -1,47 +1,57 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import {
+  AlertTriangle,
   BadgeCheck,
   Building2,
   Calendar,
   CheckCircle2,
+  Clock,
   Copy,
   Download,
   FileText,
   MapPin,
   Phone,
   PlusCircle,
+  QrCode,
+  ScanLine,
   Search,
   ShieldCheck,
   Trash2,
   User,
 } from 'lucide-react';
 import type {
+  InvoiceLifecycleStatus,
   MerchantBranch,
   MerchantSettings,
+  PortalSession,
+  SecurityAlertEvent,
   Warranty,
   WarrantyCategory,
   WarrantyStatusKey,
 } from '../../types/warranty';
-import { formatArabicDate, formatSAR, getWarrantyStatus } from '../../utils/warrantyLogic';
+import { getWarrantyStatus } from '../../utils/warrantyLogic';
 import { triggerFileDownload } from '../../utils/storage';
+import { findDuplicateSerial } from '../../utils/zatcaDecoder';
+import {
+  encodeIssuedWarrantyBackupQR,
+  issueAndSendWarranty,
+  normalizePhoneNumber,
+  type ConsumerIdentityQRPayload,
+} from '../../services/warrantyTransferService';
+import { CustomerQRScannerModal } from '../CustomerQRScannerModal';
+import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
+import { useLanguage } from '../../i18n';
 
 interface MerchantWarrantiesTabProps {
   merchantName: string;
+  session: PortalSession;
   warranties: Warranty[];
+  allWarranties: Warranty[];
   branches: MerchantBranch[];
   settings: MerchantSettings;
-  onIssueWarranty: (payload: {
-    consumerPhone: string;
-    product: string;
-    invoice: string;
-    months: number;
-    category: WarrantyCategory;
-    price: string;
-    brand: string;
-    serialNumber?: string;
-    branch?: string;
-    notes?: string;
-  }) => Warranty;
+  onSaveIssuedWarranty: (warranty: Warranty) => void;
+  onUpdateInvoiceStatus: (warrantyId: string, status: InvoiceLifecycleStatus) => void;
+  onLogSecurityAlert: (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => void;
   onDeleteWarranty: (warranty: Warranty) => void;
   onSwitchToConsumer: (phone?: string) => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
@@ -57,17 +67,43 @@ const CATEGORIES: WarrantyCategory[] = [
 
 export function MerchantWarrantiesTab({
   merchantName,
+  session,
   warranties,
+  allWarranties,
   branches,
   settings,
-  onIssueWarranty,
+  onSaveIssuedWarranty,
+  onUpdateInvoiceStatus,
+  onLogSecurityAlert,
   onDeleteWarranty,
   onSwitchToConsumer,
   onNotify,
 }: MerchantWarrantiesTabProps) {
+  const {
+    t,
+    lang,
+    formatDate,
+    formatSAR,
+    formatCategory,
+    formatWarrantyStatus,
+    formatInvoiceStatus,
+    formatDuration,
+  } = useLanguage();
+  const isEn = lang === 'en';
+
   const suggestedInvoice = () =>
     `${settings.invoicePrefix || 'INV-2026-'}${String(101 + warranties.length).padStart(3, '0')}`;
 
+  // Delivery method tabs: manual phone vs Scan Customer QR
+  const [deliveryMode, setDeliveryMode] = useState<'phone' | 'qr'>('phone');
+  const [customerScannerOpen, setCustomerScannerOpen] = useState(false);
+  const [scannedCustomer, setScannedCustomer] = useState<ConsumerIdentityQRPayload | null>(null);
+
+  // Duration unit: months vs years
+  const [durationUnit, setDurationUnit] = useState<'months' | 'years'>('months');
+  const [durationValue, setDurationValue] = useState(String(settings.defaultWarrantyMonths || 24));
+
+  // Form fields
   const [issuePhone, setIssuePhone] = useState('0501234567');
   const [issueProduct, setIssueProduct] = useState('');
   const [issueBrand, setIssueBrand] = useState('');
@@ -75,18 +111,25 @@ export function MerchantWarrantiesTab({
   const [issueSerial, setIssueSerial] = useState('');
   const [issuePrice, setIssuePrice] = useState('');
   const [issueCategory, setIssueCategory] = useState<WarrantyCategory>('أجهزة منزلية');
-  const [issueMonths, setIssueMonths] = useState(String(settings.defaultWarrantyMonths || 24));
   const [issueBranch, setIssueBranch] = useState(branches[0]?.name || '');
   const [issueNotes, setIssueNotes] = useState('');
   const [error, setError] = useState('');
-  const [lastIssued, setLastIssued] = useState<{
-    id: string;
-    phone: string;
-    product: string;
-  } | null>(null);
 
+  // Backup QR confirmation modal
+  const [backupModalState, setBackupModalState] = useState<{
+    open: boolean;
+    warranty: Warranty | null;
+    qrString: string;
+  }>({ open: false, warranty: null, qrString: '' });
+
+  // Search & filter
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<WarrantyStatusKey | 'all'>('all');
+
+  const duplicateSerialMatch = useMemo(
+    () => (issueSerial.trim() ? findDuplicateSerial(allWarranties, issueSerial.trim()) : null),
+    [allWarranties, issueSerial]
+  );
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -103,55 +146,132 @@ export function MerchantWarrantiesTab({
     });
   }, [warranties, searchQuery, statusFilter, settings.autoNotifyExpiringDays]);
 
+  const handleCustomerQRDetected = (customer: ConsumerIdentityQRPayload) => {
+    setScannedCustomer(customer);
+    setIssuePhone(customer.phone);
+    setDeliveryMode('qr');
+    onNotify(
+      isEn
+        ? `Customer captured: ${customer.phone}`
+        : `تم التقاط حساب المستهلك: ${customer.phone}`
+    );
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     setError('');
-    const phone = issuePhone.trim();
-    const product = issueProduct.trim();
-    const invoice = issueInvoice.trim();
-    if (!phone || !product || !invoice) {
-      setError('يرجى تعبئة رقم جوال المستهلك واسم المنتج ورقم الفاتورة.');
+
+    const rawDuration = Math.max(1, Number(durationValue) || 12);
+    const months = durationUnit === 'years' ? rawDuration * 12 : rawDuration;
+
+    const result = issueAndSendWarranty({
+      merchantSession: session,
+      merchantSettings: settings,
+      existingWarranties: allWarranties,
+      input: {
+        consumerPhone: issuePhone,
+        consumerAccountId: scannedCustomer?.accountId,
+        product: issueProduct,
+        invoice: issueInvoice,
+        months,
+        category: issueCategory,
+        price: issuePrice,
+        brand: issueBrand,
+        serialNumber: issueSerial,
+        branch: issueBranch,
+        notes: issueNotes,
+      },
+    });
+
+    if (!result.ok || !result.warranty) {
+      if (result.errorCode === 'missing_fields') {
+        setError(
+          isEn
+            ? 'Please enter consumer mobile number, product name, and invoice number.'
+            : 'يرجى تعبئة رقم جوال المستهلك واسم المنتج ورقم الفاتورة.'
+        );
+      } else if (result.errorCode === 'duplicate_serial') {
+        setError(t.antiFraud.duplicateSerialAlert);
+        onLogSecurityAlert({
+          kind: 'duplicate_serial',
+          store: merchantName,
+          invoice: issueInvoice.trim(),
+          serialNumber: issueSerial.trim(),
+          message: t.antiFraud.duplicateSerialAlert,
+        });
+      } else if (result.errorCode === 'duplicate_invoice') {
+        setError(t.antiFraud.duplicateInvoiceAlert);
+        onLogSecurityAlert({
+          kind: 'duplicate_invoice',
+          store: merchantName,
+          invoice: issueInvoice.trim(),
+          vatNumber: settings.vatNumber,
+          message: t.antiFraud.duplicateInvoiceAlert,
+        });
+      }
       return;
     }
 
-    const created = onIssueWarranty({
-      consumerPhone: phone,
-      product,
-      invoice,
-      months: Number(issueMonths) || settings.defaultWarrantyMonths || 24,
-      category: issueCategory,
-      price: issuePrice.trim(),
-      brand: issueBrand.trim() || merchantName,
-      serialNumber: issueSerial.trim() || undefined,
-      branch: issueBranch || undefined,
-      notes: issueNotes.trim() || settings.receiptFooterNote,
+    onSaveIssuedWarranty(result.warranty);
+    setBackupModalState({
+      open: true,
+      warranty: result.warranty,
+      qrString: result.backupQRString || '',
     });
 
-    setLastIssued({ id: created.id, phone, product: created.product });
+    // Reset form fields for next checkout
     setIssueProduct('');
     setIssueSerial('');
     setIssuePrice('');
     setIssueBrand('');
     setIssueNotes('');
+    setScannedCustomer(null);
     setIssueInvoice(
       `${settings.invoicePrefix || 'INV-2026-'}${String(102 + warranties.length).padStart(3, '0')}`
     );
   };
 
+  const handleOpenExistingBackupQR = (w: Warranty) => {
+    const code = w.claimCode || `DHM-ISS-${new Date().getFullYear()}-${w.id.slice(-4).toUpperCase()}`;
+    const exp = w.claimExpiresAt || new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const qrString = encodeIssuedWarrantyBackupQR(w, code, exp);
+    setBackupModalState({
+      open: true,
+      warranty: { ...w, claimCode: code, claimExpiresAt: exp },
+      qrString,
+    });
+  };
+
   const handleExportCSV = () => {
-    const header = [
-      'رقم الضمان',
-      'المنتج',
-      'العلامة',
-      'الفرع',
-      'رقم الفاتورة',
-      'الرقم التسلسلي',
-      'جوال العميل',
-      'تاريخ الإصدار',
-      'المدة بالأشهر',
-      'السعر ر.س',
-      'الحالة',
-    ];
+    const header = isEn
+      ? [
+          'Warranty ID',
+          'Product',
+          'Brand',
+          'Branch',
+          'Invoice No.',
+          'Serial/IMEI',
+          'Customer Phone',
+          'Issue Date',
+          'Duration (Months)',
+          'Price (SAR)',
+          'Warranty Status',
+          'Delivery Status',
+        ]
+      : [
+          'رقم الضمان',
+          'المنتج',
+          'العلامة',
+          'الفرع',
+          'رقم الفاتورة',
+          'الرقم التسلسلي',
+          'جوال العميل',
+          'تاريخ الإصدار',
+          'المدة بالأشهر',
+          'السعر ر.س',
+          'حالة الضمان',
+          'حالة الإرسال',
+        ];
     const rows = warranties.map((w) => {
       const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
       return [
@@ -165,35 +285,70 @@ export function MerchantWarrantiesTab({
         w.purchase,
         String(w.months),
         w.price || '',
-        st.label,
+        formatWarrantyStatus(st.key),
+        w.deliveryStatus || 'delivered',
       ].map((v) => `"${String(v).replace(/"/g, '""')}"`);
     });
     const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n');
     triggerFileDownload(csv, `merchant-warranties-${Date.now()}.csv`, 'text/csv;charset=utf-8');
-    onNotify('تم تصدير سجل الضمانات بصيغة CSV');
+    onNotify(isEn ? 'Warranties exported as CSV' : 'تم تصدير سجل الضمانات بصيغة CSV');
   };
 
   const handleCopySummary = async (w: Warranty) => {
     const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
-    const text = [
-      `شهادة ضمان رقمي — ${merchantName}`,
-      `رقم الضمان: ${w.id}`,
-      `المنتج: ${w.product}`,
-      `رقم الفاتورة: ${w.invoice}`,
-      `جوال العميل: ${w.consumerPhone || '—'}`,
-      `مدة الضمان: ${w.months} شهراً (ينتهي: ${formatArabicDate(st.endDate)})`,
-    ].join('\n');
+    const text = isEn
+      ? [
+          `Digital Warranty Certificate — ${merchantName}`,
+          `Warranty ID: ${w.id}`,
+          `Product: ${w.product}`,
+          `Invoice: ${w.invoice}`,
+          `Customer Mobile: ${w.consumerPhone || '—'}`,
+          `Duration: ${formatDuration(w.months)} (Expires: ${formatDate(st.endDate)})`,
+        ].join('\n')
+      : [
+          `شهادة ضمان رقمي — ${merchantName}`,
+          `رقم الضمان: ${w.id}`,
+          `المنتج: ${w.product}`,
+          `رقم الفاتورة: ${w.invoice}`,
+          `جوال العميل: ${w.consumerPhone || '—'}`,
+          `مدة الضمان: ${formatDuration(w.months)} (ينتهي: ${formatDate(st.endDate)})`,
+        ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
-      onNotify('تم نسخ ملخص الضمان الرقمي');
+      onNotify(isEn ? 'Digital warranty summary copied' : 'تم نسخ ملخص الضمان الرقمي');
     } catch {
-      onNotify('تعذر النسخ التلقائي', 'error');
+      onNotify(isEn ? 'Could not copy automatically' : 'تعذر النسخ التلقائي', 'error');
     }
   };
 
+  const renderDeliveryBadge = (w: Warranty) => {
+    if (w.deliveryStatus === 'pending_claim') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#fff4e6] px-2 py-0.5 text-[10.5px] font-bold text-[#a5560e]">
+          <Clock className="h-3 w-3" />
+          <span>{isEn ? 'Pending Sign-up' : 'معلّق / بانتظار التسجيل'}</span>
+        </span>
+      );
+    }
+    if (w.deliveryStatus === 'claimed_via_qr') {
+      return (
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-bold text-[#0f5132]">
+          <QrCode className="h-3 w-3 text-[#198754]" />
+          <span>{isEn ? 'Claimed via QR' : 'تم الاستلام عبر QR'}</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-bold text-[#146c43]">
+        <CheckCircle2 className="h-3 w-3" />
+        <span>{isEn ? 'Delivered' : 'تم التسليم'}</span>
+      </span>
+    );
+  };
+
   return (
-    <div className="grid gap-5 xl:grid-cols-[1.02fr_0.98fr]">
-      {/* Issue Digital Warranty Form */}
+    <div className="grid gap-5 xl:grid-cols-[1.04fr_0.96fr]">
+      {/* Issue & Send Digital Warranty Form */}
       <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2.5">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
@@ -201,69 +356,263 @@ export function MerchantWarrantiesTab({
           </span>
           <div>
             <h2 className="text-[17px] font-extrabold text-[#0f5132]">
-              إصدار ضمان رقمي لعميل
+              {isEn ? 'Issue & Send Warranty' : 'إصدار وإرسال ضمان'}
             </h2>
             <p className="text-[12px] text-[#5d786a]">
-              تُطبّق تلقائياً مدة الضمان الافتراضية ({settings.defaultWarrantyMonths} شهراً) وبادئة الفاتورة من الإعدادات.
+              {isEn
+                ? 'Send directly to the consumer account by mobile or scan their personal QR.'
+                : 'أرسل الضمان مباشرة لحساب المستهلك برقم الجوال أو عبر مسح رمزه الشخصي.'}
             </p>
           </div>
         </div>
 
-        {lastIssued && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#b4dcc7] bg-[#e8f5ee] px-3.5 py-3 text-[13px] text-[#0f5132]">
-            <span className="flex items-center gap-2 font-bold">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#198754]" />
-              <span>
-                تم إصدار ({lastIssued.id}) لـ {lastIssued.product} للعميل{' '}
-                <span className="font-mono" dir="ltr">
-                  {lastIssued.phone}
-                </span>
-              </span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onSwitchToConsumer(lastIssued.phone)}
-              className="rounded-lg bg-[#198754] px-2.5 py-1 text-[12px] font-bold text-white hover:bg-[#146c43]"
-            >
-              معاينة في حساب العميل
-            </button>
-          </div>
-        )}
-
         {error && (
-          <div className="mb-4 rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3.5 py-2.5 text-[13px] font-medium text-[#b42318]">
-            {error}
+          <div className="mb-4 flex items-start gap-2 rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3.5 py-2.5 text-[13px] font-bold text-[#b42318]">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label
-                htmlFor="issue-phone"
-                className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {/* Quick 2-tab Delivery Method Switcher */}
+          <div className="rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-3">
+            <span className="mb-2 block text-[12px] font-bold text-[#0f5132]">
+              {isEn ? 'Send to Consumer Method' : 'طريقة الإرسال للمستهلك'}
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#e8f5ee] p-1">
+              <button
+                type="button"
+                onClick={() => setDeliveryMode('phone')}
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
+                  deliveryMode === 'phone'
+                    ? 'bg-white text-[#0f5132] shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                }`}
               >
                 <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                <span>رقم جوال المستهلك</span>
+                <span>{isEn ? 'Mobile Number' : 'رقم الجوال'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeliveryMode('qr');
+                  setCustomerScannerOpen(true);
+                }}
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
+                  deliveryMode === 'qr'
+                    ? 'bg-[#0f5132] text-white shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                }`}
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+                <span>{isEn ? 'Scan Customer QR' : 'مسح QR العميل'}</span>
+              </button>
+            </div>
+
+            {deliveryMode === 'phone' ? (
+              <div className="mt-3">
+                <label
+                  htmlFor="issue-phone"
+                  className="mb-1 block text-[11.5px] font-bold text-[#3f5c4d]"
+                >
+                  {isEn ? 'Consumer Mobile Number (05XXXXXXXX)' : 'رقم جوال المستهلك (05XXXXXXXX)'}
+                </label>
+                <input
+                  id="issue-phone"
+                  type="tel"
+                  dir="ltr"
+                  value={issuePhone}
+                  onChange={(e) => {
+                    setIssuePhone(e.target.value);
+                    setScannedCustomer(null);
+                  }}
+                  placeholder="05XXXXXXXX"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-white px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:ring-2 focus:ring-[#198754]/20"
+                />
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c2dccd] bg-white p-3">
+                {scannedCustomer ? (
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e8f5ee] text-[#198754]">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[12.5px] font-extrabold text-[#0f5132]">
+                        {scannedCustomer.name || (isEn ? 'Verified Consumer' : 'عميل موثق')}
+                      </p>
+                      <p className="font-mono text-[12px] text-[#3f5c4d]" dir="ltr">
+                        {scannedCustomer.phone}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[12px] font-medium text-[#5d786a]">
+                    {isEn
+                      ? 'Tap below to open camera and capture customer ID.'
+                      : 'اضغط لفتح الكاميرا والتقاط معرّف المستهلك تلقائياً.'}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCustomerScannerOpen(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-bold text-white hover:bg-[#146c43]"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>{scannedCustomer ? (isEn ? 'Rescan' : 'إعادة المسح') : isEn ? 'Scan Now' : 'فتح الكاميرا'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="issue-product" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {isEn ? 'Product / Device Name' : 'اسم المنتج / الجهاز'}
               </label>
               <input
-                id="issue-phone"
-                type="tel"
-                dir="ltr"
-                value={issuePhone}
-                onChange={(e) => setIssuePhone(e.target.value)}
-                placeholder="0501234567"
-                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                id="issue-product"
+                type="text"
+                value={issueProduct}
+                onChange={(e) => setIssueProduct(e.target.value)}
+                placeholder={isEn ? 'e.g. Samsung 55" Smart TV' : 'مثال: شاشة سامسونج 55 بوصة'}
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="issue-branch"
-                className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
+              <label htmlFor="issue-cat" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {t.scanner.categoryField}
+              </label>
+              <select
+                id="issue-cat"
+                value={issueCategory}
+                onChange={(e) => setIssueCategory(e.target.value as WarrantyCategory)}
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
               >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {formatCategory(cat)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* Serial Number with live Serial Number Lock check */}
+          <div>
+            <label htmlFor="issue-serial" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+              {t.warranties.serialLabel}
+            </label>
+            <input
+              id="issue-serial"
+              type="text"
+              dir="ltr"
+              value={issueSerial}
+              onChange={(e) => setIssueSerial(e.target.value)}
+              placeholder="IMEI / SN-982341"
+              className={`min-h-[44px] w-full rounded-xl border px-3.5 text-start font-mono text-[13.5px] outline-none focus:bg-white ${
+                duplicateSerialMatch
+                  ? 'border-[#e08b8b] bg-[#fff5f5] text-[#b42318]'
+                  : 'border-[#c2dccd] bg-[#f7fbf8] focus:border-[#198754]'
+              }`}
+            />
+            {duplicateSerialMatch && (
+              <p className="mt-1 flex items-center gap-1 text-[11.5px] font-bold text-[#b42318]">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                <span>{t.antiFraud.duplicateSerialAlert}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="issue-invoice" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {t.warranties.invoiceNo}
+              </label>
+              <input
+                id="issue-invoice"
+                type="text"
+                dir="ltr"
+                value={issueInvoice}
+                onChange={(e) => setIssueInvoice(e.target.value)}
+                placeholder="INV-2026-104"
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="issue-price" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {isEn ? 'Price (SAR)' : 'السعر (ر.س)'}
+              </label>
+              <input
+                id="issue-price"
+                type="number"
+                min="0"
+                step="0.01"
+                value={issuePrice}
+                onChange={(e) => setIssuePrice(e.target.value)}
+                placeholder="2499"
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+          </div>
+
+          {/* Duration with Months / Years switcher */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="issue-duration" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {t.warranties.duration}
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  id="issue-duration"
+                  type="number"
+                  min="1"
+                  max={durationUnit === 'years' ? 10 : 120}
+                  value={durationValue}
+                  onChange={(e) => setDurationValue(e.target.value)}
+                  className="min-h-[44px] w-24 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-center font-mono text-[14px] font-bold outline-none focus:border-[#198754] focus:bg-white"
+                />
+                <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-[#e8f5ee] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (durationUnit === 'years') {
+                        setDurationValue(String(Math.max(1, (Number(durationValue) || 1) * 12)));
+                        setDurationUnit('months');
+                      }
+                    }}
+                    className={`min-h-[36px] rounded-lg text-[12px] font-bold transition-colors ${
+                      durationUnit === 'months' ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'
+                    }`}
+                  >
+                    {isEn ? 'Months' : 'أشهر'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (durationUnit === 'months') {
+                        setDurationValue(
+                          String(Math.max(1, Math.round((Number(durationValue) || 12) / 12)))
+                        );
+                        setDurationUnit('years');
+                      }
+                    }}
+                    className={`min-h-[36px] rounded-lg text-[12px] font-bold transition-colors ${
+                      durationUnit === 'years' ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'
+                    }`}
+                  >
+                    {isEn ? 'Years' : 'سنوات'}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="issue-branch" className="mb-1.5 flex items-center gap-1 text-[13px] font-bold text-[#0f2e20]">
                 <MapPin className="h-3.5 w-3.5 text-[#198754]" />
-                <span>الفرع المُصدر</span>
+                <span>{t.warranties.branchLabel}</span>
               </label>
               <select
                 id="issue-branch"
@@ -271,7 +620,7 @@ export function MerchantWarrantiesTab({
                 onChange={(e) => setIssueBranch(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
               >
-                <option value="">الفرع الافتراضي</option>
+                <option value="">{isEn ? 'Default Branch' : 'الفرع الافتراضي'}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.name}>
                     {b.name} ({b.city})
@@ -281,57 +630,10 @@ export function MerchantWarrantiesTab({
             </div>
           </div>
 
-          <div>
-            <label htmlFor="issue-product" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-              اسم المنتج
-            </label>
-            <input
-              id="issue-product"
-              type="text"
-              value={issueProduct}
-              onChange={(e) => setIssueProduct(e.target.value)}
-              placeholder="مثال: شاشة سامسونج 55 بوصة"
-              className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
-            />
-          </div>
-
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="issue-invoice" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                رقم الفاتورة
-              </label>
-              <input
-                id="issue-invoice"
-                type="text"
-                dir="ltr"
-                value={issueInvoice}
-                onChange={(e) => setIssueInvoice(e.target.value)}
-                placeholder="INV-2026-104"
-                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label htmlFor="issue-months" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                مدة الضمان
-              </label>
-              <select
-                id="issue-months"
-                value={issueMonths}
-                onChange={(e) => setIssueMonths(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
-              >
-                <option value="12">سنة واحدة (12 شهراً)</option>
-                <option value="24">سنتان (24 شهراً)</option>
-                <option value="36">3 سنوات (36 شهراً)</option>
-                <option value="60">5 سنوات (60 شهراً)</option>
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <div>
               <label htmlFor="issue-brand" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                العلامة التجارية
+                {t.scanner.brandField}
               </label>
               <input
                 id="issue-brand"
@@ -343,64 +645,15 @@ export function MerchantWarrantiesTab({
               />
             </div>
             <div>
-              <label htmlFor="issue-price" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                السعر (ر.س)
-              </label>
-              <input
-                id="issue-price"
-                type="number"
-                min="0"
-                step="0.01"
-                value={issuePrice}
-                onChange={(e) => setIssuePrice(e.target.value)}
-                placeholder="2499"
-                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 font-mono text-[13px] outline-none focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-            <div>
-              <label htmlFor="issue-cat" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                التصنيف
-              </label>
-              <select
-                id="issue-cat"
-                value={issueCategory}
-                onChange={(e) => setIssueCategory(e.target.value as WarrantyCategory)}
-                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-2.5 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
-              >
-                {CATEGORIES.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="issue-serial" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                الرقم التسلسلي (اختياري)
-              </label>
-              <input
-                id="issue-serial"
-                type="text"
-                dir="ltr"
-                value={issueSerial}
-                onChange={(e) => setIssueSerial(e.target.value)}
-                placeholder="SN-982341"
-                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-right font-mono text-[13px] outline-none focus:border-[#198754] focus:bg-white"
-              />
-            </div>
-            <div>
               <label htmlFor="issue-notes" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                ملاحظة الضمان (اختياري)
+                {t.warranties.notesLabel}
               </label>
               <input
                 id="issue-notes"
                 type="text"
                 value={issueNotes}
                 onChange={(e) => setIssueNotes(e.target.value)}
-                placeholder="شامل القطع والعمالة"
+                placeholder={isEn ? 'Includes parts & labor' : 'شامل القطع والعمالة'}
                 className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
               />
             </div>
@@ -408,10 +661,11 @@ export function MerchantWarrantiesTab({
 
           <button
             type="submit"
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43]"
+            disabled={Boolean(duplicateSerialMatch)}
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <PlusCircle className="h-5 w-5" />
-            <span>إصدار وإرسال لحساب العميل</span>
+            <span>{isEn ? 'Send Warranty to Consumer' : 'إرسال الضمان للمستهلك'}</span>
           </button>
         </form>
       </section>
@@ -424,8 +678,14 @@ export function MerchantWarrantiesTab({
               <Building2 className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[17px] font-extrabold text-[#0f5132]">سجل الضمانات الصادرة</h2>
-              <p className="text-[12px] text-[#5d786a]">{warranties.length} ضمان مسجّل</p>
+              <h2 className="text-[17px] font-extrabold text-[#0f5132]">
+                {isEn ? 'Issued Warranties Log' : 'سجل الضمانات الصادرة'}
+              </h2>
+              <p className="text-[12px] text-[#5d786a]">
+                {isEn
+                  ? `${warranties.length} issued records`
+                  : `${warranties.length} ضمان مسجّل`}
+              </p>
             </div>
           </div>
           {warranties.length > 0 && (
@@ -435,7 +695,7 @@ export function MerchantWarrantiesTab({
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               <Download className="h-3.5 w-3.5 text-[#198754]" />
-              <span>تصدير CSV</span>
+              <span>{t.warranties.exportCSV}</span>
             </button>
           )}
         </div>
@@ -443,22 +703,26 @@ export function MerchantWarrantiesTab({
         {warranties.length > 0 && (
           <div className="mb-3.5 space-y-2.5">
             <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="ابحث بالمنتج، الفاتورة، التسلسلي، أو جوال العميل..."
-                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pr-9 pl-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+                placeholder={
+                  isEn
+                    ? 'Search product, invoice, serial, or mobile...'
+                    : 'ابحث بالمنتج، الفاتورة، التسلسلي، أو جوال العميل...'
+                }
+                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-9 pe-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               {[
-                { id: 'all' as const, label: 'الكل' },
-                { id: 'active' as const, label: 'نشطة' },
-                { id: 'warning' as const, label: 'تنتهي قريباً' },
-                { id: 'expired' as const, label: 'منتهية' },
+                { id: 'all' as const, label: isEn ? 'All' : 'الكل' },
+                { id: 'active' as const, label: t.warrantyStatus.active },
+                { id: 'warning' as const, label: t.warrantyStatus.warning },
+                { id: 'expired' as const, label: t.warrantyStatus.expired },
               ].map((st) => (
                 <button
                   key={st.id}
@@ -481,20 +745,26 @@ export function MerchantWarrantiesTab({
           <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
             <ShieldCheck className="mb-2.5 h-10 w-10 text-[#97bfa9]" />
             <p className="text-[14px] font-bold text-[#0f5132]">
-              {warranties.length === 0 ? 'لم تصدر أي ضمانات بعد' : 'لا توجد ضمانات مطابقة للبحث'}
+              {warranties.length === 0
+                ? isEn
+                  ? 'No warranties issued yet'
+                  : 'لم تصدر أي ضمانات بعد'
+                : t.warranties.noResults}
             </p>
             <p className="mt-1 text-[12px] text-[#5d786a]">
-              استخدم النموذج المقابل لإصدار أول ضمان رقمي وسيظهر فوراً في حساب العميل.
+              {isEn
+                ? 'Use the form to issue a digital warranty and send it directly to the customer.'
+                : 'استخدم النموذج المقابل لإصدار أول ضمان رقمي وسيظهر فوراً في حساب العميل.'}
             </p>
           </div>
         ) : (
-          <div className="max-h-[520px] space-y-3 overflow-y-auto pl-1">
+          <div className="max-h-[580px] space-y-3 overflow-y-auto pe-1">
             {filtered.map((w) => {
               const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
               return (
                 <article
                   key={w.id}
-                  className="rounded-2xl border border-[#dcebe2] border-r-4 border-r-[#198754] bg-[#fbfefd] p-3.5 transition-shadow hover:shadow-sm"
+                  className="rounded-2xl border border-[#dcebe2] border-s-4 border-s-[#198754] bg-[#fbfefd] p-3.5 transition-shadow hover:shadow-sm"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -517,16 +787,25 @@ export function MerchantWarrantiesTab({
                     >
                       <BadgeCheck className="h-3 w-3" />
                       <span>
-                        {st.label} · {w.months} ش
+                        {formatWarrantyStatus(st.key)} · {formatDuration(w.months)}
                       </span>
                     </span>
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    {renderDeliveryBadge(w)}
+                    {w.serialNumber && (
+                      <span className="rounded bg-[#edf6f0] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#3f5c4d]" dir="ltr">
+                        SN: {w.serialNumber}
+                      </span>
+                    )}
                   </div>
 
                   <div className="mt-2.5 grid grid-cols-1 gap-1 text-[12px] text-[#5d786a] sm:grid-cols-2">
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5 text-[#198754]" />
                       <span className="font-mono font-semibold text-[#0f2e20]" dir="ltr">
-                        {w.consumerPhone || 'غير محدد'}
+                        {normalizePhoneNumber(w.consumerPhone) || '—'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -537,30 +816,78 @@ export function MerchantWarrantiesTab({
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>الإصدار: {formatArabicDate(w.purchase)}</span>
+                      <span>{formatDate(w.purchase)}</span>
                     </div>
                     {w.price && (
                       <div className="font-extrabold text-[#0f5132]">{formatSAR(w.price)}</div>
                     )}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-[#e8f2ec] pt-2.5">
+                  {/* Invoice Lifecycle Status Manager (Valid / Replaced / Refunded) */}
+                  <div className="mt-3 rounded-xl border border-[#dcebe2] bg-white p-2.5">
+                    <span className="mb-1.5 block text-[11px] font-bold text-[#3f5c4d]">
+                      {t.merchant.lifecycleLabel}
+                    </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(['valid', 'replaced', 'refunded'] as InvoiceLifecycleStatus[]).map((life) => {
+                        const current = (w.invoiceStatus || 'valid') === life;
+                        const activeColor =
+                          life === 'valid'
+                            ? 'bg-[#198754] text-white'
+                            : life === 'replaced'
+                              ? 'bg-[#e88b32] text-white'
+                              : 'bg-[#c84b4b] text-white';
+                        return (
+                          <button
+                            key={life}
+                            type="button"
+                            onClick={() => onUpdateInvoiceStatus(w.id, life)}
+                            className={`rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                              current
+                                ? activeColor
+                                : 'border border-[#dcebe2] bg-[#f7fbf8] text-[#3f5c4d] hover:bg-[#e8f5ee]'
+                            }`}
+                          >
+                            {formatInvoiceStatus(life)}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {(w.invoiceStatus === 'replaced' || w.invoiceStatus === 'refunded') && (
+                      <p className="mt-1.5 text-[10.5px] font-bold text-[#c84b4b]">
+                        {t.merchant.alreadyClosedWarning.replace(
+                          '{status}',
+                          formatInvoiceStatus(w.invoiceStatus)
+                        )}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenExistingBackupQR(w)}
+                      className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#b7dcc6] bg-[#e8f5ee] px-2.5 text-[11.5px] font-bold text-[#0f5132] hover:bg-[#d7eee1]"
+                    >
+                      <QrCode className="h-3.5 w-3.5 text-[#198754]" />
+                      <span>{isEn ? 'Pickup QR' : 'باركود الاستلام'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleCopySummary(w)}
                       className="inline-flex min-h-[32px] items-center gap-1 rounded-lg border border-[#dcebe2] bg-white px-2.5 text-[11.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
                     >
                       <Copy className="h-3 w-3 text-[#198754]" />
-                      <span>نسخ الشهادة</span>
+                      <span>{t.nav.copy}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => onDeleteWarranty(w)}
-                      aria-label={`حذف ضمان ${w.product}`}
+                      aria-label={t.nav.delete}
                       className="inline-flex min-h-[32px] items-center gap-1 rounded-lg px-2.5 text-[11.5px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
                     >
                       <Trash2 className="h-3 w-3" />
-                      <span>حذف</span>
+                      <span>{t.nav.delete}</span>
                     </button>
                   </div>
                 </article>
@@ -569,6 +896,23 @@ export function MerchantWarrantiesTab({
           </div>
         )}
       </section>
+
+      <CustomerQRScannerModal
+        isOpen={customerScannerOpen}
+        demoPhone="0501234567"
+        demoName="Mohammed Al-Saeed"
+        onDetected={handleCustomerQRDetected}
+        onClose={() => setCustomerScannerOpen(false)}
+      />
+
+      <IssuedWarrantyQRModal
+        isOpen={backupModalState.open}
+        warranty={backupModalState.warranty}
+        backupQRString={backupModalState.qrString}
+        onSwitchToConsumer={onSwitchToConsumer}
+        onClose={() => setBackupModalState({ open: false, warranty: null, qrString: '' })}
+        onNotify={(m) => onNotify(m)}
+      />
     </div>
   );
 }

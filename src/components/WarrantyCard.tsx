@@ -1,20 +1,19 @@
 import {
   AlertTriangle,
+  ArrowLeftRight,
   BadgeCheck,
   Calendar,
   CheckCircle2,
   FileText,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
   XCircle,
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
-import {
-  formatArabicDate,
-  formatRemainingText,
-  formatSAR,
-  getReturnWindowStatus,
-} from '../utils/warrantyLogic';
+import { getReturnWindowStatus } from '../utils/warrantyLogic';
 import { ProductThumbnail } from './CategoryIcon';
+import { useLanguage } from '../i18n';
 
 interface WarrantyCardProps {
   warranty: Warranty;
@@ -29,6 +28,9 @@ export function WarrantyCard({
   onOpenDetails,
   onStartClaim,
 }: WarrantyCardProps) {
+  const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatInvoiceStatus } =
+    useLanguage();
+
   const statusStyles = {
     active: {
       badgeBg: 'bg-[#e8f5ee]',
@@ -53,21 +55,39 @@ export function WarrantyCard({
   const StatusIcon = statusStyles.Icon;
   const returnInfo = getReturnWindowStatus(warranty);
   const hasReceipt = Boolean(warranty.receipt || warranty.receiptMeta);
+  const isSuspicious = warranty.verificationStatus === 'warning';
+  const isVerifiedInvoice =
+    warranty.verificationStatus === 'verified' ||
+    (!isSuspicious && Boolean(warranty.verifiedStore && warranty.vatNumber));
+  const lifecycle = warranty.invoiceStatus || 'valid';
 
   return (
     <article className="dhamani-card group flex flex-col overflow-hidden border border-[#e3efe8] bg-white transition-all hover:border-[#b7d6c4]">
       <div className="relative aspect-[16/9] max-h-[156px] w-full overflow-hidden border-b border-[#e8f2ec]">
         <ProductThumbnail warranty={warranty} className="h-full w-full" />
+
         {hasReceipt && (
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-[#0f5132] shadow-xs">
+          <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-[#0f5132] shadow-xs">
             <FileText className="h-3 w-3 text-[#198754]" />
-            <span>فاتورة مرفقة</span>
+            <span>{lang === 'ar' ? 'فاتورة مرفقة' : 'Receipt'}</span>
           </span>
         )}
+
+        {/* Verification / Suspicious badge */}
+        {isSuspicious ? (
+          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#fff4e6]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#a5560e] shadow-xs">
+            <ShieldAlert className="h-3.5 w-3.5 text-[#c84b4b]" />
+            <span>{t.verification.warningShort}</span>
+          </span>
+        ) : isVerifiedInvoice ? (
+          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#e8f5ee]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#0f5132] shadow-xs">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#198754]" />
+            <span>{t.verification.verified}</span>
+          </span>
+        ) : null}
       </div>
 
       <div className="flex flex-1 flex-col p-4">
-        {/* Product title + verified store Lucide icon + brand/store */}
         <div className="mb-2.5">
           <div className="flex items-start justify-between gap-2">
             <h3
@@ -77,7 +97,11 @@ export function WarrantyCard({
               {warranty.product}
             </h3>
             {warranty.verifiedStore && (
-              <span className="shrink-0 text-[#198754]" title="متجر معتمد" aria-label="متجر معتمد">
+              <span
+                className="shrink-0 text-[#198754]"
+                title={t.warranties.verifiedStoreBadge}
+                aria-label={t.warranties.verifiedStoreBadge}
+              >
                 <BadgeCheck className="h-4.5 w-4.5" strokeWidth={2.2} />
               </span>
             )}
@@ -91,16 +115,48 @@ export function WarrantyCard({
           </p>
         </div>
 
-        {/* Status badge ("نشط · 24 شهراً") + price */}
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${statusStyles.badgeBg} ${statusStyles.badgeText}`}
-          >
-            <StatusIcon className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {status.label} · {warranty.months} {warranty.months === 1 ? 'شهر' : warranty.months === 2 ? 'شهران' : warranty.months <= 10 ? 'أشهر' : 'شهراً'}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold ${statusStyles.badgeBg} ${statusStyles.badgeText}`}
+            >
+              <StatusIcon className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {formatWarrantyStatus(status.key)} · {warranty.months}{' '}
+                {lang === 'ar'
+                  ? warranty.months === 1
+                    ? 'شهر'
+                    : warranty.months === 2
+                      ? 'شهران'
+                      : warranty.months <= 10
+                        ? 'أشهر'
+                        : 'شهراً'
+                  : warranty.months === 1
+                    ? 'mo'
+                    : 'mos'}
+              </span>
             </span>
-          </span>
+
+            {lifecycle !== 'valid' && (
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10.5px] font-extrabold ${
+                  lifecycle === 'refunded'
+                    ? 'bg-[#fceeee] text-[#c84b4b]'
+                    : 'bg-[#fff4e6] text-[#a5560e]'
+                }`}
+              >
+                {formatInvoiceStatus(lifecycle)}
+              </span>
+            )}
+
+            {warranty.transferred && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0f5132]">
+                <ArrowLeftRight className="h-3 w-3" />
+                <span>{t.transfer.badgeTransferred}</span>
+              </span>
+            )}
+          </div>
+
           {warranty.price && (
             <span className="text-[12.5px] font-extrabold tabular-nums text-[#0f2e20]">
               {formatSAR(warranty.price)}
@@ -111,7 +167,11 @@ export function WarrantyCard({
         {warranty.issuedByMerchant && (
           <div className="mb-2 flex items-center gap-1.5 rounded-xl border border-[#c6e6d3] bg-[#edf8f1] px-2.5 py-1.5 text-[11.5px] font-bold text-[#0f5132]">
             <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#198754]" />
-            <span>ضمان رقمي معتمد مُصدر من المتجر</span>
+            <span>
+              {lang === 'ar'
+                ? 'ضمان رقمي معتمد مُصدر من المتجر'
+                : 'Verified Digital Warranty Issued by Store'}
+            </span>
           </div>
         )}
 
@@ -119,22 +179,29 @@ export function WarrantyCard({
           <div className="mb-2.5 flex items-center gap-1.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold text-[#146c43]">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" />
             <span>
-              مهلة الاستبدال والاسترجاع: متبقي{' '}
-              <span className="tabular-nums">{returnInfo.remainDays}</span>{' '}
-              {returnInfo.remainDays === 1 ? 'يوم' : returnInfo.remainDays === 2 ? 'يومان' : 'أيام'}
+              {lang === 'ar' ? (
+                <>
+                  مهلة الاستبدال والاسترجاع: متبقي{' '}
+                  <span className="tabular-nums">{returnInfo.remainDays}</span>{' '}
+                  {returnInfo.remainDays === 1 ? 'يوم' : returnInfo.remainDays === 2 ? 'يومان' : 'أيام'}
+                </>
+              ) : (
+                <>Return window: {returnInfo.remainDays} day(s) left</>
+              )}
             </span>
           </div>
         )}
 
-        {/* Sleek progress bar + remaining days */}
         <div className="mb-3">
           <div className="mb-1.5 flex items-center justify-between gap-2 text-[12px]">
             <span className="font-bold tabular-nums text-[#0f2e20]">
-              {formatRemainingText(status)}
+              {formatRemaining(status)}
             </span>
             <span className="inline-flex items-center gap-1 text-[11.5px] tabular-nums text-[#5d786a]">
               <Calendar className="h-3 w-3 shrink-0" />
-              <span>الشراء: {formatArabicDate(warranty.purchase)}</span>
+              <span>
+                {lang === 'ar' ? 'الشراء:' : 'Bought:'} {formatDate(warranty.purchase)}
+              </span>
             </span>
           </div>
           <div
@@ -143,7 +210,7 @@ export function WarrantyCard({
             aria-valuenow={status.progress}
             aria-valuemin={0}
             aria-valuemax={100}
-            aria-label={`المدة المنقضية من ضمان ${warranty.product}`}
+            aria-label={warranty.product}
           >
             <div
               className={`h-full rounded-full transition-all duration-300 ${statusStyles.bar}`}
@@ -152,23 +219,20 @@ export function WarrantyCard({
           </div>
         </div>
 
-        {/* Two harmonious bottom action buttons */}
         <div className="mt-auto grid grid-cols-2 gap-2.5 pt-1">
           <button
             type="button"
             onClick={() => onOpenDetails(warranty)}
-            aria-label={`تفاصيل ضمان ${warranty.product}`}
             className="min-h-[44px] whitespace-nowrap rounded-[12px] border border-[#dcebe2] bg-white px-3 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
           >
-            التفاصيل
+            {t.warranties.viewDetails}
           </button>
           <button
             type="button"
             onClick={() => onStartClaim(warranty)}
-            aria-label={`تقديم مطالبة لـ ${warranty.product}`}
             className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#198754] px-3 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
           >
-            تقديم مطالبة
+            {t.warranties.createClaim}
           </button>
         </div>
       </div>

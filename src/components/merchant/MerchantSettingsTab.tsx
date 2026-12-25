@@ -20,6 +20,7 @@ import type {
   Warranty,
 } from '../../types/warranty';
 import { triggerFileDownload } from '../../utils/storage';
+import { useLanguage } from '../../i18n';
 
 interface MerchantSettingsTabProps {
   session: PortalSession;
@@ -42,8 +43,11 @@ export function MerchantSettingsTab({
   onSaveSettings,
   onNotify,
 }: MerchantSettingsTabProps) {
+  const { lang, formatDuration } = useLanguage();
+  const isEn = lang === 'en';
+
   const [merchantName, setMerchantName] = useState(
-    session.merchantName || 'متجر النخبة للإلكترونيات'
+    session.merchantName || (isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات')
   );
   const [merchantCR, setMerchantCR] = useState(session.merchantCR || '4031000000');
   const [vatNumber, setVatNumber] = useState(settings.vatNumber);
@@ -95,7 +99,9 @@ export function MerchantSettingsTab({
     });
 
     setSaved(true);
-    onNotify('تم حفظ جميع إعدادات المنشأة بنجاح');
+    onNotify(
+      isEn ? 'All business settings saved successfully' : 'تم حفظ جميع إعدادات المنشأة بنجاح'
+    );
     window.setTimeout(() => setSaved(false), 3000);
   };
 
@@ -117,7 +123,9 @@ export function MerchantSettingsTab({
       `merchant-backup-${Date.now()}.json`,
       'application/json;charset=utf-8'
     );
-    onNotify('تم تصدير النسخة الاحتياطية للشركة بنجاح');
+    onNotify(
+      isEn ? 'Business JSON backup exported successfully' : 'تم تصدير النسخة الاحتياطية للشركة بنجاح'
+    );
   };
 
   return (
@@ -125,7 +133,11 @@ export function MerchantSettingsTab({
       {saved && (
         <div className="flex items-center gap-2 rounded-xl border border-[#b4dcc7] bg-[#e8f5ee] px-4 py-3 text-[13px] font-bold text-[#0f5132]">
           <CheckCircle2 className="h-4.5 w-4.5 text-[#198754]" />
-          <span>تم حفظ الإعدادات وتطبيقها على الضمانات الجديدة.</span>
+          <span>
+            {isEn
+              ? 'Settings saved and applied to newly issued warranties.'
+              : 'تم حفظ الإعدادات وتطبيقها على الضمانات الجديدة.'}
+          </span>
         </div>
       )}
 
@@ -137,15 +149,21 @@ export function MerchantSettingsTab({
               <Store className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[16px] font-extrabold text-[#0f5132]">الهوية والبيانات الضريبية</h2>
-              <p className="text-[12px] text-[#5d786a]">تظهر على بطاقات الضمان والعروض المرسلة</p>
+              <h2 className="text-[16px] font-extrabold text-[#0f5132]">
+                {isEn ? 'Identity & Tax Details' : 'الهوية والبيانات الضريبية'}
+              </h2>
+              <p className="text-[12px] text-[#5d786a]">
+                {isEn
+                  ? 'Displayed on warranty certificates and customer offers'
+                  : 'تظهر على بطاقات الضمان والعروض المرسلة'}
+              </p>
             </div>
           </div>
 
           <div className="space-y-3.5">
             <div>
               <label htmlFor="set-name" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                اسم الشركة / المتجر
+                {isEn ? 'Company / Store Name' : 'اسم الشركة / المتجر'}
               </label>
               <input
                 id="set-name"
@@ -163,7 +181,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Building2 className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>السجل التجاري</span>
+                  <span>{isEn ? 'CR Number' : 'السجل التجاري'}</span>
                 </label>
                 <input
                   id="set-cr"
@@ -171,7 +189,7 @@ export function MerchantSettingsTab({
                   dir="ltr"
                   value={merchantCR}
                   onChange={(e) => setMerchantCR(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
               <div>
@@ -180,7 +198,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <ReceiptText className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>الرقم الضريبي (ZATCA)</span>
+                  <span>{isEn ? 'VAT Number (ZATCA)' : 'الرقم الضريبي (ZATCA)'}</span>
                 </label>
                 <input
                   id="set-vat"
@@ -189,14 +207,14 @@ export function MerchantSettingsTab({
                   value={vatNumber}
                   onChange={(e) => setVatNumber(e.target.value)}
                   placeholder="310456789000003"
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
             </div>
 
             <div>
               <label htmlFor="set-tagline" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                نبذة / وصف مختصر
+                {isEn ? 'Short Tagline / Bio' : 'نبذة / وصف مختصر'}
               </label>
               <input
                 id="set-tagline"
@@ -214,7 +232,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>هاتف الدعم الفني</span>
+                  <span>{isEn ? 'Support Phone' : 'هاتف الدعم الفني'}</span>
                 </label>
                 <input
                   id="set-phone"
@@ -222,7 +240,7 @@ export function MerchantSettingsTab({
                   dir="ltr"
                   value={supportPhone}
                   onChange={(e) => setSupportPhone(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
               <div>
@@ -231,7 +249,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <MessageCircle className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>واتساب خدمة العملاء</span>
+                  <span>{isEn ? 'Support WhatsApp' : 'واتساب خدمة العملاء'}</span>
                 </label>
                 <input
                   id="set-wa"
@@ -239,7 +257,7 @@ export function MerchantSettingsTab({
                   dir="ltr"
                   value={whatsappNumber}
                   onChange={(e) => setWhatsappNumber(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
             </div>
@@ -251,7 +269,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Mail className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>البريد الرسمي</span>
+                  <span>{isEn ? 'Official Email' : 'البريد الرسمي'}</span>
                 </label>
                 <input
                   id="set-email"
@@ -259,7 +277,7 @@ export function MerchantSettingsTab({
                   dir="ltr"
                   value={supportEmail}
                   onChange={(e) => setSupportEmail(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
               <div>
@@ -268,7 +286,7 @@ export function MerchantSettingsTab({
                   className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                 >
                   <Globe className="h-3.5 w-3.5 text-[#198754]" />
-                  <span>الموقع الإلكتروني</span>
+                  <span>{isEn ? 'Website' : 'الموقع الإلكتروني'}</span>
                 </label>
                 <input
                   id="set-web"
@@ -276,7 +294,7 @@ export function MerchantSettingsTab({
                   dir="ltr"
                   value={website}
                   onChange={(e) => setWebsite(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>
             </div>
@@ -291,15 +309,21 @@ export function MerchantSettingsTab({
                 <ShieldCheck className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-[16px] font-extrabold text-[#0f5132]">إعدادات الضمان والتنبيهات</h2>
-                <p className="text-[12px] text-[#5d786a]">تخصيص القيم الافتراضية عند إصدار ضمان جديد</p>
+                <h2 className="text-[16px] font-extrabold text-[#0f5132]">
+                  {isEn ? 'Warranty & Alert Defaults' : 'إعدادات الضمان والتنبيهات'}
+                </h2>
+                <p className="text-[12px] text-[#5d786a]">
+                  {isEn
+                    ? 'Customize defaults when issuing new warranties'
+                    : 'تخصيص القيم الافتراضية عند إصدار ضمان جديد'}
+                </p>
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <div>
                 <label htmlFor="set-months" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                  المدة الافتراضية
+                  {isEn ? 'Default Duration' : 'المدة الافتراضية'}
                 </label>
                 <select
                   id="set-months"
@@ -307,15 +331,16 @@ export function MerchantSettingsTab({
                   onChange={(e) => setDefaultWarrantyMonths(e.target.value)}
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-2.5 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
                 >
-                  <option value="12">12 شهراً</option>
-                  <option value="24">24 شهراً</option>
-                  <option value="36">36 شهراً</option>
-                  <option value="60">60 شهراً</option>
+                  {[12, 24, 36, 60].map((m) => (
+                    <option key={m} value={String(m)}>
+                      {formatDuration(m)}
+                    </option>
+                  ))}
                 </select>
               </div>
               <div>
                 <label htmlFor="set-return" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                  مهلة الاستبدال (أيام)
+                  {isEn ? 'Return Window (days)' : 'مهلة الاستبدال (أيام)'}
                 </label>
                 <input
                   id="set-return"
@@ -329,7 +354,7 @@ export function MerchantSettingsTab({
               </div>
               <div>
                 <label htmlFor="set-warn" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
-                  تنبيه قبل الانتهاء (أيام)
+                  {isEn ? 'Expiry Alert (days)' : 'تنبيه قبل الانتهاء (أيام)'}
                 </label>
                 <input
                   id="set-warn"
@@ -345,7 +370,7 @@ export function MerchantSettingsTab({
 
             <div>
               <label htmlFor="set-prefix" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                بادئة ترقيم الفواتير التلقائي
+                {isEn ? 'Auto Invoice Number Prefix' : 'بادئة ترقيم الفواتير التلقائي'}
               </label>
               <input
                 id="set-prefix"
@@ -354,13 +379,13 @@ export function MerchantSettingsTab({
                 value={invoicePrefix}
                 onChange={(e) => setInvoicePrefix(e.target.value)}
                 placeholder="INV-2026-"
-                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
               <label htmlFor="set-footer" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
-                نص تذييل شهادة الضمان
+                {isEn ? 'Warranty Certificate Footer Note' : 'نص تذييل شهادة الضمان'}
               </label>
               <textarea
                 id="set-footer"
@@ -376,10 +401,12 @@ export function MerchantSettingsTab({
                 <Bell className="h-4.5 w-4.5 text-[#198754]" />
                 <div>
                   <p className="text-[13px] font-bold text-[#0f2e20]">
-                    إشعار العميل تلقائياً عند الإصدار
+                    {isEn ? 'Auto-notify customer on issue' : 'إشعار العميل تلقائياً عند الإصدار'}
                   </p>
                   <p className="text-[11.5px] text-[#5d786a]">
-                    يظهر تنبيه فوري داخل تطبيق ضماني الذكي فور حفظ الضمان
+                    {isEn
+                      ? 'Shows an instant notification inside Damani Smart upon saving'
+                      : 'يظهر تنبيه فوري داخل تطبيق ضماني الذكي فور حفظ الضمان'}
                   </p>
                 </div>
               </div>
@@ -399,13 +426,13 @@ export function MerchantSettingsTab({
               className="inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               <Download className="h-4 w-4 text-[#198754]" />
-              <span>نسخة احتياطية JSON</span>
+              <span>{isEn ? 'Export JSON Backup' : 'نسخة احتياطية JSON'}</span>
             </button>
             <button
               type="submit"
               className="min-h-[46px] rounded-xl bg-[#0f5132] px-7 text-[14px] font-bold text-white shadow-sm hover:bg-[#0b3d26]"
             >
-              حفظ جميع الإعدادات
+              {isEn ? 'Save All Settings' : 'حفظ جميع الإعدادات'}
             </button>
           </div>
         </section>

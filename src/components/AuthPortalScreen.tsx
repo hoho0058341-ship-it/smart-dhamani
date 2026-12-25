@@ -10,10 +10,14 @@ import {
   Mail,
   MapPin,
   Phone,
+  PlayCircle,
   ShieldCheck,
   Store,
   User,
+  X,
 } from 'lucide-react';
+import { PROMO_POSTER_URL, PROMO_VIDEO_URL, PROMO_VTT_URL } from './PromoVideoView';
+import { LanguageToggleButton, useLanguage } from '../i18n';
 import type {
   AccountAuthMode,
   PortalRole,
@@ -36,34 +40,39 @@ interface AuthPortalScreenProps {
   onContinueAsGuest: () => void;
 }
 
-const SAUDI_CITIES = [
-  'الرياض',
-  'جدة',
-  'الدمام',
-  'مكة المكرمة',
-  'المدينة المنورة',
-  'الخبر',
-  'تبوك',
-  'أبها',
-  'بريدة',
-  'أخرى',
+const SAUDI_CITIES: Array<{ ar: string; en: string }> = [
+  { ar: 'الرياض', en: 'Riyadh' },
+  { ar: 'جدة', en: 'Jeddah' },
+  { ar: 'الدمام', en: 'Dammam' },
+  { ar: 'مكة المكرمة', en: 'Makkah' },
+  { ar: 'المدينة المنورة', en: 'Madinah' },
+  { ar: 'الخبر', en: 'Khobar' },
+  { ar: 'تبوك', en: 'Tabuk' },
+  { ar: 'أبها', en: 'Abha' },
+  { ar: 'بريدة', en: 'Buraydah' },
+  { ar: 'أخرى', en: 'Other' },
 ];
 
 export function AuthPortalScreen({
   defaultRole = 'consumer',
   defaultPhone = '0501234567',
-  defaultName = 'محمد السعيد',
+  defaultName = '',
   defaultEmail = '',
   warrantiesCount,
   onAuthenticated,
   onContinueAsGuest,
 }: AuthPortalScreenProps) {
+  const { t, lang, dir, isRTL } = useLanguage();
+  const isEn = lang === 'en';
+  const defaultMerchantLabel = isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات';
+  const defaultBranchLabel = isEn ? 'Riyadh — King Fahd Rd' : 'الرياض — طريق الملك فهد';
   const [role, setRole] = useState<PortalRole>(defaultRole);
   const [mode, setMode] = useState<AccountAuthMode>('login');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [promoModalOpen, setPromoModalOpen] = useState(false);
 
   // Consumer fields
   const [consumerIdentifier, setConsumerIdentifier] = useState(defaultPhone);
@@ -74,9 +83,9 @@ export function AuthPortalScreen({
 
   // Business fields
   const [merchantIdentifier, setMerchantIdentifier] = useState('4031000000');
-  const [merchantName, setMerchantName] = useState('متجر النخبة للإلكترونيات');
+  const [merchantName, setMerchantName] = useState(defaultMerchantLabel);
   const [merchantCR, setMerchantCR] = useState('4031000000');
-  const [merchantBranch, setMerchantBranch] = useState('الرياض — طريق الملك فهد');
+  const [merchantBranch, setMerchantBranch] = useState(defaultBranchLabel);
   const [merchantPhone, setMerchantPhone] = useState('0114002200');
   const [merchantEmail, setMerchantEmail] = useState('warranty@elnokhba.sa');
 
@@ -110,7 +119,11 @@ export function AuthPortalScreen({
         if (mode === 'login') {
           const identifier = normalizeDigits(consumerIdentifier);
           if (!identifier) {
-            setError('يرجى إدخال رقم الجوال أو البريد الإلكتروني.');
+            setError(
+              isEn
+                ? 'Please enter your mobile number or email.'
+                : 'يرجى إدخال رقم الجوال أو البريد الإلكتروني.'
+            );
             return;
           }
 
@@ -123,12 +136,20 @@ export function AuthPortalScreen({
 
           if (existing) {
             if (!password.trim()) {
-              setError('يرجى إدخال كلمة المرور الخاصة بهذا الحساب.');
+              setError(
+                isEn
+                  ? 'Please enter the password for this account.'
+                  : 'يرجى إدخال كلمة المرور الخاصة بهذا الحساب.'
+              );
               return;
             }
             const enteredHash = await hashPortalSecret(password);
             if (existing.passwordHash !== enteredHash) {
-              setError('كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.');
+              setError(
+                isEn
+                  ? 'Incorrect password. Please try again.'
+                  : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
+              );
               return;
             }
             onAuthenticated({
@@ -147,7 +168,11 @@ export function AuthPortalScreen({
 
           // Quick sign-in for first-time local phone entry
           if (password.trim().length > 0 && password.trim().length < 4) {
-            setError('كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
+            setError(
+              isEn
+                ? 'Password must be at least 4 characters.'
+                : 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+            );
             return;
           }
 
@@ -169,15 +194,23 @@ export function AuthPortalScreen({
         const cleanedName = consumerName.trim();
         const cleanedPhone = normalizeDigits(consumerPhone);
         if (!cleanedName) {
-          setError('يرجى إدخال الاسم الكامل.');
+          setError(isEn ? 'Please enter your full name.' : 'يرجى إدخال الاسم الكامل.');
           return;
         }
         if (!cleanedPhone || cleanedPhone.length < 9) {
-          setError('يرجى إدخال رقم جوال صحيح (مثال: 0501234567).');
+          setError(
+            isEn
+              ? 'Please enter a valid mobile number (e.g., 0501234567).'
+              : 'يرجى إدخال رقم جوال صحيح (مثال: 0501234567).'
+          );
           return;
         }
         if (password.trim().length < 4) {
-          setError('يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.');
+          setError(
+            isEn
+              ? 'Please choose a password with at least 4 characters.'
+              : 'يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.'
+          );
           return;
         }
 
@@ -185,7 +218,11 @@ export function AuthPortalScreen({
           (acc) => acc.role === 'consumer' && normalizeDigits(acc.phone) === cleanedPhone
         );
         if (duplicate) {
-          setError('هذا الرقم مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.');
+          setError(
+            isEn
+              ? 'This number is already registered. Switch to "Sign In" to continue.'
+              : 'هذا الرقم مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.'
+          );
           return;
         }
 
@@ -219,7 +256,11 @@ export function AuthPortalScreen({
       if (mode === 'login') {
         const identifier = normalizeDigits(merchantIdentifier);
         if (!identifier) {
-          setError('يرجى إدخال رقم السجل التجاري أو البريد الإلكتروني للمنشأة.');
+          setError(
+            isEn
+              ? 'Please enter the CR number or official business email.'
+              : 'يرجى إدخال رقم السجل التجاري أو البريد الإلكتروني للمنشأة.'
+          );
           return;
         }
 
@@ -232,18 +273,26 @@ export function AuthPortalScreen({
 
         if (existing) {
           if (!password.trim()) {
-            setError('يرجى إدخال كلمة المرور الخاصة بحساب المنشأة.');
+            setError(
+              isEn
+                ? 'Please enter the password for this business account.'
+                : 'يرجى إدخال كلمة المرور الخاصة بحساب المنشأة.'
+            );
             return;
           }
           const enteredHash = await hashPortalSecret(password);
           if (existing.passwordHash !== enteredHash) {
-            setError('كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.');
+            setError(
+              isEn
+                ? 'Incorrect password. Please try again.'
+                : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
+            );
             return;
           }
           onAuthenticated({
             role: 'merchant',
             accountId: existing.id,
-            merchantName: existing.merchantName || 'متجر النخبة للإلكترونيات',
+            merchantName: existing.merchantName || defaultMerchantLabel,
             merchantCR: existing.merchantCR || identifier,
             branch: existing.branch,
             phone: existing.phone,
@@ -256,16 +305,20 @@ export function AuthPortalScreen({
         }
 
         if (password.trim().length > 0 && password.trim().length < 4) {
-          setError('كلمة المرور يجب أن تكون 4 أحرف على الأقل.');
+          setError(
+            isEn
+              ? 'Password must be at least 4 characters.'
+              : 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+          );
           return;
         }
 
         const isEmail = identifier.includes('@');
         onAuthenticated({
           role: 'merchant',
-          merchantName: merchantName.trim() || 'متجر النخبة للإلكترونيات',
+          merchantName: merchantName.trim() || defaultMerchantLabel,
           merchantCR: isEmail ? merchantCR.trim() || '4031000000' : identifier,
-          branch: merchantBranch.trim() || 'الرياض',
+          branch: merchantBranch.trim() || (isEn ? 'Riyadh' : 'الرياض'),
           phone: merchantPhone.trim(),
           email: isEmail ? identifier : merchantEmail.trim() || undefined,
           rememberMe,
@@ -279,15 +332,19 @@ export function AuthPortalScreen({
       const cleanedCompany = merchantName.trim();
       const cleanedCR = normalizeDigits(merchantCR);
       if (!cleanedCompany) {
-        setError('يرجى إدخال اسم المنشأة أو الشركة.');
+        setError(isEn ? 'Please enter the company or store name.' : 'يرجى إدخال اسم المنشأة أو الشركة.');
         return;
       }
       if (!cleanedCR || cleanedCR.length < 7) {
-        setError('يرجى إدخال رقم سجل تجاري صحيح.');
+        setError(isEn ? 'Please enter a valid CR number.' : 'يرجى إدخال رقم سجل تجاري صحيح.');
         return;
       }
       if (password.trim().length < 4) {
-        setError('يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.');
+        setError(
+          isEn
+            ? 'Please choose a password with at least 4 characters.'
+            : 'يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.'
+        );
         return;
       }
 
@@ -298,7 +355,11 @@ export function AuthPortalScreen({
           normalizeDigits(acc.merchantCR) === cleanedCR
       );
       if (duplicate) {
-        setError('رقم السجل التجاري مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.');
+        setError(
+          isEn
+            ? 'This CR number is already registered. Switch to "Sign In" to continue.'
+            : 'رقم السجل التجاري مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.'
+        );
         return;
       }
 
@@ -307,7 +368,7 @@ export function AuthPortalScreen({
         role: 'merchant',
         merchantName: cleanedCompany,
         merchantCR: cleanedCR,
-        branch: merchantBranch.trim() || 'الفرع الرئيسي',
+        branch: merchantBranch.trim() || (isEn ? 'Main Branch' : 'الفرع الرئيسي'),
         phone: normalizeDigits(merchantPhone) || '0110000000',
         email: merchantEmail.trim() || undefined,
         passwordHash: await hashPortalSecret(password),
@@ -335,7 +396,7 @@ export function AuthPortalScreen({
   const handleQuickDemoConsumer = () => {
     onAuthenticated({
       role: 'consumer',
-      fullName: defaultName,
+      fullName: defaultName || (isEn ? 'Mohammed Al-Saeed' : 'محمد السعيد'),
       phone: defaultPhone,
       email: defaultEmail || 'mohammed@email.com',
       city: 'الرياض',
@@ -348,9 +409,9 @@ export function AuthPortalScreen({
   const handleQuickDemoMerchant = () => {
     onAuthenticated({
       role: 'merchant',
-      merchantName: 'متجر النخبة للإلكترونيات',
+      merchantName: defaultMerchantLabel,
       merchantCR: '4031000000',
-      branch: 'الرياض — طريق الملك فهد',
+      branch: defaultBranchLabel,
       phone: '0114002200',
       email: 'warranty@elnokhba.sa',
       rememberMe: true,
@@ -359,39 +420,56 @@ export function AuthPortalScreen({
     });
   };
 
+  const inputAlign = isRTL ? 'text-right' : 'text-left';
+
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+    <div dir={dir} className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
       <div className="mx-auto grid min-h-screen max-w-[1280px] grid-cols-1 lg:grid-cols-[1.02fr_1fr] lg:items-center lg:gap-10 lg:p-8">
-        {/* Right column (RTL): Brand & Value panel */}
+        {/* Brand & Value panel */}
         <section className="relative overflow-hidden bg-[#0f5132] px-5 pt-8 pb-14 text-white lg:flex lg:min-h-[680px] lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-10 lg:shadow-[0_20px_50px_rgba(15,81,50,0.2)]">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"
           />
           <div className="relative z-10">
-            <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-4 py-2.5 shadow-sm">
-              <img
-                src={`${import.meta.env.BASE_URL}logo-shield.png`}
-                alt="شعار ضماني الذكي"
-                className="h-10 w-10 object-contain"
-              />
-              <div className="text-right leading-tight">
-                <p className="text-[17px] font-extrabold text-[#0f5132]">ضماني الذكي</p>
-                <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#198754]">
-                  Smart Dhamani
-                </p>
+            <div className="flex items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-3 rounded-2xl bg-white px-4 py-2.5 shadow-sm">
+                <img
+                  src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                  alt={t.brandName}
+                  className="h-10 w-10 object-contain"
+                />
+                <div className="text-start leading-tight">
+                  <p className="text-[17px] font-extrabold text-[#0f5132]">{t.brandName}</p>
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#198754]">
+                    {t.brandAlt}
+                  </p>
+                </div>
               </div>
+              <LanguageToggleButton variant="header" className="min-h-[40px]" />
             </div>
 
             <h1 className="mt-6 text-[24px] font-extrabold leading-snug sm:text-[30px] lg:mt-10 lg:text-[34px]">
-              بوابة موحّدة لحفظ الضمانات
-              <span className="mt-1 block text-[#8fe4b8]">للأفراد والشركات</span>
+              {isEn ? 'Unified warranty vault' : 'بوابة موحّدة لحفظ الضمانات'}
+              <span className="mt-1 block text-[#8fe4b8]">
+                {isEn ? 'for Individuals & Businesses' : 'للأفراد والشركات'}
+              </span>
             </h1>
 
             <p className="mt-3 max-w-md text-[13.5px] leading-relaxed text-[#d2ece0] sm:text-[15px]">
-              احفظ فواتيرك وضماناتك بمسح رمز ZATCA، أو أدخل من بوابة الشركات لإصدار ضمانات
-              رقمية فورية تظهر مباشرة في حساب عميلك.
+              {isEn
+                ? 'Save invoices via ZATCA TLV QR scanning, lock serial numbers, transfer ownership, or sign in to the Business Portal to issue verified digital warranties.'
+                : 'احفظ فواتيرك وضماناتك بمسح رمز ZATCA، أو ادخل من بوابة الشركات لإصدار ضمانات رقمية فورية تظهر مباشرة في حساب عميلك.'}
             </p>
+
+            <button
+              type="button"
+              onClick={() => setPromoModalOpen(true)}
+              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-xl border border-white/25 bg-white/12 px-4 text-[13.5px] font-bold text-white backdrop-blur-[2px] transition-colors hover:bg-white/20"
+            >
+              <PlayCircle className="h-5 w-5 text-[#8fe4b8]" />
+              <span>{t.auth.watchPromo}</span>
+            </button>
           </div>
 
           {/* Desktop trust highlights */}
@@ -401,10 +479,8 @@ export function AuthPortalScreen({
                 <User className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-[14px] font-bold text-white">حساب الأفراد (المستهلك)</h2>
-                <p className="mt-0.5 text-[12.5px] text-[#cfead9]">
-                  تتبع جميع الضمانات وتنبيهات الانتهاء ومهلة 7 أيام ورفع المطالبات الرسمية.
-                </p>
+                <h2 className="text-[14px] font-bold text-white">{t.auth.consumerTab}</h2>
+                <p className="mt-0.5 text-[12.5px] text-[#cfead9]">{t.auth.consumerDesc}</p>
               </div>
             </div>
 
@@ -413,44 +489,44 @@ export function AuthPortalScreen({
                 <Building2 className="h-5 w-5" />
               </span>
               <div>
-                <h2 className="text-[14px] font-bold text-white">بوابة الشركات والمتاجر</h2>
-                <p className="mt-0.5 text-[12.5px] text-[#cfead9]">
-                  أصدر ضمانات رقمية مرتبطة بجوال العميل لحظة الشراء وتابع مطالبات عملائك.
-                </p>
+                <h2 className="text-[14px] font-bold text-white">{t.auth.merchantTab}</h2>
+                <p className="mt-0.5 text-[12.5px] text-[#cfead9]">{t.auth.merchantDesc}</p>
               </div>
             </div>
 
             <div className="flex items-center justify-between pt-2 text-[12px] text-[#b9dec9]">
               <span className="inline-flex items-center gap-1.5">
                 <BadgeCheck className="h-4 w-4 text-[#7ce0ab]" />
-                <span>يعمل دون إنترنت (PWA)</span>
+                <span>{isEn ? 'Offline-ready (PWA)' : 'يعمل دون إنترنت (PWA)'}</span>
               </span>
               <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
                 <ShieldCheck className="h-4 w-4 text-[#7ce0ab]" />
-                <span>{warrantiesCount} ضمان محفوظ محلياً</span>
+                <span>
+                  {isEn
+                    ? `${warrantiesCount} warranties saved locally`
+                    : `${warrantiesCount} ضمان محفوظ محلياً`}
+                </span>
               </span>
             </div>
           </div>
         </section>
 
-        {/* Left column (RTL): Auth Card */}
+        {/* Auth Card */}
         <section className="relative z-20 -mt-8 px-4 pb-10 sm:px-6 lg:mt-0 lg:px-0 lg:pb-0">
           <div className="mx-auto w-full max-w-[490px] rounded-[24px] border border-[#dcebe2] bg-white p-5 shadow-[0_14px_40px_rgba(15,81,50,0.08)] sm:p-7">
             <div className="mb-5">
               <h2 className="text-[20px] font-extrabold text-[#0f5132]">
-                {mode === 'login' ? 'تسجيل الدخول' : 'إنشاء حساب جديد'}
+                {mode === 'login' ? t.auth.loginMode : t.auth.registerMode}
               </h2>
               <p className="mt-0.5 text-[13px] text-[#5d786a]">
-                {role === 'consumer'
-                  ? 'اختر بوابة الأفراد لإدارة ضماناتك الشخصية وحقوقك كمستهلك.'
-                  : 'اختر بوابة الشركات لإصدار الضمانات الرقمية وإدارة مطالبات العملاء.'}
+                {role === 'consumer' ? t.auth.consumerDesc : t.auth.merchantDesc}
               </p>
             </div>
 
-            {/* Primary Account Type Switcher: أفراد / شركات */}
+            {/* Primary Account Type Switcher */}
             <div
               role="tablist"
-              aria-label="نوع الحساب"
+              aria-label={isEn ? 'Account type' : 'نوع الحساب'}
               className="mb-4 grid grid-cols-2 gap-1.5 rounded-2xl bg-[#e8f5ee] p-1.5"
             >
               <button
@@ -458,28 +534,28 @@ export function AuthPortalScreen({
                 role="tab"
                 aria-selected={role === 'consumer'}
                 onClick={() => switchRole('consumer')}
-                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-bold transition-all ${
+                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-[13.5px] font-bold transition-all ${
                   role === 'consumer'
                     ? 'bg-[#198754] text-white shadow-sm'
                     : 'text-[#0f5132] hover:bg-white/75'
                 }`}
               >
-                <User className="h-4 w-4" />
-                <span>أفراد (مستهلك)</span>
+                <User className="h-4 w-4 shrink-0" />
+                <span className="truncate">{isEn ? 'Individual' : 'أفراد (مستهلك)'}</span>
               </button>
               <button
                 type="button"
                 role="tab"
                 aria-selected={role === 'merchant'}
                 onClick={() => switchRole('merchant')}
-                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-[14px] font-bold transition-all ${
+                className={`flex min-h-[46px] items-center justify-center gap-2 rounded-xl px-3 text-[13.5px] font-bold transition-all ${
                   role === 'merchant'
                     ? 'bg-[#0f5132] text-white shadow-sm'
                     : 'text-[#0f5132] hover:bg-white/75'
                 }`}
               >
-                <Store className="h-4 w-4" />
-                <span>شركات (أعمال)</span>
+                <Store className="h-4 w-4 shrink-0" />
+                <span className="truncate">{isEn ? 'Business' : 'شركات (أعمال)'}</span>
               </button>
             </div>
 
@@ -494,7 +570,7 @@ export function AuthPortalScreen({
                     : 'border-transparent text-[#6c8276] hover:text-[#0f5132]'
                 }`}
               >
-                تسجيل الدخول
+                {t.auth.loginMode}
               </button>
               <button
                 type="button"
@@ -505,7 +581,7 @@ export function AuthPortalScreen({
                     : 'border-transparent text-[#6c8276] hover:text-[#0f5132]'
                 }`}
               >
-                {role === 'consumer' ? 'حساب فرد جديد' : 'تسجيل منشأة جديدة'}
+                {t.auth.registerMode}
               </button>
             </div>
 
@@ -527,7 +603,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>رقم الجوال أو البريد الإلكتروني</span>
+                      <span>{isEn ? 'Mobile number or email' : 'رقم الجوال أو البريد الإلكتروني'}</span>
                     </label>
                     <input
                       id="auth-consumer-identifier"
@@ -535,8 +611,8 @@ export function AuthPortalScreen({
                       dir="ltr"
                       value={consumerIdentifier}
                       onChange={(e) => setConsumerIdentifier(e.target.value)}
-                      placeholder="0501234567 أو name@email.com"
-                      className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                      placeholder={isEn ? '0501234567 or name@email.com' : '0501234567 أو name@email.com'}
+                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>
                 </>
@@ -550,14 +626,14 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <User className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>الاسم الكامل</span>
+                      <span>{t.auth.fullName}</span>
                     </label>
                     <input
                       id="auth-consumer-name"
                       type="text"
                       value={consumerName}
                       onChange={(e) => setConsumerName(e.target.value)}
-                      placeholder="مثال: محمد السعيد"
+                      placeholder={isEn ? 'e.g. Mohammed Al-Saeed' : 'مثال: محمد السعيد'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -568,7 +644,7 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>رقم الجوال</span>
+                        <span>{t.auth.phone}</span>
                       </label>
                       <input
                         id="auth-consumer-phone"
@@ -577,7 +653,7 @@ export function AuthPortalScreen({
                         value={consumerPhone}
                         onChange={(e) => setConsumerPhone(e.target.value)}
                         placeholder="0501234567"
-                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
                     <div>
@@ -586,7 +662,7 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <MapPin className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>المدينة</span>
+                        <span>{t.auth.city}</span>
                       </label>
                       <select
                         id="auth-consumer-city"
@@ -595,8 +671,8 @@ export function AuthPortalScreen({
                         className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                       >
                         {SAUDI_CITIES.map((city) => (
-                          <option key={city} value={city}>
-                            {city}
+                          <option key={city.ar} value={city.ar}>
+                            {isEn ? city.en : city.ar}
                           </option>
                         ))}
                       </select>
@@ -608,7 +684,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Mail className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>البريد الإلكتروني (اختياري)</span>
+                      <span>{isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}</span>
                     </label>
                     <input
                       id="auth-consumer-email"
@@ -617,7 +693,7 @@ export function AuthPortalScreen({
                       value={consumerEmail}
                       onChange={(e) => setConsumerEmail(e.target.value)}
                       placeholder="name@email.com"
-                      className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>
                 </>
@@ -631,7 +707,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Building2 className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>رقم السجل التجاري أو البريد الرسمي</span>
+                      <span>{isEn ? 'CR Number or Official Email' : 'رقم السجل التجاري أو البريد الرسمي'}</span>
                     </label>
                     <input
                       id="auth-merchant-identifier"
@@ -640,7 +716,7 @@ export function AuthPortalScreen({
                       value={merchantIdentifier}
                       onChange={(e) => setMerchantIdentifier(e.target.value)}
                       placeholder="4031000000"
-                      className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>
                   <div>
@@ -649,14 +725,14 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Store className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>اسم المنشأة / المتجر</span>
+                      <span>{t.auth.companyName}</span>
                     </label>
                     <input
                       id="auth-merchant-name-login"
                       type="text"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      placeholder="مثال: متجر النخبة للإلكترونيات"
+                      placeholder={isEn ? 'e.g. Elite Electronics Store' : 'مثال: متجر النخبة للإلكترونيات'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -671,14 +747,14 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Store className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>اسم الشركة / المنشأة</span>
+                      <span>{t.auth.companyName}</span>
                     </label>
                     <input
                       id="auth-merchant-name"
                       type="text"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      placeholder="مثال: شركة النخبة للإلكترونيات"
+                      placeholder={isEn ? 'e.g. Elite Electronics' : 'مثال: شركة النخبة للإلكترونيات'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -689,7 +765,7 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <Building2 className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>رقم السجل التجاري</span>
+                        <span>{t.auth.crNumber}</span>
                       </label>
                       <input
                         id="auth-merchant-cr"
@@ -698,7 +774,7 @@ export function AuthPortalScreen({
                         value={merchantCR}
                         onChange={(e) => setMerchantCR(e.target.value)}
                         placeholder="4031000000"
-                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
                     <div>
@@ -707,7 +783,7 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>هاتف المنشأة</span>
+                        <span>{t.auth.phone}</span>
                       </label>
                       <input
                         id="auth-merchant-phone"
@@ -716,7 +792,7 @@ export function AuthPortalScreen({
                         value={merchantPhone}
                         onChange={(e) => setMerchantPhone(e.target.value)}
                         placeholder="0114002200"
-                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
                   </div>
@@ -727,14 +803,14 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <MapPin className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>الفرع / المدينة</span>
+                        <span>{t.auth.branch}</span>
                       </label>
                       <input
                         id="auth-merchant-branch"
                         type="text"
                         value={merchantBranch}
                         onChange={(e) => setMerchantBranch(e.target.value)}
-                        placeholder="الرياض — طريق الملك فهد"
+                        placeholder={isEn ? 'Riyadh — King Fahd Rd' : 'الرياض — طريق الملك فهد'}
                         className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                       />
                     </div>
@@ -744,7 +820,7 @@ export function AuthPortalScreen({
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
                         <Mail className="h-3.5 w-3.5 text-[#198754]" />
-                        <span>البريد الرسمي</span>
+                        <span>{t.auth.email}</span>
                       </label>
                       <input
                         id="auth-merchant-email"
@@ -753,7 +829,7 @@ export function AuthPortalScreen({
                         value={merchantEmail}
                         onChange={(e) => setMerchantEmail(e.target.value)}
                         placeholder="info@company.sa"
-                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
                   </div>
@@ -769,7 +845,11 @@ export function AuthPortalScreen({
                   <span className="flex items-center gap-1.5">
                     <KeyRound className="h-3.5 w-3.5 text-[#198754]" />
                     <span>
-                      {mode === 'login' ? 'كلمة المرور (اختيارية للدخول السريع)' : 'كلمة المرور'}
+                      {mode === 'login'
+                        ? isEn
+                          ? 'Password (optional for quick demo login)'
+                          : 'كلمة المرور (اختيارية للدخول السريع)'
+                        : t.auth.password}
                     </span>
                   </span>
                 </label>
@@ -781,13 +861,21 @@ export function AuthPortalScreen({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••"
-                    className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] pr-3.5 pl-11 text-right font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                    className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] ps-3.5 pe-11 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                    className="absolute top-1/2 left-2.5 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#5d786a] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
+                    aria-label={
+                      showPassword
+                        ? isEn
+                          ? 'Hide password'
+                          : 'إخفاء كلمة المرور'
+                        : isEn
+                          ? 'Show password'
+                          : 'إظهار كلمة المرور'
+                    }
+                    className="absolute top-1/2 end-2.5 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#5d786a] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -802,7 +890,7 @@ export function AuthPortalScreen({
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-4 w-4 rounded border-[#b9d8c6] accent-[#198754]"
                   />
-                  <span>تذكّر تسجيل دخولي على هذا الجهاز</span>
+                  <span>{t.auth.rememberMe}</span>
                 </label>
               )}
 
@@ -820,39 +908,31 @@ export function AuthPortalScreen({
                 ) : (
                   <Store className="h-4.5 w-4.5" />
                 )}
-                <span>
-                  {role === 'consumer'
-                    ? mode === 'login'
-                      ? 'دخول الأفراد'
-                      : 'إنشاء حساب فرد'
-                    : mode === 'login'
-                      ? 'دخول بوابة الشركات'
-                      : 'تسجيل الشركة'}
-                </span>
+                <span>{mode === 'login' ? t.auth.submitLogin : t.auth.submitRegister}</span>
               </button>
             </form>
 
             {/* Quick demo / guest actions */}
             <div className="mt-5 space-y-2.5 border-t border-[#e8f2ec] pt-4">
               <p className="text-center text-[11.5px] font-semibold text-[#6c8276]">
-                وصول سريع للتجربة
+                {t.auth.securityNote}
               </p>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <button
                   type="button"
                   onClick={handleQuickDemoConsumer}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
                 >
-                  <CheckCircle2 className="h-4 w-4 text-[#198754]" />
-                  <span>تجربة حساب فرد</span>
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#198754]" />
+                  <span>{t.auth.demoConsumer}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleQuickDemoMerchant}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
                 >
-                  <Building2 className="h-4 w-4 text-[#0f5132]" />
-                  <span>تجربة حساب شركة</span>
+                  <Building2 className="h-4 w-4 shrink-0 text-[#0f5132]" />
+                  <span>{t.auth.demoMerchant}</span>
                 </button>
               </div>
               <button
@@ -860,13 +940,62 @@ export function AuthPortalScreen({
                 onClick={onContinueAsGuest}
                 className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-bold text-[#5d786a] transition-colors hover:bg-[#f4faf6] hover:text-[#0f5132]"
               >
-                <span>متابعة التصفح كزائر</span>
-                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>{t.auth.guestBrowse}</span>
+                <ArrowLeft className={`h-3.5 w-3.5 ${isEn ? 'rotate-180' : ''}`} />
               </button>
             </div>
           </div>
         </section>
       </div>
+
+      {promoModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEn ? 'Damani Smart Promo Video' : 'الفيديو التعريفي لتطبيق ضماني الذكي'}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062215]/80 p-4 backdrop-blur-xs"
+          onClick={() => setPromoModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-[920px] overflow-hidden rounded-2xl border border-white/15 bg-[#0f5132] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-white sm:px-5">
+              <div className="flex items-center gap-2">
+                <PlayCircle className="h-5 w-5 text-[#8fe4b8]" />
+                <span className="text-[14.5px] font-extrabold">
+                  {t.nav.promo} — {t.brandName}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPromoModalOpen(false)}
+                aria-label={t.nav.close}
+                className="grid h-9 w-9 place-items-center rounded-xl bg-white/10 text-white transition-colors hover:bg-white/20"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="aspect-video w-full bg-black">
+              <video
+                controls
+                autoPlay
+                playsInline
+                poster={PROMO_POSTER_URL}
+                className="h-full w-full object-contain"
+              >
+                <source src={PROMO_VIDEO_URL} type="video/mp4" />
+                <track
+                  kind="captions"
+                  src={PROMO_VTT_URL}
+                  srcLang="ar"
+                  label={isEn ? 'Arabic Captions' : 'الترجمة العربية'}
+                />
+              </video>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

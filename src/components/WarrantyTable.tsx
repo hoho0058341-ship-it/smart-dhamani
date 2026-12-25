@@ -1,11 +1,18 @@
-import { AlertTriangle, BadgeCheck, CheckCircle2, Eye, FilePlus2, Pencil, XCircle } from 'lucide-react';
-import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import {
-  formatArabicDate,
-  formatRemainingText,
-  formatSAR,
-} from '../utils/warrantyLogic';
+  AlertTriangle,
+  ArrowLeftRight,
+  BadgeCheck,
+  CheckCircle2,
+  Eye,
+  FilePlus2,
+  Pencil,
+  ShieldAlert,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react';
+import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { ProductThumbnail } from './CategoryIcon';
+import { useLanguage } from '../i18n';
 
 interface WarrantyTableProps {
   items: Array<{ warranty: Warranty; status: WarrantyStatusInfo }>;
@@ -20,18 +27,30 @@ export function WarrantyTable({
   onEdit,
   onStartClaim,
 }: WarrantyTableProps) {
+  const {
+    t,
+    lang,
+    formatDate,
+    formatRemaining,
+    formatSAR,
+    formatCategory,
+    formatWarrantyStatus,
+    formatInvoiceStatus,
+  } = useLanguage();
+  const isEn = lang === 'en';
+
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[780px] border-collapse text-right text-[13px]">
+      <table className="w-full min-w-[820px] border-collapse text-start text-[13px]">
         <thead>
           <tr className="border-b border-[#dcebe2] bg-[#f7fbf8] text-[12px] font-semibold text-[#5d786a]">
-            <th className="py-3 pr-5 pl-3 font-semibold">المنتج</th>
-            <th className="px-3 py-3 font-semibold">المتجر</th>
-            <th className="px-3 py-3 font-semibold">رقم الفاتورة</th>
-            <th className="px-3 py-3 font-semibold">تاريخ الانتهاء</th>
-            <th className="px-3 py-3 font-semibold">الحالة</th>
-            <th className="px-3 py-3 font-semibold">القيمة</th>
-            <th className="py-3 pl-5 pr-3 text-left font-semibold">إجراءات</th>
+            <th className="py-3 ps-5 pe-3 font-semibold">{isEn ? 'Product' : 'المنتج'}</th>
+            <th className="px-3 py-3 font-semibold">{isEn ? 'Store' : 'المتجر'}</th>
+            <th className="px-3 py-3 font-semibold">{t.warranties.invoiceNo}</th>
+            <th className="px-3 py-3 font-semibold">{t.warranties.expiryDate}</th>
+            <th className="px-3 py-3 font-semibold">{isEn ? 'Status' : 'الحالة'}</th>
+            <th className="px-3 py-3 font-semibold">{t.warranties.price}</th>
+            <th className="py-3 ps-3 pe-5 text-end font-semibold">{isEn ? 'Actions' : 'إجراءات'}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-[#e8f2ec]">
@@ -48,14 +67,16 @@ export function WarrantyTable({
                 : status.key === 'warning'
                   ? 'text-[#a5560e]'
                   : 'text-[#c84b4b]';
+            const isSuspicious = warranty.verificationStatus === 'warning';
+            const lifecycle = warranty.invoiceStatus;
 
             return (
               <tr key={warranty.id} className="transition-colors hover:bg-[#f7fbf8]">
-                <td className="py-3 pr-5 pl-3">
+                <td className="py-3 ps-5 pe-3">
                   <button
                     type="button"
                     onClick={() => onOpenDetails(warranty)}
-                    className="flex items-center gap-3 text-right"
+                    className="flex items-center gap-3 text-start"
                   >
                     <ProductThumbnail
                       warranty={warranty}
@@ -67,7 +88,31 @@ export function WarrantyTable({
                         {warranty.product}
                       </span>
                       <span className="block text-[11px] text-[#5d786a]">
-                        {warranty.brand} · {warranty.category}
+                        {warranty.brand} · {formatCategory(warranty.category)}
+                      </span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1">
+                        {isSuspicious ? (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#fceeee] px-1.5 py-0.5 text-[10px] font-bold text-[#b42318]">
+                            <ShieldAlert className="h-3 w-3" />
+                            <span>{t.verification.warningShort}</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5132]">
+                            <ShieldCheck className="h-3 w-3 text-[#198754]" />
+                            <span>{t.verification.verified}</span>
+                          </span>
+                        )}
+                        {warranty.transferred && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5132]">
+                            <ArrowLeftRight className="h-2.5 w-2.5" />
+                            <span>{t.transfer.badgeTransferred}</span>
+                          </span>
+                        )}
+                        {lifecycle && lifecycle !== 'valid' && (
+                          <span className="rounded bg-[#fff4e6] px-1.5 py-0.5 text-[10px] font-bold text-[#a5560e]">
+                            {formatInvoiceStatus(lifecycle)}
+                          </span>
+                        )}
                       </span>
                     </span>
                   </button>
@@ -76,37 +121,43 @@ export function WarrantyTable({
                   <span className="inline-flex items-center gap-1">
                     <span>{warranty.store}</span>
                     {warranty.verifiedStore && (
-                      <BadgeCheck className="h-4 w-4 shrink-0 text-[#198754]" aria-label="متجر معتمد" />
+                      <BadgeCheck
+                        className="h-4 w-4 shrink-0 text-[#198754]"
+                        aria-label={t.warranties.verifiedStoreBadge}
+                      />
                     )}
                   </span>
                 </td>
-                <td className="px-3 py-3 text-right font-mono text-[12px] text-[#3f5c4d] whitespace-nowrap" dir="ltr">
+                <td
+                  className="px-3 py-3 text-start font-mono text-[12px] text-[#3f5c4d] whitespace-nowrap"
+                  dir="ltr"
+                >
                   {warranty.invoice || '—'}
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
                   <span className="block font-medium tabular-nums text-[#0f2e20]">
-                    {formatArabicDate(status.endDate)}
+                    {formatDate(status.endDate)}
                   </span>
                   <span className="block text-[11px] tabular-nums text-[#5d786a]">
-                    {formatRemainingText(status)}
+                    {formatRemaining(status)}
                   </span>
                 </td>
                 <td className="px-3 py-3 whitespace-nowrap">
                   <span className={`inline-flex items-center gap-1.5 font-semibold ${colorClass}`}>
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{status.label}</span>
+                    <span>{formatWarrantyStatus(status.key)}</span>
                   </span>
                 </td>
                 <td className="px-3 py-3 font-semibold tabular-nums text-[#0f2e20] whitespace-nowrap">
                   {formatSAR(warranty.price)}
                 </td>
-                <td className="py-3 pl-5 pr-3">
+                <td className="py-3 ps-3 pe-5">
                   <div className="flex items-center justify-end gap-1">
                     <button
                       type="button"
                       onClick={() => onOpenDetails(warranty)}
-                      aria-label={`عرض تفاصيل ${warranty.product}`}
-                      title="عرض التفاصيل"
+                      aria-label={`${t.warranties.viewDetails} ${warranty.product}`}
+                      title={t.warranties.viewDetails}
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
                     >
                       <Eye className="h-4 w-4" />
@@ -114,8 +165,8 @@ export function WarrantyTable({
                     <button
                       type="button"
                       onClick={() => onEdit(warranty)}
-                      aria-label={`تعديل ${warranty.product}`}
-                      title="تعديل"
+                      aria-label={`${t.nav.edit} ${warranty.product}`}
+                      title={t.nav.edit}
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
                     >
                       <Pencil className="h-4 w-4" />
@@ -123,8 +174,8 @@ export function WarrantyTable({
                     <button
                       type="button"
                       onClick={() => onStartClaim(warranty)}
-                      aria-label={`إنشاء مطالبة لـ ${warranty.product}`}
-                      title="إنشاء مطالبة"
+                      aria-label={`${t.warranties.createClaim} ${warranty.product}`}
+                      title={t.warranties.createClaim}
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#198754] hover:bg-[#e8f5ee]"
                     >
                       <FilePlus2 className="h-4 w-4" />

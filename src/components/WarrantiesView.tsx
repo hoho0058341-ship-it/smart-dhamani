@@ -1,4 +1,13 @@
-import { ChevronDown, Download, LayoutGrid, List, Search, ShieldCheck, X } from 'lucide-react';
+import {
+  ArrowLeftRight,
+  ChevronDown,
+  Download,
+  LayoutGrid,
+  List,
+  Search,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 import type {
   ViewMode,
   Warranty,
@@ -10,6 +19,7 @@ import type {
 import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
 import { WarrantyTable } from './WarrantyTable';
+import { useLanguage } from '../i18n';
 
 interface WarrantiesViewProps {
   items: Array<{ warranty: Warranty; status: WarrantyStatusInfo }>;
@@ -26,6 +36,7 @@ interface WarrantiesViewProps {
   onViewModeChange: (value: ViewMode) => void;
   onResetFilters: () => void;
   onExportCSV: () => void;
+  onOpenRedeemTransfer: () => void;
   onOpenDetails: (warranty: Warranty) => void;
   onEdit: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
@@ -47,16 +58,19 @@ export function WarrantiesView({
   onViewModeChange,
   onResetFilters,
   onExportCSV,
+  onOpenRedeemTransfer,
   onOpenDetails,
   onEdit,
   onStartClaim,
   onAddNew,
 }: WarrantiesViewProps) {
+  const { t, lang, formatCategory } = useLanguage();
+
   const statusTabs: Array<{ id: WarrantyStatusKey | 'all'; label: string; count: number }> = [
-    { id: 'all', label: 'الكل', count: counts.all },
-    { id: 'active', label: 'نشط', count: counts.active },
-    { id: 'warning', label: 'ينتهي قريباً', count: counts.warning },
-    { id: 'expired', label: 'منتهي', count: counts.expired },
+    { id: 'all', label: lang === 'ar' ? 'الكل' : 'All', count: counts.all },
+    { id: 'active', label: t.warrantyStatus.active, count: counts.active },
+    { id: 'warning', label: t.warrantyStatus.warning, count: counts.warning },
+    { id: 'expired', label: t.warrantyStatus.expired, count: counts.expired },
   ];
 
   const hasFilters = query.trim() !== '' || statusFilter !== 'all' || categoryFilter !== 'all';
@@ -67,7 +81,6 @@ export function WarrantiesView({
         <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
           <div
             role="tablist"
-            aria-label="تصفية حسب حالة الضمان"
             className="inline-flex w-full overflow-x-auto rounded-xl bg-[#e8f5ee] p-1 sm:w-auto"
           >
             {statusTabs.map((tab) => {
@@ -94,23 +107,22 @@ export function WarrantiesView({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1 sm:w-[235px] sm:flex-initial">
-              <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
               <input
                 type="search"
                 value={query}
                 onChange={(e) => onQueryChange(e.target.value)}
-                placeholder="ابحث بالمنتج، المتجر، الفاتورة..."
-                aria-label="ابحث في الضمانات"
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] pr-9 pl-8 text-[13px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
+                placeholder={t.warranties.searchPlaceholder}
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 ps-9 pe-8 text-[13px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
               />
               {query && (
                 <button
                   type="button"
                   onClick={() => onQueryChange('')}
-                  aria-label="مسح البحث"
-                  className="absolute top-1/2 left-2.5 -translate-y-1/2 text-[#5d786a] hover:text-[#0f5132]"
+                  aria-label={t.nav.close}
+                  className="absolute top-1/2 end-2.5 -translate-y-1/2 text-[#5d786a] hover:text-[#0f5132]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -121,40 +133,37 @@ export function WarrantiesView({
               <select
                 value={categoryFilter}
                 onChange={(e) => onCategoryFilterChange(e.target.value as WarrantyCategory | 'all')}
-                aria-label="تصفية حسب التصنيف"
-                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white pl-8 pr-3 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
               >
-                <option value="all">جميع التصنيفات</option>
+                <option value="all">{t.warranties.allCategories}</option>
                 {WARRANTY_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
-                    {cat}
+                    {formatCategory(cat)}
                   </option>
                 ))}
               </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
+              <ChevronDown className="pointer-events-none absolute top-1/2 end-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
             </div>
 
             <div className="relative">
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as WarrantySortKey)}
-                aria-label="ترتيب الضمانات"
-                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white pl-8 pr-3 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
               >
-                <option value="expiry_asc">الأقرب انتهاءً</option>
-                <option value="purchase_desc">الأحدث شراءً</option>
-                <option value="price_desc">الأعلى قيمةً</option>
-                <option value="name_asc">الاسم (أ-ي)</option>
+                <option value="expiry_asc">{t.warranties.sortExpiry}</option>
+                <option value="purchase_desc">{t.warranties.sortPurchase}</option>
+                <option value="price_desc">{t.warranties.sortPrice}</option>
+                <option value="name_asc">{t.warranties.sortName}</option>
               </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
+              <ChevronDown className="pointer-events-none absolute top-1/2 end-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
             </div>
 
             <div className="inline-flex min-h-[44px] items-center rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-1">
               <button
                 type="button"
                 onClick={() => onViewModeChange('grid')}
-                aria-label="عرض شبكي"
-                aria-pressed={viewMode === 'grid'}
+                aria-label={t.warranties.gridView}
                 className={`grid h-8 w-9 place-items-center rounded-lg transition-colors ${
                   viewMode === 'grid'
                     ? 'bg-white text-[#0f5132] shadow-xs'
@@ -166,8 +175,7 @@ export function WarrantiesView({
               <button
                 type="button"
                 onClick={() => onViewModeChange('table')}
-                aria-label="عرض جدولي"
-                aria-pressed={viewMode === 'table'}
+                aria-label={t.warranties.tableView}
                 className={`grid h-8 w-9 place-items-center rounded-lg transition-colors ${
                   viewMode === 'table'
                     ? 'bg-white text-[#0f5132] shadow-xs'
@@ -180,11 +188,20 @@ export function WarrantiesView({
 
             <button
               type="button"
+              onClick={onOpenRedeemTransfer}
+              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d6eddf]"
+            >
+              <ArrowLeftRight className="h-4 w-4 text-[#198754]" />
+              <span>{t.transfer.claimButton}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onExportCSV}
               className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
             >
               <Download className="h-4 w-4 text-[#198754]" />
-              <span>تصدير CSV</span>
+              <span>{t.warranties.exportCSV}</span>
             </button>
           </div>
         </div>
@@ -193,14 +210,7 @@ export function WarrantiesView({
       {items.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
           <ShieldCheck className="mb-3 h-10 w-10 text-[#8aa998]" />
-          <h3 className="text-[15px] font-semibold text-[#0f5132]">
-            {hasFilters ? 'لا توجد نتائج مطابقة لخيارات البحث' : 'لا توجد ضمانات بعد'}
-          </h3>
-          <p className="mt-1 max-w-sm text-[13px] text-[#5d786a]">
-            {hasFilters
-              ? 'جرّب تعديل كلمة البحث أو إعادة تعيين الفلاتر لعرض جميع الضمانات.'
-              : 'أضف أول جهاز أو فاتورة لتنظيم جميع ضماناتك في مكان واحد.'}
-          </p>
+          <h3 className="text-[15px] font-semibold text-[#0f5132]">{t.warranties.noResults}</h3>
           <div className="mt-5 flex items-center gap-2.5">
             {hasFilters && (
               <button
@@ -208,7 +218,7 @@ export function WarrantiesView({
                 onClick={onResetFilters}
                 className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
               >
-                إعادة تعيين الفلاتر
+                {lang === 'ar' ? 'إعادة تعيين الفلاتر' : 'Reset Filters'}
               </button>
             )}
             <button
@@ -216,7 +226,7 @@ export function WarrantiesView({
               onClick={onAddNew}
               className="min-h-[44px] rounded-xl bg-[#198754] px-5 text-[13px] font-semibold text-white hover:bg-[#146c43]"
             >
-              إضافة ضمان
+              {t.nav.add}
             </button>
           </div>
         </div>

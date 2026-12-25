@@ -19,6 +19,7 @@ export type NavView =
   | 'claims'
   | 'offers'
   | 'rights'
+  | 'promo'
   | 'settings';
 
 export type PortalRole = 'consumer' | 'merchant';
@@ -119,6 +120,56 @@ export interface ReceiptAttachment extends ReceiptMeta {
   dataUrl: string;
 }
 
+export type InvoiceLifecycleStatus = 'valid' | 'replaced' | 'refunded';
+
+export type InvoiceVerificationStatus = 'verified' | 'warning';
+
+export type ServiceRecordStatus = 'in_repair' | 'repaired' | 'replaced';
+
+export interface ServiceRecord {
+  id: string;
+  date: string; // YYYY-MM-DD
+  faultDescription: string;
+  faultTag?: string;
+  status: ServiceRecordStatus;
+  notes?: string;
+  createdAt: string;
+}
+
+export interface TransferHistoryEntry {
+  id: string;
+  fromOwner: string;
+  toOwner: string;
+  toPhone?: string;
+  transferCode: string;
+  transferredAt: string; // ISO string
+  originalInvoiceFingerprint: string;
+}
+
+export interface PendingTransferRecord {
+  code: string;
+  warrantyId: string;
+  warrantySnapshot: Warranty;
+  fromOwner: string;
+  originalInvoiceFingerprint: string;
+  createdAt: string;
+  expiresAt: string;
+  claimed?: boolean;
+  claimedBy?: string;
+  claimedAt?: string;
+}
+
+export interface SecurityAlertEvent {
+  id: string;
+  kind: 'duplicate_invoice' | 'duplicate_serial' | 'suspicious_invoice' | 'repeated_fault';
+  store?: string;
+  invoice?: string;
+  vatNumber?: string;
+  serialNumber?: string;
+  message: string;
+  createdAt: string;
+}
+
 export interface Warranty {
   id: string;
   product: string;
@@ -148,6 +199,42 @@ export interface Warranty {
   merchantCR?: string;
   /** True when issued digitally from the business portal */
   issuedByMerchant?: boolean;
+  /** Delivery status for merchant-to-consumer direct warranty linking */
+  deliveryStatus?: 'delivered' | 'pending_claim' | 'claimed_via_qr';
+  /** Temporary backup claim code shown to merchant for crowded cashier QR pickup */
+  claimCode?: string;
+  /** Expiration ISO timestamp for the backup claim QR */
+  claimExpiresAt?: string;
+  /** Optional consumer account ID matched from scanned Consumer QR */
+  issuedToAccountId?: string;
+  /** ISO timestamp when pending warranty was delivered or claimed */
+  claimedAt?: string;
+  /** Optional 15-digit VAT number from ZATCA QR or manual entry */
+  vatNumber?: string;
+  /** Optional invoice timestamp (ISO/time string) */
+  invoiceTime?: string;
+  /** Optional VAT amount string */
+  vatAmount?: string;
+  /** True when ZATCA Phase 2 digital signature/hash TLV tags (6-9) are present */
+  zatcaSignaturePresent?: boolean;
+  /** Invoice verification classification */
+  verificationStatus?: InvoiceVerificationStatus;
+  /** Specific verification issues if flagged as warning */
+  verificationIssues?: string[];
+  /** Unique fingerprint key (VAT|Invoice|Date) for duplicate invoice detection */
+  invoiceFingerprint?: string;
+  /** Invoice lifecycle status controlled by merchant portal */
+  invoiceStatus?: InvoiceLifecycleStatus;
+  /** Certified maintenance & repair log */
+  serviceHistory?: ServiceRecord[];
+  /** Active transfer code if pending ownership transfer */
+  pendingTransferCode?: string;
+  /** Expiry ISO timestamp for pending transfer code */
+  pendingTransferExpiresAt?: string;
+  /** True if warranty has been transferred to a new owner */
+  transferred?: boolean;
+  /** Full ownership transfer trail preserving original invoice integrity */
+  transferHistory?: TransferHistoryEntry[];
   createdAt: string;
 }
 
@@ -219,6 +306,7 @@ export interface WarrantyFormValues {
   store: string;
   branch: string;
   invoice: string;
+  vatNumber: string;
   serialNumber: string;
   storePhone: string;
   purchase: string;
@@ -228,6 +316,11 @@ export interface WarrantyFormValues {
   notes: string;
   returnReminderEnabled: boolean;
   verifiedStore?: boolean;
+  verificationStatus?: InvoiceVerificationStatus;
+  verificationIssues?: string[];
+  zatcaSignaturePresent?: boolean;
+  vatAmount?: string;
+  invoiceTime?: string;
   receipt?: ReceiptAttachment;
   receiptMeta?: ReceiptMeta;
   imageUrl?: string;
@@ -256,4 +349,22 @@ export interface AppBackupData {
   profile: UserProfile;
   warranties: Warranty[];
   claims: Claim[];
+}
+
+export type MinistryViolationType =
+  | 'suspicious_invoice'
+  | 'duplicate_invoice'
+  | 'repeated_fault'
+  | 'warranty_refusal'
+  | 'other';
+
+export interface MinistryReportContext {
+  store: string;
+  product?: string;
+  vatNumber?: string;
+  invoice?: string;
+  serialNumber?: string;
+  purchaseDate?: string;
+  violationType: MinistryViolationType;
+  details?: string;
 }
