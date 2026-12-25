@@ -485,7 +485,7 @@ export function DashboardView({
           ) : (
             <ul className="mt-4 divide-y divide-[#e8f2ec]">
               {recentClaims.slice(0, 4).map((claim) => {
-                const st = CLAIM_STATUS_META[claim.status];
+                const st = CLAIM_STATUS_META[claim.status] ?? CLAIM_STATUS_META.under_review;
                 return (
                   <li key={claim.id} className="flex items-start justify-between gap-4 py-3.5 first:pt-2 last:pb-1">
                     <div className="min-w-0">

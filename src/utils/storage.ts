@@ -44,7 +44,31 @@ export function loadWarranties(): Warranty[] {
       localStorage.getItem('dhamani-warranties-v2');
     if (!raw) return createSeedWarranties();
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : createSeedWarranties();
+    if (!Array.isArray(parsed)) return createSeedWarranties();
+    return parsed
+      .filter((w): w is Record<string, unknown> => Boolean(w && typeof w === 'object'))
+      .map((w, idx) => ({
+        ...(w as unknown as Warranty),
+        id: typeof w.id === 'string' && w.id ? w.id : `legacy-w-${idx}`,
+        product: typeof w.product === 'string' ? w.product : '',
+        brand: typeof w.brand === 'string' ? w.brand : '',
+        store: typeof w.store === 'string' ? w.store : '',
+        invoice: typeof w.invoice === 'string' ? w.invoice : '',
+        purchase: typeof w.purchase === 'string' && w.purchase ? w.purchase : '2026-01-01',
+        months:
+          typeof w.months === 'number' && Number.isFinite(w.months) && w.months > 0
+            ? w.months
+            : Number(w.months) > 0
+              ? Number(w.months)
+              : 12,
+        price: typeof w.price === 'string' ? w.price : String(w.price ?? ''),
+        category:
+          typeof w.category === 'string' && w.category
+            ? (w.category as Warranty['category'])
+            : 'أخرى',
+        notes: typeof w.notes === 'string' ? w.notes : '',
+        createdAt: typeof w.createdAt === 'string' && w.createdAt ? w.createdAt : '2026-01-01',
+      }));
   } catch {
     return createSeedWarranties();
   }
@@ -78,7 +102,34 @@ export function loadClaims(): Claim[] {
       localStorage.getItem('dhamani-claims-v2');
     if (!raw) return createSeedClaims();
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : createSeedClaims();
+    if (!Array.isArray(parsed)) return createSeedClaims();
+    return parsed
+      .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+      .map((c, idx) => ({
+        ...(c as unknown as Claim),
+        id: typeof c.id === 'string' && c.id ? c.id : `legacy-c-${idx}`,
+        refNumber: typeof c.refNumber === 'string' ? c.refNumber : '',
+        warrantyId: typeof c.warrantyId === 'string' ? c.warrantyId : '',
+        warrantyProduct: typeof c.warrantyProduct === 'string' ? c.warrantyProduct : '',
+        warrantyBrand: typeof c.warrantyBrand === 'string' ? c.warrantyBrand : '',
+        store: typeof c.store === 'string' ? c.store : '',
+        invoice: typeof c.invoice === 'string' ? c.invoice : '',
+        type:
+          c.type === 'repair' || c.type === 'replacement' || c.type === 'refund'
+            ? c.type
+            : 'repair',
+        status:
+          c.status === 'under_review' ||
+          c.status === 'approved' ||
+          c.status === 'rejected' ||
+          c.status === 'completed'
+            ? c.status
+            : 'under_review',
+        issueDescription: typeof c.issueDescription === 'string' ? c.issueDescription : '',
+        contactPhone: typeof c.contactPhone === 'string' ? c.contactPhone : '',
+        createdAt: typeof c.createdAt === 'string' && c.createdAt ? c.createdAt : '2026-01-01',
+        updatedAt: typeof c.updatedAt === 'string' && c.updatedAt ? c.updatedAt : '2026-01-01',
+      }));
   } catch {
     return createSeedClaims();
   }

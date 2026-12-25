@@ -101,11 +101,19 @@ export function IncomingWarrantyModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
 
-  if (!open || warranties.length === 0) return null;
+  const safeWarranties = Array.isArray(warranties) ? warranties.filter(Boolean) : [];
+  if (!open || safeWarranties.length === 0) return null;
 
-  const safeIndex = Math.min(activeIndex, warranties.length - 1);
-  const warranty = warranties[safeIndex];
-  const status = getWarrantyStatus(warranty, warningThresholdDays);
+  const safeIndex = Math.min(Math.max(0, activeIndex), safeWarranties.length - 1);
+  const warranty = safeWarranties[safeIndex];
+  if (!warranty) return null;
+  const status = getWarrantyStatus(
+    {
+      purchase: typeof warranty.purchase === 'string' ? warranty.purchase : '',
+      months: Number(warranty.months) > 0 ? Number(warranty.months) : 12,
+    },
+    warningThresholdDays
+  );
   const BackIcon = isRTL ? ArrowRight : ArrowLeft;
   const PrevIcon = isRTL ? ChevronRight : ChevronLeft;
   const NextIcon = isRTL ? ChevronLeft : ChevronRight;

@@ -117,8 +117,8 @@ const CONSUMER_QR_PREFIX = 'DHM-USER:';
 const CLAIM_QR_PREFIX = 'DHM-CLAIM:';
 
 /** Normalize Saudi mobile numbers into a consistent comparable format (e.g. 0501234567). */
-export function normalizePhoneNumber(raw?: string): string {
-  if (!raw) return '';
+export function normalizePhoneNumber(raw?: string | null): string {
+  if (typeof raw !== 'string' || !raw) return '';
   let digits = raw.replace(/[^\d+]/g, '');
   if (digits.startsWith('+966')) digits = '0' + digits.slice(4);
   else if (digits.startsWith('00966')) digits = '0' + digits.slice(5);
@@ -556,18 +556,20 @@ export function rejectIncomingWarranty(warranty: Warranty, reason: string): Warr
   return {
     ...warranty,
     consumerAcceptanceStatus: 'rejected',
-    consumerRejectionReason: reason.trim() || 'غير مطابق للمواصفات',
+    consumerRejectionReason: String(reason ?? '').trim() || 'غير مطابق للمواصفات',
     consumerDecisionAt: new Date().toISOString(),
   };
 }
 
-export function isWarrantyPendingAcceptance(warranty: Warranty): boolean {
+export function isWarrantyPendingAcceptance(warranty?: Warranty | null): boolean {
+  if (!warranty || typeof warranty !== 'object') return false;
   return Boolean(
     warranty.issuedByMerchant && warranty.consumerAcceptanceStatus === 'pending_acceptance'
   );
 }
 
-export function isWarrantyRejectedByConsumer(warranty: Warranty): boolean {
+export function isWarrantyRejectedByConsumer(warranty?: Warranty | null): boolean {
+  if (!warranty || typeof warranty !== 'object') return false;
   return warranty.consumerAcceptanceStatus === 'rejected';
 }
 

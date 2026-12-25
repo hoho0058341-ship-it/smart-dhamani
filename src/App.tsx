@@ -529,7 +529,9 @@ export default function App() {
   const recentItems = useMemo(
     () =>
       [...activeWarrantiesWithStatus]
-        .sort((a, b) => b.warranty.purchase.localeCompare(a.warranty.purchase))
+        .sort((a, b) =>
+          String(b.warranty?.purchase ?? '').localeCompare(String(a.warranty?.purchase ?? ''))
+        )
         .slice(0, 3),
     [activeWarrantiesWithStatus]
   );
@@ -1638,7 +1640,8 @@ export default function App() {
       if (
         o.targetAudience === 'specific_phone' &&
         (!portalSession?.phone ||
-          o.targetPhone?.replace(/\s+/g, '') !== portalSession.phone.replace(/\s+/g, ''))
+          String(o.targetPhone ?? '').replace(/\s+/g, '') !==
+            String(portalSession?.phone ?? '').replace(/\s+/g, ''))
       ) {
         return false;
       }
@@ -2075,9 +2078,13 @@ export default function App() {
 
       <ConsumerQRModal
         isOpen={consumerQROpen}
-        fullName={portalSession.fullName || profile.name}
-        phone={portalSession.phone || profile.phone}
-        accountId={portalSession.phone ? `usr-${normalizePhoneNumber(portalSession.phone).slice(-6)}` : undefined}
+        fullName={portalSession?.fullName || profile.name}
+        phone={portalSession?.phone || profile.phone}
+        accountId={
+          portalSession?.phone
+            ? `usr-${normalizePhoneNumber(portalSession.phone).slice(-6)}`
+            : undefined
+        }
         onClose={() => setConsumerQROpen(false)}
         onNotify={(msg: string) => showToast(msg)}
       />

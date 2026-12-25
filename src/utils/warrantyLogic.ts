@@ -55,10 +55,14 @@ export const CLAIM_TYPE_LABELS: Record<ClaimTypeKey, string> = {
 
 const MS_PER_DAY = 86_400_000;
 
-export function parseISODateUTC(dateStr: string): Date {
-  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+export function parseISODateUTC(dateStr?: string | null): Date {
+  const safeStr = typeof dateStr === 'string' ? dateStr.trim() : '';
+  if (!safeStr) {
+    return new Date(Date.UTC(2026, 0, 1));
+  }
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(safeStr);
   if (!match) {
-    const fallback = new Date(dateStr);
+    const fallback = new Date(safeStr);
     if (Number.isNaN(fallback.getTime())) {
       return new Date(Date.UTC(2026, 0, 1));
     }
@@ -123,8 +127,13 @@ export function getWarrantyStatus(
       )
     : parseISODateUTC(getTodayISODate());
 
-  const start = parseISODateUTC(warranty.purchase);
-  const end = addMonthsClamped(warranty.purchase, warranty.months);
+  const safePurchase = typeof warranty?.purchase === 'string' ? warranty.purchase : '';
+  const safeMonths =
+    typeof warranty?.months === 'number' && Number.isFinite(warranty.months)
+      ? warranty.months
+      : Number(warranty?.months) || 12;
+  const start = parseISODateUTC(safePurchase);
+  const end = addMonthsClamped(safePurchase, safeMonths);
   const totalDays = Math.max(1, daysBetweenUTC(start, end));
   const rawRemain = daysBetweenUTC(nowUTC, end);
   const elapsedDays = Math.max(0, Math.min(totalDays, daysBetweenUTC(start, nowUTC)));
@@ -295,14 +304,14 @@ export function filterAndSortWarranties(
         return stA.remainDays - stB.remainDays;
       }
       case 'purchase_desc':
-        return parseISODateUTC(b.purchase).getTime() - parseISODateUTC(a.purchase).getTime();
+        return parseISODateUTC(b?.purchase).getTime() - parseISODateUTC(a?.purchase).getTime();
       case 'price_desc': {
-        const pA = Number.parseFloat(a.price) || 0;
-        const pB = Number.parseFloat(b.price) || 0;
+        const pA = Number.parseFloat(a?.price ?? '') || 0;
+        const pB = Number.parseFloat(b?.price ?? '') || 0;
         return pB - pA;
       }
       case 'name_asc':
-        return a.product.localeCompare(b.product, 'ar');
+        return (a?.product ?? '').localeCompare(b?.product ?? '', 'ar');
       default:
         return 0;
     }
