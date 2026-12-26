@@ -31,12 +31,12 @@ export function BottomNav({
       aria-label={t.nav.mainMenu}
       className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#dcebe2] bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_22px_rgba(15,81,50,0.08)] backdrop-blur-xs lg:hidden"
     >
-      <div className="mx-auto grid h-[68px] max-w-lg grid-cols-5 items-center px-1">
+      <div className="mx-auto grid h-[68px] max-w-lg grid-cols-5 items-center gap-0.5 px-1.5">
         <button
           type="button"
           onClick={() => onNavigate('dashboard')}
           aria-current={isDashboard ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10.5px] font-bold transition-colors ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
             isDashboard ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
           }`}
         >
@@ -51,7 +51,7 @@ export function BottomNav({
           type="button"
           onClick={() => onNavigate('warranties')}
           aria-current={isWarranties ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10.5px] font-bold transition-colors ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
             isWarranties ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
           }`}
         >
@@ -62,32 +62,27 @@ export function BottomNav({
           <span className="whitespace-nowrap">{lang === 'ar' ? 'ضماناتي' : 'Warranties'}</span>
         </button>
 
-        <div className="flex flex-col items-center justify-center">
-          <button
-            type="button"
-            onClick={() => onNavigate('scan')}
-            aria-label={t.nav.scan}
-            aria-current={isScan ? 'page' : undefined}
-            className={`-mt-7 grid h-[58px] w-[58px] place-items-center rounded-full border-4 border-white bg-[#198754] text-white shadow-[0_6px_18px_rgba(25,135,84,0.42)] transition-transform hover:bg-[#146c43] active:scale-95 ${
-              isScan ? 'bg-[#0f5132] ring-2 ring-[#198754]/40' : ''
-            }`}
-          >
-            <ScanLine className="h-[26px] w-[26px]" strokeWidth={2.2} />
-          </button>
-          <span
-            className={`mt-0.5 text-[10px] font-bold ${
-              isScan ? 'text-[#0f5132]' : 'text-[#3f5c4d]'
-            }`}
-          >
-            {lang === 'ar' ? 'المسح' : 'Scan'}
-          </span>
-        </div>
+        <button
+          type="button"
+          onClick={() => onNavigate('scan')}
+          aria-label={t.nav.scan}
+          aria-current={isScan ? 'page' : undefined}
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-colors min-[400px]:text-[11px] ${
+            isScan ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+          }`}
+        >
+          <ScanLine
+            className={`h-[21px] w-[21px] ${isScan ? 'text-[#198754]' : ''}`}
+            strokeWidth={isScan ? 2.3 : 1.9}
+          />
+          <span className="whitespace-nowrap">{lang === 'ar' ? 'المسح' : 'Scan'}</span>
+        </button>
 
         <button
           type="button"
           onClick={() => onNavigate('claims')}
           aria-current={isClaims ? 'page' : undefined}
-          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10.5px] font-bold transition-colors ${
+          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
             isClaims ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
           }`}
         >
@@ -107,7 +102,7 @@ export function BottomNav({
           type="button"
           onClick={() => onNavigate('rights')}
           aria-current={isRights ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10.5px] font-bold transition-colors ${
+          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
             isRights ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
           }`}
         >

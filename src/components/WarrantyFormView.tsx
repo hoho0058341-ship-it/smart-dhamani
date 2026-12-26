@@ -326,7 +326,7 @@ export function WarrantyFormView({
               dir="ltr"
               value={values.vatNumber || ''}
               onChange={(e) => setField('vatNumber', e.target.value)}
-              placeholder="300000000000003"
+              placeholder="3xxxxxxxxxxxxxx"
               className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#198754]`}
             />
           </div>

@@ -96,8 +96,11 @@ export async function registerPushNotifications(
     if (permission !== 'granted') return false;
     const { getMessaging, getToken, onMessage, isSupported } = await import('firebase/messaging');
     if (!(await isSupported())) return false;
+    // Dedicated scope: registering at the root scope would replace the
+    // app's own service worker (offline/install) with the messaging one.
     const registration = await navigator.serviceWorker.register(
-      `${import.meta.env.BASE_URL}firebase-messaging-sw.js`
+      `${import.meta.env.BASE_URL}firebase-messaging-sw.js`,
+      { scope: `${import.meta.env.BASE_URL}firebase-cloud-messaging-push-scope` }
     );
     const messaging = getMessaging(firebaseApp);
     const token = await getToken(messaging, {

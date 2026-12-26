@@ -43,6 +43,8 @@ import {
   type IssuedWarrantyBackupQRPayload,
 } from '../services/warrantyTransferService';
 import { useLanguage } from '../i18n';
+import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
+import { CropRegionEditor } from './CropRegionEditor';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -153,6 +155,11 @@ export function ScanInvoiceView({
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [cropImage, setCropImage] = useState<{
+    dataUrl: string;
+    receipt: ReceiptAttachment;
+  } | null>(null);
+  const [cropBusy, setCropBusy] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -451,50 +458,28 @@ export function ScanInvoiceView({
       const video = videoRef.current;
       const canvas = canvasRef.current;
       if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas)) {
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx) {
-          const jsQR = await loadJsQR();
-          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-          const code = jsQR(imageData.data, imageData.width, imageData.height);
-          const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
-          handleDecodedPayload(code?.data ?? '', {
-            name: `invoice-${Date.now()}.jpg`,
-            mimeType: 'image/jpeg',
-            sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
-            dataUrl: snapshotUrl,
-          });
-          return;
+        const snapshotUrl = canvas.toDataURL('image/jpeg', 0.85);
+        const attachment: ReceiptAttachment = {
+          name: `invoice-${Date.now()}.jpg`,
+          mimeType: 'image/jpeg',
+          sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
+          dataUrl: snapshotUrl,
+        };
+        const text = await decodeImageDataUrl(snapshotUrl);
+        if (text) {
+          handleDecodedPayload(text, attachment);
+        } else {
+          // Nothing decoded: let the user crop the QR/barcode area.
+          stopMediaStream(streamRef.current);
+          streamRef.current = null;
+          setCameraState('fallback');
+          setReceipt(attachment);
+          setCropImage({ dataUrl: snapshotUrl, receipt: attachment });
         }
+        return;
       }
     }
     handleDecodedPayload('', receipt);
-  };
-
-  const decodeImageElementForQR = async (dataUrl: string): Promise<string> => {
-    return new Promise((resolve) => {
-      const img = new Image();
-      img.onload = async () => {
-        const canvas = document.createElement('canvas');
-        const maxDim = 1000;
-        let { width, height } = img;
-        if (width > maxDim || height > maxDim) {
-          const ratio = Math.min(maxDim / width, maxDim / height);
-          width = Math.round(width * ratio);
-          height = Math.round(height * ratio);
-        }
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (!ctx) return resolve('');
-        ctx.drawImage(img, 0, 0, width, height);
-        const imageData = ctx.getImageData(0, 0, width, height);
-        const jsQR = await loadJsQR();
-        const result = jsQR(imageData.data, imageData.width, imageData.height);
-        resolve(result?.data ?? '');
-      };
-      img.onerror = () => resolve('');
-      img.src = dataUrl;
-    });
   };
 
   const handleUploadFromStudio = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -522,11 +507,47 @@ export function ScanInvoiceView({
         sizeBytes: file.size,
         dataUrl,
       };
-      const qrText = isImage ? await decodeImageElementForQR(dataUrl) : '';
+      const qrText = isImage ? await decodeImageDataUrl(dataUrl) : '';
+      if (isImage && !qrText) {
+        // No QR/barcode found automatically: manual crop before giving up.
+        setReceipt(attachment);
+        setCropImage({ dataUrl, receipt: attachment });
+        return;
+      }
       handleDecodedPayload(qrText, attachment, file.name);
     } catch {
       onNotify(lang === 'ar' ? 'تعذرت قراءة الملف المختار.' : 'Failed to read selected file.', 'error');
     }
+  };
+
+  const handleCropConfirm = async (crop: CropRegion) => {
+    if (!cropImage || cropBusy) return;
+    setCropBusy(true);
+    try {
+      const text = await decodeImageDataUrl(cropImage.dataUrl, crop);
+      const attachment = cropImage.receipt;
+      setCropImage(null);
+      if (text) {
+        handleDecodedPayload(text, attachment);
+      } else {
+        onNotify(
+          lang === 'ar'
+            ? 'لم نجد رمزاً صالحاً في المنطقة المحددة — عبّئ البيانات يدوياً.'
+            : 'No valid code found in the selected area — fill in the details manually.',
+          'error'
+        );
+        handleDecodedPayload('', attachment);
+      }
+    } finally {
+      setCropBusy(false);
+    }
+  };
+
+  const handleCropManual = () => {
+    if (!cropImage) return;
+    const attachment = cropImage.receipt;
+    setCropImage(null);
+    handleDecodedPayload('', attachment);
   };
 
   const handleModeSwitch = (mode: ScanMode) => {
@@ -762,7 +783,7 @@ export function ScanInvoiceView({
 
         <div
           role="tablist"
-          className="mx-auto mt-5 grid max-w-md grid-cols-3 gap-1 rounded-xl bg-[#e8f5ee] p-1"
+          className="mx-auto mt-5 flex max-w-md flex-wrap gap-1.5 rounded-xl bg-[#e8f5ee] p-1.5"
         >
           {(
             [
@@ -779,7 +800,7 @@ export function ScanInvoiceView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => handleModeSwitch(tab.id)}
-                className={`min-h-[44px] whitespace-nowrap rounded-lg px-2 text-[12px] font-semibold transition-colors ${
+                className={`min-h-[44px] flex-1 basis-[30%] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-semibold transition-colors min-[400px]:text-[12.5px] ${
                   active
                     ? 'bg-white text-[#0f5132] shadow-xs'
                     : 'text-[#3f5c4d] hover:text-[#0f5132]'
@@ -854,6 +875,17 @@ export function ScanInvoiceView({
             </button>
           </div>
         </section>
+      )}
+
+      {cropImage && (
+        <CropRegionEditor
+          imageUrl={cropImage.dataUrl}
+          lang={lang}
+          busy={cropBusy}
+          onConfirm={(crop) => void handleCropConfirm(crop)}
+          onManual={handleCropManual}
+          onCancel={() => setCropImage(null)}
+        />
       )}
 
       {/* Extracted Draft + ZATCA TLV Breakdown + Fraud Alerts */}
@@ -972,15 +1004,30 @@ export function ScanInvoiceView({
 
           {/* OCR backend is not deployed yet (needs Blaze): show it as
               coming later instead of a button that fails with an error. */}
+          {draft.source !== 'zatca_qr' && receipt?.mimeType.startsWith('image/') && (
+            <button
+              type="button"
+              onClick={() => setCropImage({ dataUrl: receipt.dataUrl, receipt })}
+              className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#d8efe1]"
+            >
+              <ScanLine className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'قصّ منطقة الرمز وإعادة المحاولة' : 'Crop the code area & retry'}</span>
+            </button>
+          )}
           <button
             type="button"
             disabled
             aria-disabled="true"
-            className="mb-4 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#5d786a] opacity-70"
+            className="mb-1.5 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#5d786a] opacity-70"
           >
             <FileText className="h-4 w-4" />
             <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (تُفعَّل لاحقاً)' : 'Invoice text OCR (coming later)'}</span>
           </button>
+          <p className="mb-4 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
+            {lang === 'ar'
+              ? 'حالة OCR: غير مفعّلة بعد — تحتاج تفعيل خدمة الخادم (خطة Blaze). فك رمز ZATCA والباركود يعمل من الصورة مباشرة، وباقي الحقول تُعبَّأ يدوياً.'
+              : 'OCR status: not enabled yet — it needs the server service (Blaze plan). ZATCA QR and barcode decode from the image directly; other fields are filled manually.'}
+          </p>
           {/* Full ZATCA TLV Breakdown Panel */}
           {draft.zatcaData && (
             <div className="mb-5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
@@ -1100,7 +1147,7 @@ export function ScanInvoiceView({
                 dir="ltr"
                 value={draft.vatNumber || ''}
                 onChange={(e) => setDraft({ ...draft, vatNumber: e.target.value })}
-                placeholder="300000000000003"
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>

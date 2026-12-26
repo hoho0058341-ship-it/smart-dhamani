@@ -52,7 +52,7 @@ export function Topbar({
         aria-hidden="true"
       />
 
-      <div className="relative flex h-[74px] items-center justify-between gap-2 px-3.5 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
+      <div className="relative flex h-[74px] items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
@@ -74,21 +74,21 @@ export function Topbar({
           type="button"
           onClick={onGoHome}
           aria-label={t.brandName}
-          className="flex min-w-0 shrink items-center gap-2 rounded-xl px-1 py-1 transition-opacity hover:opacity-90 lg:hidden"
+          className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-0.5 py-1 transition-opacity hover:opacity-90 lg:hidden"
         >
-          <span className="grid h-8.5 w-8.5 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
+          <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
             <img
               src={`${import.meta.env.BASE_URL}logo-shield.png`}
               alt={t.brandName}
               className="h-full w-full object-contain"
             />
           </span>
-          <span className="truncate whitespace-nowrap text-[15px] font-extrabold tracking-tight text-white sm:text-[16px]">
+          <span className="whitespace-nowrap text-[14px] font-extrabold leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
         </button>
 
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           <button
             type="button"
             onClick={onGoHome}

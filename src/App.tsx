@@ -297,6 +297,7 @@ export default function App() {
 
   // Real account: Firebase Auth session is the source of truth.
   const cloudLoadedForRef = useRef<string | null>(null);
+  const cloudPermissionWarnedRef = useRef(false);
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
@@ -349,7 +350,16 @@ export default function App() {
     const uid = portalSession?.accountId;
     if (!uid || cloudLoadedForRef.current !== uid) return;
     const timer = window.setTimeout(() => {
-      void syncUserData(uid, warranties, claims).catch(() => undefined);
+      void syncUserData(uid, warranties, claims).catch((error: unknown) => {
+        const code = (error as { code?: string })?.code ?? '';
+        if (code.includes('permission-denied') && !cloudPermissionWarnedRef.current) {
+          cloudPermissionWarnedRef.current = true;
+          showToast(
+            'تعذّر الحفظ السحابي: لا توجد صلاحية (permission-denied). بياناتك محفوظة على هذا الجهاز، وتأكد أنك مسجّل دخول بحسابك ثم أعد المحاولة.',
+            'error'
+          );
+        }
+      });
     }, 800);
     return () => window.clearTimeout(timer);
   }, [portalSession?.accountId, warranties, claims]);
