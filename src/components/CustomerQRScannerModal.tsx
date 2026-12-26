@@ -1,28 +1,64 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import jsQR from 'jsqr';
-import { Camera, ImagePlus, Loader2, QrCode, Sparkles, X } from 'lucide-react';
+import { Camera, ImagePlus, Loader2, QrCode, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import { validateReceiptFile } from '../utils/receiptDb';
 import {
   decodeConsumerQRPayload,
-  encodeConsumerQRPayload,
   normalizePhoneNumber,
   type ConsumerIdentityQRPayload,
 } from '../services/warrantyTransferService';
 
+interface BarcodeDetectorResult {
+  rawValue: string;
+}
+
+interface BarcodeDetectorInstance {
+  detect: (source: ImageBitmapSource) => Promise<BarcodeDetectorResult[]>;
+}
+
+type BarcodeDetectorConstructor = new (options?: {
+  formats?: string[];
+}) => BarcodeDetectorInstance;
+
+type JsQRFunction = typeof import('jsqr').default;
+
+let jsQRPromise: Promise<JsQRFunction> | null = null;
+
+// jsQR is only a fallback for browsers without BarcodeDetector, so it is
+// downloaded on first use instead of shipping in the initial bundle.
+function loadJsQR(): Promise<JsQRFunction> {
+  if (!jsQRPromise) {
+    jsQRPromise = import('jsqr').then((mod) => mod.default);
+  }
+  return jsQRPromise;
+}
+
+function createQrDetector(): BarcodeDetectorInstance | null {
+  const DetectorCtor = (
+    globalThis as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
+  ).BarcodeDetector;
+  if (!DetectorCtor) return null;
+  try {
+    return new DetectorCtor({ formats: ['qr_code'] });
+  } catch {
+    return null;
+  }
+}
+
+// Longest edge of the frame handed to the decoder; full camera resolution
+// makes every decode pass process megapixels for no benefit.
+const DECODE_MAX_DIMENSION = 720;
+
+
 interface CustomerQRScannerModalProps {
   isOpen: boolean;
-  demoPhone?: string;
-  demoName?: string;
   onDetected: (customer: ConsumerIdentityQRPayload) => void;
   onClose: () => void;
 }
 
 export function CustomerQRScannerModal({
   isOpen,
-  demoPhone = '0501234567',
-  demoName = 'Mohammed Al-Saeed',
   onDetected,
   onClose,
 }: CustomerQRScannerModalProps) {
@@ -32,6 +68,15 @@ export function CustomerQRScannerModal({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
+  const startingRef = useRef(false);
+  const lastDecodeRef = useRef(0);
+  const decodingRef = useRef(false);
+  const detectorRef = useRef<BarcodeDetectorInstance | null | undefined>(undefined);
+  // Latest callbacks in refs so changing props never restarts the camera.
+  const onDetectedRef = useRef(onDetected);
+  onDetectedRef.current = onDetected;
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
@@ -54,6 +99,11 @@ export function CustomerQRScannerModal({
       });
       streamRef.current = null;
     }
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
+    }
+    startingRef.current = false;
+    decodingRef.current = false;
     setCameraActive(false);
   }, []);
 
@@ -62,76 +112,137 @@ export function CustomerQRScannerModal({
       const decoded = decodeConsumerQRPayload(raw);
       if (decoded) {
         stopCamera();
-        onDetected(decoded);
-        onClose();
+        onDetectedRef.current(decoded);
+        onCloseRef.current();
         return true;
       }
       // Fallback: plain Saudi mobile number encoded directly
       const normalized = normalizePhoneNumber(raw);
       if (/^05\d{8}$/.test(normalized)) {
         stopCamera();
-        onDetected({
+        onDetectedRef.current({
           type: 'DHM_CONSUMER_ID',
           phone: normalized,
           accountId: `usr-${normalized.slice(-6)}`,
         });
-        onClose();
+        onCloseRef.current();
         return true;
       }
       return false;
     },
-    [stopCamera, onDetected, onClose]
+    [stopCamera]
   );
 
   const scanFrame = useCallback(() => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || video.readyState < 2) {
+    if (!video || !canvas || video.readyState < 2 || !video.videoWidth) {
       rafRef.current = requestAnimationFrame(scanFrame);
       return;
     }
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) return;
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const code = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-    if (code?.data && parseAndEmit(code.data)) {
+    if (detectorRef.current === undefined) {
+      detectorRef.current = createQrDetector();
+    }
+    const now = performance.now();
+    const interval = detectorRef.current ? 120 : 250;
+    if (decodingRef.current || now - lastDecodeRef.current < interval) {
+      rafRef.current = requestAnimationFrame(scanFrame);
       return;
     }
-    rafRef.current = requestAnimationFrame(scanFrame);
+    lastDecodeRef.current = now;
+    decodingRef.current = true;
+
+    const scale = Math.min(
+      1,
+      DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight)
+    );
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    // Resizing a canvas resets it, so only touch the size when it changes.
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    if (!ctx) {
+      decodingRef.current = false;
+      return;
+    }
+    ctx.drawImage(video, 0, 0, width, height);
+
+    const finish = (raw: string | null) => {
+      decodingRef.current = false;
+      if (raw && parseAndEmit(raw)) return;
+      if (streamRef.current) {
+        rafRef.current = requestAnimationFrame(scanFrame);
+      }
+    };
+
+    if (detectorRef.current) {
+      detectorRef.current
+        .detect(canvas)
+        .then((results) => finish(results[0]?.rawValue ?? null))
+        .catch(() => {
+          // Native detector failed on this device: fall back to jsQR.
+          detectorRef.current = null;
+          finish(null);
+        });
+    } else {
+      loadJsQR()
+        .then((jsQR) => {
+          const img = ctx.getImageData(0, 0, width, height);
+          const code = jsQR(img.data, img.width, img.height, {
+            inversionAttempts: 'dontInvert',
+          });
+          finish(code?.data ?? null);
+        })
+        .catch(() => finish(null));
+    }
   }, [parseAndEmit]);
 
   const startCamera = useCallback(async () => {
+    if (startingRef.current || streamRef.current) return;
     setCameraError('');
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraError(
         isEn
-          ? 'Camera unavailable in this browser. Upload a QR screenshot or use Demo Scan.'
-          : 'الكاميرا غير متاحة في هذا المتصفح. ارفع صورة الرمز أو استخدم المسح التجريبي.'
+          ? 'Camera unavailable in this browser. Upload a QR image or enter the code manually.'
+          : 'الكاميرا غير متاحة في هذا المتصفح. ارفع صورة الرمز أو أدخل الرمز يدوياً.'
       );
       return;
     }
+    startingRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280, max: 1920 },
+          height: { ideal: 720, max: 1080 },
+          frameRate: { ideal: 30, max: 30 },
+        },
         audio: false,
       });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+      if (!videoRef.current) {
+        // Modal closed while the camera was starting: release it at once.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
       }
+      streamRef.current = stream;
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
       setCameraActive(true);
       rafRef.current = requestAnimationFrame(scanFrame);
-    } catch {
+    } catch (error) {
+      const denied = (error as { name?: string })?.name === 'NotAllowedError';
       setCameraError(
-        isEn
-          ? 'Could not access the camera. Allow permission or upload a QR image.'
-          : 'تعذر تشغيل الكاميرا. اسمح بالوصول أو ارفع صورة لرمز QR العميل.'
+        denied
+          ? isEn
+            ? 'Camera permission was denied. Allow camera access in your browser settings, then reopen the scanner.'
+            : 'تم رفض إذن الكاميرا. اسمح بالوصول إلى الكاميرا من إعدادات المتصفح ثم أعد فتح المسح.'
+          : isEn
+            ? 'Could not access the camera. Allow permission or upload a QR image.'
+            : 'تعذر تشغيل الكاميرا. اسمح بالوصول أو ارفع صورة لرمز QR العميل.'
       );
+    } finally {
+      startingRef.current = false;
     }
   }, [isEn, scanFrame]);
 
@@ -158,7 +269,7 @@ export function CustomerQRScannerModal({
         return;
       }
       const bitmap = await createImageBitmap(file);
-      const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
+      const scale = Math.min(1, 1280 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, Math.round(bitmap.width * scale));
       canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -166,9 +277,23 @@ export function CustomerQRScannerModal({
       if (!ctx) return;
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
-      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
-      if (!qr?.data || !parseAndEmit(qr.data)) {
+      let raw: string | null = null;
+      const detector = createQrDetector();
+      if (detector) {
+        try {
+          const results = await detector.detect(canvas);
+          raw = results[0]?.rawValue ?? null;
+        } catch {
+          raw = null;
+        }
+      }
+      if (!raw) {
+        const jsQR = await loadJsQR();
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
+        raw = qr?.data ?? null;
+      }
+      if (!raw || !parseAndEmit(raw)) {
         setCameraError(
           isEn
             ? 'No valid Damani Smart consumer QR found in this image.'
@@ -180,15 +305,6 @@ export function CustomerQRScannerModal({
     } finally {
       setProcessing(false);
     }
-  };
-
-  const handleDemoScan = () => {
-    const payload = encodeConsumerQRPayload({
-      phone: demoPhone,
-      accountId: `usr-${demoPhone.slice(-6)}`,
-      name: isEn ? demoName : 'محمد السعيد',
-    });
-    parseAndEmit(payload);
   };
 
   if (!isOpen) return null;
@@ -257,7 +373,7 @@ export function CustomerQRScannerModal({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -278,14 +394,6 @@ export function CustomerQRScannerModal({
               onChange={(e) => void handleFileUpload(e)}
               className="hidden"
             />
-            <button
-              type="button"
-              onClick={handleDemoScan}
-              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl bg-[#198754] px-3 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
-            >
-              <Sparkles className="h-4 w-4" />
-              <span>{isEn ? 'Test Customer QR' : 'تجربة مسح عميل'}</span>
-            </button>
           </div>
 
           <form

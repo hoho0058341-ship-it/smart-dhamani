@@ -936,8 +936,6 @@ export function MerchantWarrantiesTab({
 
       <CustomerQRScannerModal
         isOpen={customerScannerOpen}
-        demoPhone="0501234567"
-        demoName="Mohammed Al-Saeed"
         onDetected={handleCustomerQRDetected}
         onClose={() => setCustomerScannerOpen(false)}
       />

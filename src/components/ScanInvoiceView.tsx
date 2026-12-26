@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
-import jsQR from 'jsqr';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -28,7 +27,6 @@ import type {
 import { WARRANTY_CATEGORIES, formatFileSize } from '../utils/warrantyLogic';
 import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../utils/receiptDb';
 import {
-  buildDemoZatcaPayload,
   buildDraftFromBarcode,
   buildDraftFromZatca,
   buildSmartInvoiceDraft,
@@ -59,6 +57,47 @@ interface BarcodeDetectorInstance {
 type BarcodeDetectorConstructor = new (options?: {
   formats?: string[];
 }) => BarcodeDetectorInstance;
+
+type JsQRFunction = typeof import('jsqr').default;
+
+let jsQRPromise: Promise<JsQRFunction> | null = null;
+
+// jsQR is only a fallback for browsers without BarcodeDetector, so it is
+// downloaded on first use instead of shipping in the initial bundle.
+function loadJsQR(): Promise<JsQRFunction> {
+  if (!jsQRPromise) {
+    jsQRPromise = import('jsqr').then((mod) => mod.default);
+  }
+  return jsQRPromise;
+}
+
+// 720p-class preview is plenty for QR/barcode decoding. Asking for the
+// camera's maximum resolution makes every decode pass process megapixels.
+const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1280, max: 1920 },
+    height: { ideal: 720, max: 1080 },
+    frameRate: { ideal: 30, max: 30 },
+  },
+  audio: false,
+};
+
+// Longest edge of the frame handed to the decoder.
+const DECODE_MAX_DIMENSION = 960;
+
+function drawVideoFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
+  const scale = Math.min(1, DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.max(1, Math.round(video.videoWidth * scale));
+  const height = Math.max(1, Math.round(video.videoHeight * scale));
+  // Resizing a canvas resets it, so only touch the size when it changes.
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return false;
+  ctx.drawImage(video, 0, 0, width, height);
+  return true;
+}
 
 interface ScanInvoiceViewProps {
   existingWarranties: Warranty[];
@@ -122,6 +161,7 @@ export function ScanInvoiceView({
   const previewRef = useRef<HTMLElement | null>(null);
   const mountedRef = useRef(true);
   const detectedLockRef = useRef(false);
+  const startingCameraRef = useRef(false);
 
   const liveVerification = useMemo(() => {
     if (!draft) return null;
@@ -158,6 +198,12 @@ export function ScanInvoiceView({
     (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
       if (!mountedRef.current) return;
       detectedLockRef.current = true;
+      if (rawValue) {
+        stopMediaStream(streamRef.current);
+        streamRef.current = null;
+        setCameraState('fallback');
+        setTorchOn(false);
+      }
       setScanningStatus('verifying');
       setDetectedTransfer(null);
       setDetectedIssuedClaim(null);
@@ -165,24 +211,18 @@ export function ScanInvoiceView({
       // Check for merchant backup issued warranty QR code (`DHM-CLAIM:...`)
       const issuedClaimQr = rawValue ? decodeIssuedWarrantyBackupQR(rawValue) : null;
       if (issuedClaimQr) {
-        window.setTimeout(() => {
-          if (!mountedRef.current) return;
-          setDraft(null);
-          setDetectedIssuedClaim({ raw: rawValue, payload: issuedClaimQr });
-          setScanningStatus('detected');
-        }, 380);
+        setDraft(null);
+        setDetectedIssuedClaim({ raw: rawValue, payload: issuedClaimQr });
+        setScanningStatus('detected');
         return;
       }
 
       // Check for official warranty transfer QR code (`DHM-TR:...`)
       const transferQr = rawValue ? decodeTransferQRPayload(rawValue) : null;
       if (transferQr) {
-        window.setTimeout(() => {
-          if (!mountedRef.current) return;
-          setDraft(null);
-          setDetectedTransfer(transferQr);
-          setScanningStatus('detected');
-        }, 400);
+        setDraft(null);
+        setDetectedTransfer(transferQr);
+        setScanningStatus('detected');
         return;
       }
 
@@ -197,8 +237,7 @@ export function ScanInvoiceView({
         setReceipt(capturedReceipt);
       }
 
-      window.setTimeout(() => {
-        if (!mountedRef.current) return;
+      {
         setDraft(nextDraft);
         setScanningStatus('detected');
         setValidationError(null);
@@ -232,56 +271,64 @@ export function ScanInvoiceView({
         window.setTimeout(() => {
           previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }, 60);
-      }, 450);
+      }
     },
     [existingWarranties, lang, onLogSecurityAlert, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
-  useEffect(() => {
-    mountedRef.current = true;
-    let cancelled = false;
-
-    async function startCamera() {
-      if (
-        typeof navigator === 'undefined' ||
-        !navigator.mediaDevices ||
-        typeof navigator.mediaDevices.getUserMedia !== 'function'
-      ) {
-        if (!cancelled) setCameraState('fallback');
-        return;
-      }
-
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false,
-        });
-        if (cancelled) {
-          stopMediaStream(stream);
-          return;
-        }
-        streamRef.current = stream;
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-          await videoRef.current.play().catch(() => {});
-        }
-        const videoTrack = stream.getVideoTracks()[0];
-        const caps = videoTrack?.getCapabilities?.() as { torch?: boolean } | undefined;
-        setTorchSupported(Boolean(caps?.torch));
-        setCameraState('live');
-      } catch {
-        if (!cancelled) setCameraState('fallback');
-      }
+  const startCamera = useCallback(async () => {
+    if (startingCameraRef.current || streamRef.current) return;
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      if (mountedRef.current) setCameraState('fallback');
+      return;
     }
 
-    void startCamera();
+    startingCameraRef.current = true;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
+      if (!mountedRef.current) {
+        stopMediaStream(stream);
+        return;
+      }
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+      }
+      const videoTrack = stream.getVideoTracks()[0];
+      const caps = videoTrack?.getCapabilities?.() as { torch?: boolean } | undefined;
+      setTorchSupported(Boolean(caps?.torch));
+      setCameraState('live');
+    } catch (error) {
+      if (!mountedRef.current) return;
+      setCameraState('fallback');
+      if ((error as { name?: string })?.name === 'NotAllowedError') {
+        onNotify(
+          lang === 'ar'
+            ? 'تم رفض إذن الكاميرا. اسمح بالوصول إلى الكاميرا من إعدادات المتصفح ثم أعد فتح شاشة المسح، أو ارفع صورة الفاتورة من الاستوديو.'
+            : 'Camera permission was denied. Allow camera access in your browser settings, then reopen the scanner, or upload the invoice image instead.',
+          'error'
+        );
+      }
+    } finally {
+      startingCameraRef.current = false;
+    }
+  }, [lang, onNotify]);
 
+  useEffect(() => {
+    mountedRef.current = true;
+    void startCamera();
     return () => {
-      cancelled = true;
       mountedRef.current = false;
       stopMediaStream(streamRef.current);
       streamRef.current = null;
     };
+    // Camera starts once on mount; restarting is explicit via mode switch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -290,26 +337,46 @@ export function ScanInvoiceView({
     const DetectorCtor = (
       globalThis as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
     ).BarcodeDetector;
-    const detector = DetectorCtor
-      ? new DetectorCtor({ formats: ['qr_code', 'ean_13', 'code_128', 'ean_8'] })
-      : null;
+    let detector: BarcodeDetectorInstance | null = null;
+    try {
+      detector = DetectorCtor
+        ? new DetectorCtor({ formats: ['qr_code', 'ean_13', 'code_128', 'ean_8'] })
+        : null;
+    } catch {
+      detector = null;
+    }
 
-    const timer = window.setInterval(async () => {
-      if (detectedLockRef.current || !videoRef.current || !canvasRef.current) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    const schedule = () => {
+      if (!cancelled) {
+        // Native detection is hardware-accelerated; jsQR needs a slower cadence.
+        timer = window.setTimeout(() => void tick(), detector ? 120 : 250);
+      }
+    };
+
+    const tick = async () => {
+      if (cancelled) return;
       const video = videoRef.current;
-      if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
-
       const canvas = canvasRef.current;
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      if (!ctx) return;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      if (
+        detectedLockRef.current ||
+        !video ||
+        !canvas ||
+        video.readyState < 2 ||
+        !video.videoWidth ||
+        !video.videoHeight ||
+        !drawVideoFrame(video, canvas)
+      ) {
+        schedule();
+        return;
+      }
 
       try {
         if (detector) {
           const results = await detector.detect(canvas);
-          if (results.length > 0 && results[0].rawValue) {
+          if (!cancelled && results.length > 0 && results[0].rawValue) {
             const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
             handleDecodedPayload(results[0].rawValue, {
               name: `scan-${Date.now()}.jpg`,
@@ -319,27 +386,40 @@ export function ScanInvoiceView({
             });
             return;
           }
+        } else {
+          const jsQR = await loadJsQR();
+          if (cancelled || detectedLockRef.current) return;
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          if (ctx) {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const code = jsQR(imageData.data, imageData.width, imageData.height, {
+              inversionAttempts: 'dontInvert',
+            });
+            if (code?.data) {
+              const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
+              handleDecodedPayload(code.data, {
+                name: `zatca-scan-${Date.now()}.jpg`,
+                mimeType: 'image/jpeg',
+                sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
+                dataUrl: snapshotUrl,
+              });
+              return;
+            }
+          }
         }
       } catch {
-        // Fallback to jsQR
+        // Native detector failed on this device: fall back to jsQR for good.
+        detector = null;
       }
+      schedule();
+    };
 
-      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      const code = jsQR(imageData.data, imageData.width, imageData.height, {
-        inversionAttempts: 'dontInvert',
-      });
-      if (code?.data) {
-        const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
-        handleDecodedPayload(code.data, {
-          name: `zatca-scan-${Date.now()}.jpg`,
-          mimeType: 'image/jpeg',
-          sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
-          dataUrl: snapshotUrl,
-        });
-      }
-    }, 650);
+    void tick();
 
-    return () => window.clearInterval(timer);
+    return () => {
+      cancelled = true;
+      if (timer !== undefined) window.clearTimeout(timer);
+    };
   }, [cameraState, handleDecodedPayload]);
 
   const handleToggleTorch = async () => {
@@ -364,16 +444,14 @@ export function ScanInvoiceView({
     }
   };
 
-  const handleCaptureNow = () => {
+  const handleCaptureNow = async () => {
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth && video.videoHeight) {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas)) {
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (ctx) {
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const jsQR = await loadJsQR();
           const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const code = jsQR(imageData.data, imageData.width, imageData.height);
           const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
@@ -393,7 +471,7 @@ export function ScanInvoiceView({
   const decodeImageElementForQR = async (dataUrl: string): Promise<string> => {
     return new Promise((resolve) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const canvas = document.createElement('canvas');
         const maxDim = 1000;
         let { width, height } = img;
@@ -408,6 +486,7 @@ export function ScanInvoiceView({
         if (!ctx) return resolve('');
         ctx.drawImage(img, 0, 0, width, height);
         const imageData = ctx.getImageData(0, 0, width, height);
+        const jsQR = await loadJsQR();
         const result = jsQR(imageData.data, imageData.width, imageData.height);
         resolve(result?.data ?? '');
       };
@@ -460,12 +539,11 @@ export function ScanInvoiceView({
     setScanningStatus('idle');
     setDetectedTransfer(null);
     setDetectedIssuedClaim(null);
-  };
-
-  const handleTestDemoQR = (kind: 'verified' | 'suspicious') => {
-    detectedLockRef.current = false;
-    const payload = buildDemoZatcaPayload(kind);
-    handleDecodedPayload(payload);
+    // Camera stops after a successful decode; switching mode scans again.
+    if (!streamRef.current) {
+      setCameraState('initializing');
+      void startCamera();
+    }
   };
 
   const handleConfirm = () => {
@@ -556,26 +634,6 @@ export function ScanInvoiceView({
           </div>
         </div>
 
-        {/* Demo Verification Test Buttons */}
-        <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f4faf6] px-3.5 py-2.5">
-          <span className="text-[11.5px] font-bold text-[#3f5c4d]">{t.scanner.demoHint}</span>
-          <button
-            type="button"
-            onClick={() => handleTestDemoQR('verified')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#198754] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#146c43]"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{t.scanner.demoVerifiedBtn}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => handleTestDemoQR('suspicious')}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#e88b32] px-3 py-1.5 text-[11.5px] font-bold text-white transition hover:bg-[#cf7721]"
-          >
-            <ShieldAlert className="h-3.5 w-3.5" />
-            <span>{t.scanner.demoSuspiciousBtn}</span>
-          </button>
-        </div>
       </section>
 
       {/* Camera / Fallback Viewport */}
@@ -670,7 +728,7 @@ export function ScanInvoiceView({
 
           <button
             type="button"
-            onClick={handleCaptureNow}
+            onClick={() => void handleCaptureNow()}
             aria-label={t.scanner.startCamera}
             className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#198754] text-white shadow-lg transition-transform hover:bg-[#146c43] active:scale-95"
           >
