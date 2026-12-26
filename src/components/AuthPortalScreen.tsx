@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -25,7 +25,9 @@ import {
   RecaptchaVerifier,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
+  getRedirectResult,
   signInWithPopup,
+  signInWithRedirect,
   updateProfile,
   type ConfirmationResult,
   type User as FirebaseUser,
@@ -74,6 +76,7 @@ export function AuthPortalScreen({
   const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [errorAction, setErrorAction] = useState<'register' | 'login' | 'website' | null>(null);
   const [promoModalOpen, setPromoModalOpen] = useState(false);
 
   // Consumer fields
@@ -102,6 +105,7 @@ export function AuthPortalScreen({
   const switchRole = (nextRole: PortalRole) => {
     setRole(nextRole);
     setError('');
+    setErrorAction(null);
     setPassword('');
     setShowPassword(false);
   };
@@ -109,46 +113,108 @@ export function AuthPortalScreen({
   const switchMode = (nextMode: AccountAuthMode) => {
     setMode(nextMode);
     setError('');
+    setErrorAction(null);
   };
 
   const normalizeDigits = (value: string) => value.replace(/\s+/g, '').trim();
 
   const authErrorMessage = (err: unknown): string => {
-    const code = (err as { code?: string })?.code || '';
+    const code = ((err as { code?: string })?.code || '').toLowerCase();
+    const raw = (err as { message?: string })?.message || '';
+    setErrorAction(null);
     if (code.includes('api-key')) {
       return isEn
         ? 'Firebase settings are not active yet. The app owner must finish Firebase setup first.'
         : 'إعدادات Firebase غير مفعّلة بعد. يلزم إكمال إعداد Firebase من لوحة التحكم أولاً.';
+    }
+    if (
+      code.includes('billing-not-enabled') ||
+      code.includes('quota-exceeded') ||
+      code.includes('sms-quota')
+    ) {
+      return isEn
+        ? 'The SMS code could not be sent. Sending phone codes may require upgrading Firebase to the Blaze plan. Use email or Google for now.'
+        : 'لم يُرسل رمز الجوال. إرسال رموز الجوال قد يحتاج ترقية Firebase إلى خطة Blaze. استخدم البريد أو Google حالياً.';
     }
     if (code.includes('operation-not-allowed')) {
       return isEn
         ? 'This sign-in method is not enabled yet in Firebase Console.'
         : 'طريقة الدخول هذه غير مفعّلة بعد في Firebase Console.';
     }
-    if (code.includes('email-already-in-use')) {
-      return isEn ? 'This email is already registered. Sign in instead.' : 'هذا البريد مسجّل مسبقاً. سجّل دخولك بدل إنشاء حساب.';
+    if (code.includes('email-already-in-use') || code.includes('account-exists-with-different-credential')) {
+      setErrorAction('login');
+      return isEn
+        ? 'This email already has an account. Go to Sign in and use your app password (not necessarily your Gmail password).'
+        : 'هذا البريد له حساب أصلاً. انتقل إلى «تسجيل الدخول» واستخدم كلمة مرور التطبيق التي اخترتها عند الإنشاء، وليست كلمة مرور Gmail بالضرورة.';
     }
-    if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
-      return isEn ? 'Email or password is incorrect.' : 'البريد أو كلمة المرور غير صحيحة.';
+    if (
+      code.includes('invalid-credential') ||
+      code.includes('invalid-login-credentials') ||
+      code.includes('wrong-password') ||
+      code.includes('user-not-found') ||
+      code.includes('invalid-password')
+    ) {
+      if (mode === 'login') setErrorAction('register');
+      return isEn
+        ? 'This account has not been created yet, or the password is incorrect. Create an account first from the Create account tab, choosing a password for this app.'
+        : 'هذا الحساب غير منشأ بعد أو كلمة المرور غير صحيحة. أنشئ حساباً أولاً من تبويب «إنشاء حساب» واختر كلمة مرور خاصة بالتطبيق، وليست كلمة مرور Gmail بالضرورة.';
     }
     if (code.includes('weak-password')) {
-      return isEn ? 'Password must be at least 6 characters.' : 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
+      return isEn
+        ? 'Password is too weak. Use at least 6 characters, preferably letters and numbers.'
+        : 'كلمة المرور ضعيفة. استخدم 6 أحرف على الأقل، ويفضّل حروف وأرقام.';
     }
-    if (code.includes('invalid-phone-number')) {
-      return isEn ? 'Enter a valid Saudi mobile number.' : 'أدخل رقم جوال سعودي صحيح.';
+    if (code.includes('invalid-email') || code.includes('missing-email')) {
+      return isEn ? 'Enter a valid email address.' : 'أدخل بريداً إلكترونياً صحيحاً.';
+    }
+    if (code.includes('missing-password')) {
+      return isEn ? 'Please enter your password.' : 'يرجى إدخال كلمة المرور.';
+    }
+    if (code.includes('too-many-requests')) {
+      return isEn
+        ? 'Too many attempts. Wait a few minutes, then try again, or use Google sign-in.'
+        : 'محاولات كثيرة. انتظر بضع دقائق ثم حاول، أو استخدم الدخول بحساب Google.';
+    }
+    if (code.includes('network-request-failed') || code.includes('network')) {
+      return isEn
+        ? 'No internet connection reached Firebase. Check your connection and try again.'
+        : 'لم يصل الاتصال إلى Firebase. تحقق من الإنترنت ثم حاول مرة أخرى.';
+    }
+    if (code.includes('user-disabled')) {
+      return isEn ? 'This account has been disabled.' : 'هذا الحساب موقوف.';
+    }
+    if (code.includes('invalid-phone-number') || code.includes('missing-phone-number')) {
+      return isEn
+        ? 'Enter a valid Saudi mobile number like 05xxxxxxxx.'
+        : 'أدخل رقم جوال سعودي صحيح بصيغة 05xxxxxxxx.';
     }
     if (code.includes('invalid-verification-code')) {
-      return isEn ? 'The code is incorrect.' : 'رمز التحقق غير صحيح.';
+      return isEn ? 'The code is incorrect. Check the SMS and enter it again.' : 'رمز التحقق غير صحيح. تأكد من الرسالة وأدخله من جديد.';
+    }
+    if (code.includes('code-expired') || code.includes('session-expired')) {
+      return isEn ? 'The code has expired. Request a new code.' : 'انتهت صلاحية الرمز. اطلب رمزاً جديداً.';
+    }
+    if (code.includes('captcha-check-failed') || code.includes('invalid-app-credential') || code.includes('app-not-authorized')) {
+      return isEn
+        ? 'Phone verification could not start on this device/browser. Use email or Google sign-in instead.'
+        : 'تعذّر بدء تحقق الجوال على هذا الجهاز أو المتصفح. استخدم الدخول بالبريد أو Google بدلاً منه.';
     }
     if (code.includes('popup-closed') || code.includes('cancelled-popup')) {
-      return isEn ? 'Google sign-in was cancelled.' : 'تم إلغاء دخول Google.';
+      return isEn ? 'Google sign-in was cancelled before it finished.' : 'تم إلغاء دخول Google قبل اكتماله.';
+    }
+    if (code.includes('popup-blocked')) {
+      return isEn
+        ? 'The browser blocked the Google sign-in window. Allow popups for this site, then try again.'
+        : 'المتصفح حجب نافذة دخول Google. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى.';
     }
     if (code.includes('unauthorized-domain')) {
       return isEn
         ? 'This website domain is not authorized in Firebase yet.'
         : 'نطاق هذا الموقع غير مصرّح به في Firebase بعد.';
     }
-    return isEn ? 'Sign-in failed. Please try again.' : 'تعذّر تسجيل الدخول. حاول مرة أخرى.';
+    return isEn
+      ? `Sign-in could not be completed (${code || 'unknown error'}). ${raw ? 'Details: ' + raw : ''}`
+      : `تعذّر إكمال تسجيل الدخول (${code || 'خطأ غير معروف'}). ${raw ? 'التفاصيل: ' + raw : 'جرّب إنشاء حساب أو الدخول بحساب Google.'}`;
   };
 
   const finishAuth = async (user: FirebaseUser, extra: Partial<PortalSession> = {}) => {
@@ -182,12 +248,58 @@ export function AuthPortalScreen({
     onAuthenticated(session);
   };
 
+  const isNativeApp = () =>
+    Boolean(
+      (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor
+        ?.isNativePlatform?.()
+    );
+
+  useEffect(() => {
+    let cancelled = false;
+    getRedirectResult(auth)
+      .then(async (result) => {
+        if (!cancelled && result?.user) await finishAuth(result.user);
+      })
+      .catch((err) => {
+        if (!cancelled) setError(authErrorMessage(err));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount to complete a Google redirect sign-in.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const handleGoogle = async () => {
     setError('');
+    setErrorAction(null);
+    if (isNativeApp()) {
+      setErrorAction('website');
+      setError(
+        isEn
+          ? 'Google sign-in does not work inside the installed app yet. Sign in with email here, or open the website and use Google there.'
+          : 'دخول Google لا يعمل داخل التطبيق المثبّت بعد. ادخل بالبريد هنا، أو افتح الموقع واستخدم Google هناك.'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
-      const result = await signInWithPopup(auth, new GoogleAuthProvider());
-      await finishAuth(result.user);
+      const provider = new GoogleAuthProvider();
+      try {
+        const result = await signInWithPopup(auth, provider);
+        await finishAuth(result.user);
+      } catch (err) {
+        const code = ((err as { code?: string })?.code || '').toLowerCase();
+        if (
+          code.includes('popup-blocked') ||
+          code.includes('operation-not-supported-in-this-environment') ||
+          code.includes('web-storage-unsupported')
+        ) {
+          await signInWithRedirect(auth, provider);
+          return;
+        }
+        throw err;
+      }
     } catch (err) {
       setError(authErrorMessage(err));
     } finally {
@@ -196,7 +308,12 @@ export function AuthPortalScreen({
   };
 
   const normalizeSaudiPhone = (value: string): string => {
-    const digits = value.replace(/[^\d+]/g, '');
+    const western = value
+      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+    let digits = western.replace(/[^\d+]/g, '');
+    if (digits.startsWith('00')) digits = `+${digits.slice(2)}`;
+    if (digits.startsWith('+9660')) digits = `+966${digits.slice(5)}`;
     if (digits.startsWith('+966')) return digits;
     if (digits.startsWith('966')) return `+${digits}`;
     if (digits.startsWith('05')) return `+966${digits.slice(1)}`;
@@ -206,6 +323,7 @@ export function AuthPortalScreen({
 
   const handleSendOtp = async () => {
     setError('');
+    setErrorAction(null);
     const phone = normalizeSaudiPhone(otpPhone || consumerPhone || consumerIdentifier);
     if (!/^\+9665\d{8}$/.test(phone)) {
       setError(isEn ? 'Enter a valid Saudi mobile number.' : 'أدخل رقم جوال سعودي صحيح (05xxxxxxxx).');
@@ -232,6 +350,7 @@ export function AuthPortalScreen({
 
   const handleVerifyOtp = async () => {
     setError('');
+    setErrorAction(null);
     if (!confirmationRef.current || otpCode.trim().length < 6) {
       setError(isEn ? 'Enter the 6-digit code.' : 'أدخل رمز التحقق المكوّن من 6 أرقام.');
       return;
@@ -250,6 +369,7 @@ export function AuthPortalScreen({
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
+    setErrorAction(null);
     setSubmitting(true);
     try {
       if (mode === 'register') {
@@ -472,7 +592,49 @@ export function AuthPortalScreen({
                 role="alert"
                 className="mb-4 rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3.5 py-2.5 text-[13px] font-medium text-[#b42318]"
               >
-                {error}
+                <p>{error}</p>
+                {errorAction === 'register' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (role === 'consumer') setConsumerEmail(consumerIdentifier.trim());
+                      else setMerchantEmail(merchantIdentifier.trim());
+                      setPassword('');
+                      switchMode('register');
+                    }}
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                  >
+                    {isEn ? 'Create account with this email' : 'إنشاء حساب بهذا البريد'}
+                  </button>
+                )}
+                {errorAction === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (role === 'consumer') setConsumerIdentifier(consumerEmail.trim());
+                      else setMerchantIdentifier(merchantEmail.trim());
+                      setPassword('');
+                      switchMode('login');
+                    }}
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                  >
+                    {isEn ? 'Go to Sign in' : 'الانتقال إلى تسجيل الدخول'}
+                  </button>
+                )}
+                {errorAction === 'website' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.open(
+                        'https://hoho0058341-ship-it.github.io/smart-dhamani/',
+                        '_system'
+                      )
+                    }
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                  >
+                    {isEn ? 'Open the website' : 'فتح الموقع'}
+                  </button>
+                )}
               </div>
             )}
 
