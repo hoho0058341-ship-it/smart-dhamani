@@ -51,7 +51,7 @@ export interface ExtractedWarrantyDraft {
   serialNumber: string;
   category: WarrantyCategory;
   verifiedStore: boolean;
-  source: 'zatca_qr' | 'barcode' | 'smart_extraction';
+  source: 'zatca_qr' | 'barcode' | 'manual';
   vatNumber?: string;
   vatAmount?: string;
   zatcaSignaturePresent?: boolean;
@@ -497,24 +497,23 @@ export function buildDraftFromZatca(
   fallbackToday = getLocalTodayISO(),
   lang: 'ar' | 'en' = 'ar'
 ): ExtractedWarrantyDraft {
-  const seller = zatca.sellerName || (lang === 'en' ? 'Verified Store' : 'متجر غير محدد');
+  // Only fields actually decoded from the ZATCA QR are filled. Everything
+  // else (product, brand, branch, warranty months, invoice number) is not
+  // in the QR, so it stays empty for the user to enter manually.
+  void fallbackToday;
   const verification = verifyZatcaInvoice(zatca, lang);
-  const suffix = Math.floor(1000 + Math.random() * 9000);
   return {
-    store: seller,
-    branch: lang === 'en' ? 'Main Branch — Saudi Arabia' : 'الفرع الرئيسي — المملكة العربية السعودية',
-    product:
-      lang === 'en'
-        ? 'Electronic Device (specify product name)'
-        : 'جهاز إلكتروني (يرجى تحديد اسم المنتج)',
-    brand: seller,
-    months: '24',
+    store: zatca.sellerName || '',
+    branch: '',
+    product: '',
+    brand: '',
+    months: '',
     price: zatca.totalAmount || '',
-    purchase: zatca.purchaseDate || fallbackToday,
+    purchase: zatca.purchaseDate || '',
     invoiceTime: zatca.invoiceTime,
-    invoice: `ZATCA-${suffix}`,
+    invoice: '',
     serialNumber: '',
-    category: 'إلكترونيات',
+    category: 'أخرى',
     verifiedStore: verification.status === 'verified',
     source: 'zatca_qr',
     vatNumber: zatca.vatNumber,
@@ -531,100 +530,56 @@ export function buildDraftFromBarcode(
   fallbackToday = getLocalTodayISO(),
   lang: 'ar' | 'en' = 'ar'
 ): ExtractedWarrantyDraft {
-  const cleanCode = barcodeText.trim().slice(0, 32);
+  // A product barcode carries no store/price/date data. Keep every field
+  // empty except the scanned code itself; the user fills the rest manually.
+  void fallbackToday;
+  const cleanCode = barcodeText.trim().slice(0, 64);
   return {
-    store: lang === 'en' ? 'Authorized Electronics Store' : 'متجر إلكترونيات معتمد',
-    branch: lang === 'en' ? 'Riyadh' : 'الرياض',
-    product: lang === 'en' ? `Barcode Product ${cleanCode.slice(-6)}` : `منتج باركود ${cleanCode.slice(-6)}`,
-    brand: lang === 'en' ? 'Registered Brand' : 'علامة تجارية مسجّلة',
-    months: '24',
+    store: '',
+    branch: '',
+    product: '',
+    brand: '',
+    months: '',
     price: '',
-    purchase: fallbackToday,
-    invoice: `INV-${cleanCode.slice(-5).toUpperCase() || '2026'}`,
+    purchase: '',
+    invoice: '',
     serialNumber: cleanCode,
-    category: 'إلكترونيات',
+    category: 'أخرى',
     verifiedStore: false,
     source: 'barcode',
     verificationStatus: 'warning',
     verificationIssues: [
       lang === 'en'
-        ? 'Scanned via product barcode without VAT QR metadata'
-        : 'تم المسح عبر باركود المنتج دون بيانات الرقم الضريبي',
+        ? 'Product barcode only — no ZATCA invoice QR was found. Fill in the invoice details manually.'
+        : 'باركود منتج فقط — لم نجد رمز ZATCA للفاتورة. عبّئ بيانات الفاتورة يدوياً.',
     ],
   };
 }
 
-const SMART_PRESETS: Array<Omit<ExtractedWarrantyDraft, 'purchase' | 'verifiedStore' | 'source'>> = [
-  {
-    store: 'مكتبة جرير',
-    branch: 'فرع طريق الملك فهد — الرياض',
-    product: 'هاتف سامسونج جالكسي S25 ألترا',
-    brand: 'Samsung',
-    months: '24',
-    price: '5199',
-    invoice: 'JR-2026-48120',
-    serialNumber: 'SM-S938B-98124',
-    vatNumber: '300000000000043',
-    vatAmount: '678.13',
-    zatcaSignaturePresent: true,
-    verificationStatus: 'verified',
-    category: 'إلكترونيات',
-  },
-  {
-    store: 'إكسترا (eXtra)',
-    branch: 'فرع العليا — الرياض',
-    product: 'مكيف سبليت إل جي 18000 وحدة',
-    brand: 'LG',
-    months: '24',
-    price: '2890',
-    invoice: 'EXT-2026-77315',
-    serialNumber: 'LG-DUAL-44902',
-    vatNumber: '300000000000013',
-    vatAmount: '376.96',
-    zatcaSignaturePresent: true,
-    verificationStatus: 'verified',
-    category: 'أجهزة منزلية',
-  },
-  {
-    store: 'ساكو (SACO)',
-    branch: 'فرع التحلية — جدة',
-    product: 'مكنسة دايسون V15 اللاسلكية',
-    brand: 'Dyson',
-    months: '24',
-    price: '2699',
-    invoice: 'SACO-2026-19304',
-    serialNumber: 'DYS-V15-61029',
-    vatNumber: '300000000000023',
-    vatAmount: '352.04',
-    zatcaSignaturePresent: true,
-    verificationStatus: 'verified',
-    category: 'أجهزة منزلية',
-  },
-];
-
-let presetIndex = 0;
-
-export function buildSmartInvoiceDraft(
-  hintText = '',
-  fallbackToday = getLocalTodayISO()
-): ExtractedWarrantyDraft {
-  const lower = hintText.toLowerCase();
-  let chosen = SMART_PRESETS[presetIndex % SMART_PRESETS.length];
-  presetIndex += 1;
-
-  if (lower.includes('extra') || lower.includes('اكسترا') || lower.includes('lg')) {
-    chosen = SMART_PRESETS[1];
-  } else if (lower.includes('saco') || lower.includes('ساكو') || lower.includes('dyson')) {
-    chosen = SMART_PRESETS[2];
-  } else if (lower.includes('jarir') || lower.includes('جرير') || lower.includes('iphone')) {
-    chosen = SMART_PRESETS[0];
-  }
-
+/**
+ * Draft for an invoice photo with no readable ZATCA QR. Nothing is
+ * invented: every field stays empty for the user to fill in manually.
+ */
+export function buildEmptyInvoiceDraft(lang: 'ar' | 'en' = 'ar'): ExtractedWarrantyDraft {
   return {
-    ...chosen,
-    purchase: fallbackToday,
-    verifiedStore: true,
-    source: 'smart_extraction',
+    store: '',
+    branch: '',
+    product: '',
+    brand: '',
+    months: '',
+    price: '',
+    purchase: '',
+    invoice: '',
+    serialNumber: '',
+    category: 'أخرى',
+    verifiedStore: false,
+    source: 'manual',
+    verificationStatus: 'warning',
+    verificationIssues: [
+      lang === 'en'
+        ? 'No valid ZATCA QR code was found in the image. Fill in the details manually.'
+        : 'لم نجد رمز ZATCA صالحاً في الصورة. عبّئ البيانات يدوياً.',
+    ],
   };
 }
 

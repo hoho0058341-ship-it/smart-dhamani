@@ -29,7 +29,7 @@ import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../ut
 import {
   buildDraftFromBarcode,
   buildDraftFromZatca,
-  buildSmartInvoiceDraft,
+  buildEmptyInvoiceDraft,
   decodeTransferQRPayload,
   decodeZatcaTLV,
   findDuplicateInvoice,
@@ -43,7 +43,6 @@ import {
   type IssuedWarrantyBackupQRPayload,
 } from '../services/warrantyTransferService';
 import { useLanguage } from '../i18n';
-import { ocrInvoice } from '../services/cloudSync';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -154,7 +153,6 @@ export function ScanInvoiceView({
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [ocrBusy, setOcrBusy] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -198,6 +196,7 @@ export function ScanInvoiceView({
 
   const handleDecodedPayload = useCallback(
     (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
+      void hint;
       if (!mountedRef.current) return;
       detectedLockRef.current = true;
       if (rawValue) {
@@ -233,7 +232,7 @@ export function ScanInvoiceView({
         ? buildDraftFromZatca(zatca, undefined, lang)
         : rawValue
           ? buildDraftFromBarcode(rawValue, undefined, lang)
-          : buildSmartInvoiceDraft(hint);
+          : buildEmptyInvoiceDraft(lang);
 
       if (capturedReceipt) {
         setReceipt(capturedReceipt);
@@ -447,54 +446,6 @@ export function ScanInvoiceView({
   };
 
 
-  // OCR via secure backend (Cloud Function); no OCR key in the client.
-  const handleOcrInvoice = async () => {
-    if (!receipt?.dataUrl) {
-      onNotify(lang === 'ar' ? 'صوّر الفاتورة أو ارفع صورتها أولاً.' : 'Capture or upload the invoice image first.', 'error');
-      return;
-    }
-    setOcrBusy(true);
-    try {
-      const base64 = receipt.dataUrl.split(',')[1] || '';
-      const result = await ocrInvoice(base64, receipt.mimeType || 'image/jpeg');
-      setDraft((prev) => {
-        const base: ExtractedWarrantyDraft =
-          prev ??
-          ({
-            store: '',
-            branch: '',
-            product: '',
-            brand: '',
-            months: '24',
-            price: '',
-            purchase: '',
-            invoice: '',
-            serialNumber: '',
-            category: 'أخرى',
-            verifiedStore: false,
-            source: 'smart_extraction',
-          } as ExtractedWarrantyDraft);
-        return {
-          ...base,
-          store: result.storeName || base.store,
-          price: result.totalAmount || base.price,
-          vatNumber: result.vatNumber || base.vatNumber,
-          purchase: result.date || base.purchase,
-        };
-      });
-      onNotify(lang === 'ar' ? 'تمت قراءة الفاتورة وتعبئة الحقول.' : 'Invoice read and fields filled.');
-    } catch {
-      onNotify(
-        lang === 'ar'
-          ? 'خدمة قراءة الفاتورة (OCR) غير منشورة بعد على الخادم. فك رمز ZATCA يعمل من الصورة مباشرة.'
-          : 'OCR backend is not deployed yet. ZATCA QR decoding works from the image directly.',
-        'error'
-      );
-    } finally {
-      setOcrBusy(false);
-    }
-  };
-
   const handleCaptureNow = async () => {
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
@@ -656,7 +607,7 @@ export function ScanInvoiceView({
     onConfirmSave({
       draft: {
         ...draft,
-        verifiedStore: finalVerification.status === 'verified',
+        verifiedStore: draft.source === 'zatca_qr' && finalVerification.status === 'verified',
         verificationStatus: finalVerification.status,
         verificationIssues: finalVerification.issues,
       },
@@ -749,9 +700,13 @@ export function ScanInvoiceView({
               <span>
                 {scanningStatus === 'verifying'
                   ? t.scanner.processing
-                  : lang === 'ar'
-                    ? 'تم التحليل — راجع التفاصيل بالأسفل'
-                    : 'Decoded — review details below'}
+                  : draft && draft.source !== 'zatca_qr'
+                    ? lang === 'ar'
+                      ? 'لم نجد رمز ZATCA صالحاً — عبّئ البيانات يدوياً'
+                      : 'No valid ZATCA QR found — fill in the details manually'
+                    : lang === 'ar'
+                      ? 'تمت قراءة رمز ZATCA — راجع التفاصيل بالأسفل'
+                      : 'ZATCA QR decoded — review details below'}
               </span>
             </div>
           )}
@@ -906,32 +861,43 @@ export function ScanInvoiceView({
         <section
           ref={previewRef}
           className={`animate-modal-in rounded-2xl border-2 bg-white p-5 shadow-sm sm:p-6 ${
-            liveVerification.status === 'verified' ? 'border-[#198754]/50' : 'border-[#e88b32]'
+            draft.source === 'zatca_qr' && liveVerification.status === 'verified' ? 'border-[#198754]/50' : 'border-[#e88b32]'
           }`}
         >
           {/* Prominent Verification Badge */}
           <div
             className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
-              liveVerification.status === 'verified'
+              draft.source === 'zatca_qr' && liveVerification.status === 'verified'
                 ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
                 : 'border-[#f5c2c7] bg-[#fff4e6] text-[#a5560e]'
             }`}
           >
             <div className="flex items-center gap-2.5">
-              {liveVerification.status === 'verified' ? (
+              {draft.source === 'zatca_qr' && liveVerification.status === 'verified' ? (
                 <ShieldCheck className="h-6 w-6 shrink-0 text-[#198754]" />
               ) : (
                 <ShieldAlert className="h-6 w-6 shrink-0 text-[#c84b4b]" />
               )}
               <div>
                 <p className="text-[14px] font-extrabold">
-                  {liveVerification.status === 'verified'
+                  {draft.source === 'zatca_qr' && liveVerification.status === 'verified'
                     ? t.verification.verified
-                    : t.verification.warning}
+                    : draft.source === 'barcode'
+                      ? lang === 'ar'
+                        ? 'باركود منتج فقط — عبّئ بيانات الفاتورة يدوياً'
+                        : 'Product barcode only — fill in the invoice details manually'
+                      : draft.source === 'manual'
+                        ? lang === 'ar'
+                          ? 'لم نجد رمز ZATCA صالحاً — عبّئ البيانات يدوياً'
+                          : 'No valid ZATCA QR found — fill in the details manually'
+                        : t.verification.warning}
                 </p>
-                {liveVerification.issues.length > 0 && (
+                {(draft.verificationIssues?.length || liveVerification.issues.length > 0) && (
                   <p className="mt-0.5 text-[11.5px] font-medium text-[#7c2d2d]">
-                    {liveVerification.issues.join(' · ')}
+                    {(draft.source === 'zatca_qr'
+                      ? liveVerification.issues
+                      : (draft.verificationIssues ?? liveVerification.issues)
+                    ).join(' · ')}
                   </p>
                 )}
               </div>
@@ -1004,14 +970,16 @@ export function ScanInvoiceView({
           )}
 
 
+          {/* OCR backend is not deployed yet (needs Blaze): show it as
+              coming later instead of a button that fails with an error. */}
           <button
             type="button"
-            disabled={ocrBusy}
-            onClick={() => void handleOcrInvoice()}
-            className="mb-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-60"
+            disabled
+            aria-disabled="true"
+            className="mb-4 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#5d786a] opacity-70"
           >
-            {ocrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
-            <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (خادم آمن)' : 'Read invoice text OCR (secure backend)'}</span>
+            <FileText className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (تُفعَّل لاحقاً)' : 'Invoice text OCR (coming later)'}</span>
           </button>
           {/* Full ZATCA TLV Breakdown Panel */}
           {draft.zatcaData && (
@@ -1075,7 +1043,7 @@ export function ScanInvoiceView({
           {/* Editable Draft Fields */}
           <div className="mb-4 flex items-center justify-between border-b border-[#dcebe2] pb-3">
             <h3 className="text-[16px] font-bold text-[#0f5132]">{t.scanner.draftTitle}</h3>
-            {liveVerification.status === 'verified' && (
+            {draft.source === 'zatca_qr' && liveVerification.status === 'verified' && (
               <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#198754]">
                 <BadgeCheck className="h-4 w-4" />
                 <span>{t.warranties.verifiedStoreBadge}</span>
@@ -1091,6 +1059,7 @@ export function ScanInvoiceView({
               <input
                 type="text"
                 value={draft.store}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, store: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1103,6 +1072,7 @@ export function ScanInvoiceView({
               <input
                 type="text"
                 value={draft.product}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, product: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1115,6 +1085,7 @@ export function ScanInvoiceView({
               <input
                 type="text"
                 value={draft.brand}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1142,6 +1113,7 @@ export function ScanInvoiceView({
                 type="text"
                 dir="ltr"
                 value={draft.invoice}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1172,6 +1144,7 @@ export function ScanInvoiceView({
                 min={0}
                 step="0.01"
                 value={draft.price}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, price: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1198,6 +1171,7 @@ export function ScanInvoiceView({
                 min={1}
                 max={240}
                 value={draft.months}
+                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
                 onChange={(e) => setDraft({ ...draft, months: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
