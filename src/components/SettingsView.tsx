@@ -146,15 +146,21 @@ export function SettingsView({
 
   const handleImportFile = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
+    if (file.size > 10 * 1024 * 1024 || !file.name.toLowerCase().endsWith('.json')) {
+      onNotify(lang === 'ar' ? 'اختر ملف JSON حتى 10 ميجابايت.' : 'Choose a JSON file up to 10 MB.', 'error');
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () =>
+      onNotify(lang === 'ar' ? 'تعذرت قراءة ملف النسخة الاحتياطية.' : 'Could not read backup file.', 'error');
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         onImportJSON(reader.result);
       }
     };
     reader.readAsText(file, 'utf-8');
-    e.target.value = '';
   };
 
   const permissionLabel =
