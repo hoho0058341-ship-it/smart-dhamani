@@ -1,0 +1,84 @@
+/**
+ * Conservative field extraction from OCR invoice text. Only values that
+ * are actually present in the text are returned — nothing is invented.
+ * Used when the server OCR function is deployed; until then the scan
+ * screen says so honestly and fields stay manual.
+ */
+export interface OcrExtractedFields {
+  invoice?: string;
+  product?: string;
+  months?: string;
+  store?: string;
+  vatNumber?: string;
+  totalAmount?: string;
+  vatAmount?: string;
+  date?: string;
+}
+
+export function normalizeDigits(text: string): string {
+  return String(text || '')
+    .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 0x0660))
+    .replace(/[۰-۹]/g, (c) => String(c.charCodeAt(0) - 0x06f0))
+    .replace(/٫/g, '.')
+    .replace(/٬/g, ',');
+}
+
+/** English digits, exactly two decimals: 1150.00 (never ١١٥٠،٠٠). */
+export function formatAmountEn(value?: string | number | null): string {
+  if (value == null || value === '') return '';
+  const n = Number(normalizeDigits(String(value)).replace(/,/g, ''));
+  return Number.isFinite(n) ? n.toFixed(2) : '';
+}
+
+function cleanValue(v: string): string {
+  return v.replace(/^[:：\-–\s]+/, '').replace(/\s{2,}/g, ' ').trim().slice(0, 120);
+}
+
+export function extractOcrFields(rawText: string): OcrExtractedFields {
+  const text = normalizeDigits(rawText || '');
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const out: OcrExtractedFields = {};
+
+  const vat = text.match(/(?<!\d)3\d{13}3(?!\d)/);
+  if (vat) out.vatNumber = vat[0];
+
+  for (const line of lines) {
+    if (!out.invoice) {
+      const m = line.match(/(?:رقم\s*الفاتورة|فاتورة\s*رقم|invoice\s*(?:no\.?|number|#)?)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})/i);
+      if (m && !/^\d{15}$/.test(m[1])) out.invoice = m[1];
+    }
+    if (!out.product) {
+      const m = line.match(/(?:اسم\s*المنتج|المنتج|الصنف|product|item)\s*[:：]\s*(.+)$/i);
+      if (m && cleanValue(m[1]).length >= 2) out.product = cleanValue(m[1]);
+    }
+    if (!out.store) {
+      const m = line.match(/(?:اسم\s*المتجر|المتجر|البائع|store|seller)\s*[:：]\s*(.+)$/i);
+      if (m && cleanValue(m[1]).length >= 2) out.store = cleanValue(m[1]);
+    }
+    if (!out.months) {
+      const years = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,2})\s*(?:سنوات|سنة|سنين|years?|yrs?)/i);
+      const months = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,3})\s*(?:شهراً|شهرا|شهر|أشهر|اشهر|months?)/i);
+      if (/سنتين|سنتان/.test(line) && /ضمان/.test(line)) out.months = '24';
+      else if (years) out.months = String(Number(years[1]) * 12);
+      else if (months) out.months = String(Number(months[1]));
+      if (out.months && (Number(out.months) < 1 || Number(out.months) > 240)) delete out.months;
+    }
+    if (!out.totalAmount && /(الإجمالي|إجمالي|المجموع|grand\s*total|total\s*due)/i.test(line) && !/قبل\s*الضريبة/.test(line)) {
+      const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+/g)]
+        .map((m) => Number(m[0].replace(/,/g, '')))
+        .filter((n) => n >= 1);
+      if (amounts.length) out.totalAmount = formatAmountEn(amounts[amounts.length - 1]);
+    }
+    if (!out.vatAmount && /(ضريبة\s*القيمة\s*المضافة|vat\s*amount)/i.test(line) && !/(الإجمالي|شامل)/.test(line)) {
+      const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}/g)]
+        .map((m) => Number(m[0].replace(/,/g, '')))
+        .filter((n) => n > 0);
+      if (amounts.length) out.vatAmount = formatAmountEn(amounts[amounts.length - 1]);
+    }
+    if (!out.date) {
+      const m = line.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      if (m) out.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+    }
+  }
+  return out;
+}

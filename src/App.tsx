@@ -79,12 +79,16 @@ import {
   loadUserProfile,
   notifyInvoiceAccepted,
   registerPushNotifications,
+  loadTransfers,
   saveUserProfile,
+  syncTransfers,
   syncUserData,
 } from './services/cloudSync';
 import { mergeById } from './utils/cloudMerge';
+import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
+  decodeTransferQRPayload,
   findDuplicateInvoice,
   findDuplicateSerial,
   generateMinistryComplaintText,
@@ -330,6 +334,16 @@ export default function App() {
               loggedInAt: new Date().toISOString(),
             };
           });
+          setProfile((prev) => ({
+            ...prev,
+            name: profileDoc?.fullName || user.displayName || prev.name,
+            phone:
+              profileDoc?.phone ||
+              user.phoneNumber ||
+              (prev.phone === '0501234567' ? '' : prev.phone),
+            email: profileDoc?.email || user.email || prev.email,
+            city: profileDoc?.city || prev.city,
+          }));
           if (cloudLoadedForRef.current !== user.uid) {
             cloudLoadedForRef.current = user.uid;
             const cloud = await loadUserData(user.uid);
@@ -342,6 +356,16 @@ export default function App() {
             void syncUserData(user.uid, mergedWarranties, mergedClaims).catch(() => {
               /* stays local; retried on reconnect / next change */
             });
+            try {
+              const cloudTransfers = await loadTransfers(user.uid);
+              setPendingTransfers((prev) => {
+                const byCode = new Map(prev.map((r) => [r.code, r]));
+                for (const r of cloudTransfers) if (!byCode.has(r.code)) byCode.set(r.code, r);
+                return [...byCode.values()];
+              });
+            } catch {
+              /* transfers stay local until next login */
+            }
             void registerPushNotifications(user.uid, (title, body) =>
               showToast(body ? `${title}: ${body}` : title)
             );
@@ -398,6 +422,18 @@ export default function App() {
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
   }, []);
+
+  // Keep transfer codes synced under the signed-in owner.
+  useEffect(() => {
+    const uid = auth.currentUser?.uid;
+    if (!uid || cloudLoadedForRef.current !== uid) return;
+    const timer = window.setTimeout(() => {
+      void syncTransfers(uid, pendingTransfers).catch(() => {
+        /* retried on next change / login */
+      });
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [pendingTransfers, portalSession?.accountId]);
 
   useEffect(() => {
     saveMerchantOffers(offers);
@@ -459,7 +495,11 @@ export default function App() {
       setWarranties((prev) =>
         prev.map((w) =>
           w.id === warrantyId
-            ? { ...w, serviceHistory: [entry, ...(w.serviceHistory ?? [])] }
+            ? appendAudit(
+                { ...w, serviceHistory: [entry, ...(w.serviceHistory ?? [])] },
+                'service_record_added',
+                entry.faultDescription
+              )
             : w
         )
       );
@@ -475,7 +515,10 @@ export default function App() {
       setWarranties((prev) =>
         prev.map((w) =>
           w.id === warrantyId
-            ? { ...w, serviceHistory: (w.serviceHistory ?? []).filter((r) => r.id !== recordId) }
+            ? appendAudit(
+                { ...w, serviceHistory: (w.serviceHistory ?? []).filter((r) => r.id !== recordId) },
+                'service_record_deleted'
+              )
             : w
         )
       );
@@ -545,7 +588,17 @@ export default function App() {
 
   const handleRedeemTransfer = useCallback(
     (rawCode: string, newOwnerName?: string): { ok: boolean; error?: string } => {
-      const cleaned = rawCode.trim().toUpperCase();
+      const raw = rawCode.trim();
+      if (/^DHM-USER:/i.test(raw)) {
+        return {
+          ok: false,
+          error:
+            lang === 'ar'
+              ? 'هذا رمزك الشخصي للكاشير (DHM-USER) وليس كود نقل ضمان. اطلب من البائع كود نقل يبدأ بـ DHM-TR.'
+              : 'This is your personal cashier code (DHM-USER), not a warranty transfer code. Ask the seller for a DHM-TR code.',
+        };
+      }
+      const cleaned = (decodeTransferQRPayload(raw)?.code || raw).trim().toUpperCase();
       const record = pendingTransfers.find((r) => r.code.toUpperCase() === cleaned);
       if (!record || record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) {
         return { ok: false, error: t.transfer.redeemErrorNotFound };
@@ -1156,6 +1209,25 @@ export default function App() {
   };
 
   const handleSaveWarrantyForm = (values: WarrantyFormValues) => {
+    // Locked (verified/transferred): core data can never change here,
+    // even if a caller bypasses the read-only form. Notes only + audit.
+    if (editingWarrantyId) {
+      const existing = warranties.find((w) => w.id === editingWarrantyId);
+      if (existing && isWarrantyLocked(existing)) {
+        setWarranties((prev) =>
+          prev.map((w) => (w.id === existing.id ? applyLockedEdit(w, { notes: values.notes }) : w))
+        );
+        showToast(
+          lang === 'ar'
+            ? 'تم حفظ الملاحظات. البيانات الأساسية للضمان الموثّق مقفلة.'
+            : 'Notes saved. Verified warranty core data stays locked.'
+        );
+        setEditingWarrantyId(null);
+        setFormInitialValues(emptyFormValues());
+        setActiveView('warranties');
+        return;
+      }
+    }
     const dupSerial = findDuplicateSerial(
       warranties,
       values.serialNumber,
@@ -2015,6 +2087,10 @@ export default function App() {
             <WarrantyFormView
               initialValues={formInitialValues}
               isEditing={Boolean(editingWarrantyId)}
+              locked={Boolean(
+                editingWarrantyId &&
+                  warranties.find((w) => w.id === editingWarrantyId && isWarrantyLocked(w))
+              )}
               editingWarrantyId={editingWarrantyId ?? undefined}
               existingWarranties={warranties}
               onLogSecurityAlert={handleLogSecurityAlert}
@@ -2071,6 +2147,17 @@ export default function App() {
               claimsCount={claims.length}
               onSaveProfile={(next) => {
                 setProfile(next);
+                if (portalSession?.accountId) {
+                  const session = {
+                    ...portalSession,
+                    fullName: next.name,
+                    phone: next.phone,
+                    email: next.email,
+                    city: next.city,
+                  };
+                  setPortalSession(session);
+                  void saveUserProfile(session).catch(() => undefined);
+                }
                 showToast(isEn ? 'Settings saved successfully' : 'تم حفظ الإعدادات بنجاح');
               }}
               onExportJSON={() => void handleExportJSON()}
@@ -2186,11 +2273,15 @@ export default function App() {
         isOpen={consumerQROpen}
         fullName={portalSession?.fullName || profile.name}
         phone={portalSession?.phone || profile.phone}
-        accountId={
-          portalSession?.phone
-            ? `usr-${normalizePhoneNumber(portalSession.phone).slice(-6)}`
-            : undefined
-        }
+        accountId={portalSession?.accountId}
+        onSavePhone={(phone) => {
+          setProfile((prev) => ({ ...prev, phone }));
+          if (portalSession?.accountId) {
+            const session = { ...portalSession, phone };
+            setPortalSession(session);
+            void saveUserProfile(session).catch(() => undefined);
+          }
+        }}
         onClose={() => setConsumerQROpen(false)}
         onNotify={(msg: string) => showToast(msg)}
       />
@@ -2242,7 +2333,7 @@ export default function App() {
           ) : (
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#6ee7a8]" />
           )}
-          <span>{toast.message}</span>
+          <span className="min-w-0 break-words leading-relaxed">{toast.message}</span>
         </div>
       )}
     </>

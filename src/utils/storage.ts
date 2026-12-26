@@ -147,9 +147,10 @@ export function loadProfile(): UserProfile {
     if (!raw) return DEFAULT_PROFILE;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return DEFAULT_PROFILE;
+    const merged = { ...DEFAULT_PROFILE, ...parsed };
+    if (merged.phone === '0501234567') merged.phone = '';
     return {
-      ...DEFAULT_PROFILE,
-      ...parsed,
+      ...merged,
       warningThresholdDays:
         typeof parsed.warningThresholdDays === 'number' && parsed.warningThresholdDays >= 1
           ? parsed.warningThresholdDays

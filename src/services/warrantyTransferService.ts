@@ -170,7 +170,7 @@ export function encodeConsumerQRPayload(input: {
   const payload: ConsumerIdentityQRPayload = {
     type: 'DHM_CONSUMER_ID',
     phone: normalizedPhone,
-    accountId: input.accountId || `usr-${normalizedPhone.slice(-6) || 'demo'}`,
+    accountId: input.accountId || '',
     name: input.name?.trim() || undefined,
   };
   return `${CONSUMER_QR_PREFIX}${toSafeBase64(JSON.stringify(payload))}`;
@@ -189,7 +189,7 @@ export function decodeConsumerQRPayload(raw: string): ConsumerIdentityQRPayload 
         return {
           type: 'DHM_CONSUMER_ID',
           phone: normalizePhoneNumber(parsed.phone),
-          accountId: parsed.accountId || `usr-${parsed.phone.slice(-6)}`,
+          accountId: parsed.accountId || '',
           name: parsed.name,
         };
       }

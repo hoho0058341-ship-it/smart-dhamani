@@ -364,7 +364,7 @@ export function MerchantOffersTab({
                   dir="ltr"
                   value={targetPhone}
                   onChange={(e) => setTargetPhone(e.target.value)}
-                  placeholder="0501234567"
+                  placeholder="05XXXXXXXX"
                   className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
                 />
               </div>

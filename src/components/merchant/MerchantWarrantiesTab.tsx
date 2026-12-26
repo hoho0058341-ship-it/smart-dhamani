@@ -105,7 +105,7 @@ export function MerchantWarrantiesTab({
   const [durationValue, setDurationValue] = useState(String(settings.defaultWarrantyMonths || 24));
 
   // Form fields
-  const [issuePhone, setIssuePhone] = useState('0501234567');
+  const [issuePhone, setIssuePhone] = useState('');
   const [issueProduct, setIssueProduct] = useState('');
   const [issueBrand, setIssueBrand] = useState('');
   const [issueInvoice, setIssueInvoice] = useState(suggestedInvoice);

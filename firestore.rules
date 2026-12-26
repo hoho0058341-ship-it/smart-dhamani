@@ -70,6 +70,15 @@ service cloud.firestore {
         && optBool('verifiedStore')
         && optBool('issuedByMerchant')
         && optBool('transferred')
+        && optString('transferCode', 100)
+        && optString('invoiceFingerprint', 300)
+        && optString('verificationStatus', 40)
+        && (!('auditLog' in data())
+            || (data().auditLog is list && data().auditLog.size() <= 200))
+        && (!('serviceHistory' in data())
+            || (data().serviceHistory is list && data().serviceHistory.size() <= 200))
+        && (!('transferHistory' in data())
+            || (data().transferHistory is list && data().transferHistory.size() <= 100))
         // months: رقم معقول إن وُجد
         && (!('months' in data())
             || (data().months is number
@@ -139,9 +148,53 @@ service cloud.firestore {
     }
 
     // ---------- الضمانات ----------
+    // ضمان موثّق (ZATCA) أو منقول: البيانات الأساسية مقفلة في القواعد
+    // نفسها، ولا يتغير إلا الملاحظات وسجل الصيانة وسجل التدقيق.
+    function warrantyLocked() {
+      return resource.data.get('verifiedStore', false) == true
+        || resource.data.get('transferred', false) == true
+        || resource.data.get('verificationStatus', '') == 'verified';
+    }
+    function coreUnchanged(field) {
+      return data().get(field, null) == resource.data.get(field, null);
+    }
+    function lockedCoreUnchanged() {
+      return coreUnchanged('product')
+        && coreUnchanged('brand')
+        && coreUnchanged('store')
+        && coreUnchanged('branch')
+        && coreUnchanged('invoice')
+        && coreUnchanged('vatNumber')
+        && coreUnchanged('vatAmount')
+        && coreUnchanged('invoiceTime')
+        && coreUnchanged('serialNumber')
+        && coreUnchanged('purchase')
+        && coreUnchanged('months')
+        && coreUnchanged('price')
+        && coreUnchanged('category')
+        && coreUnchanged('receiptMeta')
+        && coreUnchanged('imageUrl')
+        && coreUnchanged('verifiedStore')
+        && coreUnchanged('verificationStatus')
+        && coreUnchanged('transferred');
+    }
     match /users/{uid}/warranties/{warrantyId} {
       allow read, delete: if isOwner(uid);
-      allow create, update: if isOwner(uid) && validWarranty();
+      allow create: if isOwner(uid) && validWarranty();
+      allow update: if isOwner(uid) && validWarranty()
+        && (!warrantyLocked() || lockedCoreUnchanged());
+    }
+
+    // ---------- أكواد نقل الضمان ----------
+    match /users/{uid}/transfers/{code} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && data().size() <= 30
+        && optString('code', 100)
+        && optString('warrantyId', 200)
+        && optString('fromOwner', 200)
+        && optString('originalInvoiceFingerprint', 300)
+        && optBool('claimed');
     }
 
     // ---------- المطالبات ----------
@@ -169,7 +222,7 @@ service cloud.firestore {
     // (في قواعد Firestore يكفي أن تسمح قاعدة واحدة ليُسمح بالعملية).
     match /users/{uid}/{collection}/{docId} {
       allow read, delete: if isOwner(uid)
-        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile']);
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile', 'transfers']);
       allow create, update: if isOwner(uid)
         && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile'])
         && data().size() <= 80;

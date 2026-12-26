@@ -446,7 +446,7 @@ export function WarrantyDetailModal({
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
                 {formatDate(warranty.purchase)}
                 {warranty.invoiceTime ? (
-                  <span className="ms-1.5 font-mono text-[11px] text-[#5d786a]">{warranty.invoiceTime}</span>
+                  <span className="ms-1.5 font-mono text-[11px] text-[#5d786a]">• {warranty.invoiceTime}</span>
                 ) : null}
               </dd>
             </div>
@@ -454,7 +454,7 @@ export function WarrantyDetailModal({
             <div className="rounded-xl bg-[#f7fbf8] p-3">
               <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.expiryDate}</dt>
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
-                {formatDate(status.endDate)} ({formatDuration(warranty.months)})
+                {formatDate(status.endDate)} · {formatDuration(warranty.months)}
               </dd>
             </div>
 
@@ -476,6 +476,33 @@ export function WarrantyDetailModal({
               </div>
             )}
           </dl>
+
+          {warranty.auditLog && warranty.auditLog.length > 0 && (
+            <section className="mt-5 rounded-2xl border border-[#dcebe2] bg-white p-4">
+              <h4 className="text-[13.5px] font-extrabold text-[#0f5132]">
+                {lang === 'ar' ? 'سجل التدقيق' : 'Audit log'}
+              </h4>
+              <ul className="mt-2 space-y-1.5 text-[12px] text-[#3f5c4d]">
+                {[...warranty.auditLog].reverse().slice(0, 20).map((entry) => (
+                  <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      {entry.action === 'notes_updated'
+                        ? lang === 'ar' ? 'تحديث الملاحظات' : 'Notes updated'
+                        : entry.action === 'service_record_added'
+                          ? lang === 'ar' ? 'إضافة سجل صيانة' : 'Service record added'
+                          : entry.action === 'service_record_deleted'
+                            ? lang === 'ar' ? 'حذف سجل صيانة' : 'Service record deleted'
+                            : entry.action}
+                      {entry.details ? ` — ${entry.details}` : ''}
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-[#5d786a]" dir="ltr">
+                      {entry.at.slice(0, 10)} • {entry.at.slice(11, 16)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* Certified Service History Section */}
           <section className="mt-5 rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-4">

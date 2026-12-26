@@ -1,3 +1,4 @@
+import { formatAmountEn } from './ocrFields';
 import type {
   InvoiceVerificationStatus,
   MinistryViolationType,
@@ -508,7 +509,7 @@ export function buildDraftFromZatca(
     product: '',
     brand: '',
     months: '',
-    price: zatca.totalAmount || '',
+    price: formatAmountEn(zatca.totalAmount),
     purchase: zatca.purchaseDate || '',
     invoiceTime: zatca.invoiceTime,
     invoice: '',
@@ -517,7 +518,7 @@ export function buildDraftFromZatca(
     verifiedStore: verification.status === 'verified',
     source: 'zatca_qr',
     vatNumber: zatca.vatNumber,
-    vatAmount: zatca.vatAmount,
+    vatAmount: formatAmountEn(zatca.vatAmount) || undefined,
     zatcaSignaturePresent: verification.hasDigitalSignature,
     verificationStatus: verification.status,
     verificationIssues: verification.issues,

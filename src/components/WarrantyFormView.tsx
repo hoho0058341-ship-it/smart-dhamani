@@ -22,6 +22,8 @@ import { useLanguage } from '../i18n';
 interface WarrantyFormViewProps {
   initialValues: WarrantyFormValues;
   isEditing: boolean;
+  /** Verified/transferred warranty: core invoice data is read-only. */
+  locked?: boolean;
   editingWarrantyId?: string;
   existingWarranties: Warranty[];
   onLogSecurityAlert: (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => void;
@@ -35,6 +37,7 @@ const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 export function WarrantyFormView({
   initialValues,
   isEditing,
+  locked = false,
   editingWarrantyId,
   existingWarranties,
   onLogSecurityAlert,
@@ -74,10 +77,15 @@ export function WarrantyFormView({
     [existingWarranties, values.vatNumber, values.store, values.invoice, values.purchase, editingWarrantyId]
   );
 
+  const LOCKED_FIELDS: Array<keyof WarrantyFormValues> = [
+    'product', 'brand', 'store', 'branch', 'category', 'invoice', 'vatNumber',
+    'serialNumber', 'storePhone', 'purchase', 'months', 'price', 'receipt', 'receiptMeta',
+  ];
   const setField = <K extends keyof WarrantyFormValues>(
     field: K,
     value: WarrantyFormValues[K]
   ) => {
+    if (locked && LOCKED_FIELDS.includes(field)) return;
     setValues((prev) => ({ ...prev, [field]: value }));
     if (errors[field]) {
       setErrors((prev) => ({ ...prev, [field]: undefined }));
@@ -195,6 +203,14 @@ export function WarrantyFormView({
           </p>
         </div>
 
+        {locked && (
+          <div className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] p-3 text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
+            {lang === 'ar'
+              ? 'ضمان موثّق/منقول: البيانات الأساسية مقفلة ولا تُعدَّل. يمكنك تحديث الملاحظات وسجل الصيانة فقط، ويُسجَّل التغيير في سجل التدقيق.'
+              : 'Verified/transferred warranty: core data is locked. Only notes and the service log can change, and changes are audit-logged.'}
+          </div>
+        )}
+
         {(duplicateSerialMatch || duplicateInvoiceMatch) && (
           <div className="mb-4 space-y-2">
             {duplicateSerialMatch && (
@@ -223,6 +239,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="productName"
+              disabled={locked}
               type="text"
               value={values.product}
               onChange={(e) => setField('product', e.target.value)}
@@ -238,6 +255,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="productBrand"
+              disabled={locked}
               type="text"
               value={values.brand}
               onChange={(e) => setField('brand', e.target.value)}
@@ -253,6 +271,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="storeName"
+              disabled={locked}
               type="text"
               value={values.store}
               onChange={(e) => setField('store', e.target.value)}
@@ -268,6 +287,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="storeBranch"
+              disabled={locked}
               type="text"
               value={values.branch}
               onChange={(e) => setField('branch', e.target.value)}
@@ -282,6 +302,7 @@ export function WarrantyFormView({
             <div className="relative">
               <select
                 id="category"
+              disabled={locked}
                 value={values.category}
                 onChange={(e) => setField('category', e.target.value as WarrantyCategory)}
                 className={`${inputBase} appearance-none border-[#dcebe2] px-3 pe-9 focus:border-[#198754]`}
@@ -302,6 +323,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="invoiceNumber"
+              disabled={locked}
               type="text"
               dir="ltr"
               value={values.invoice}
@@ -322,6 +344,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="vatNumber"
+              disabled={locked}
               type="text"
               dir="ltr"
               value={values.vatNumber || ''}
@@ -337,6 +360,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="serialNumber"
+              disabled={locked}
               type="text"
               dir="ltr"
               value={values.serialNumber}
@@ -359,6 +383,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="storePhone"
+              disabled={locked}
               type="tel"
               dir="ltr"
               value={values.storePhone}
@@ -374,6 +399,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="purchaseDate"
+              disabled={locked}
               type="date"
               value={values.purchase}
               onChange={(e) => setField('purchase', e.target.value)}
@@ -387,6 +413,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="warrantyMonths"
+              disabled={locked}
               type="number"
               min={1}
               max={240}
@@ -399,6 +426,7 @@ export function WarrantyFormView({
                 <button
                   key={preset}
                   type="button"
+                  disabled={locked}
                   onClick={() => setField('months', String(preset))}
                   className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums transition-colors ${
                     Number(values.months) === preset
@@ -418,6 +446,7 @@ export function WarrantyFormView({
             </label>
             <input
               id="purchasePrice"
+              disabled={locked}
               type="number"
               min={0}
               step="0.01"
@@ -519,6 +548,7 @@ export function WarrantyFormView({
                 <div className="flex items-center justify-center gap-2">
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() => fileInputRef.current?.click()}
                     className="min-h-[40px] rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
@@ -526,6 +556,7 @@ export function WarrantyFormView({
                   </button>
                   <button
                     type="button"
+                    disabled={locked}
                     onClick={() => {
                       setField('receipt', undefined);
                       setField('receiptMeta', undefined);
@@ -545,7 +576,8 @@ export function WarrantyFormView({
                 <p className="text-[13px] font-bold text-[#0f5132]">PNG / JPG / PDF</p>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  disabled={locked}
+                    onClick={() => fileInputRef.current?.click()}
                   className="mt-4 min-h-[44px] rounded-xl border border-[#b7d6c4] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                 >
                   {t.warranties.uploadReceipt}

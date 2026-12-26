@@ -42,7 +42,7 @@ export function WarrantyTable({
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[820px] border-collapse text-start text-[13px]">
+      <table className="w-full min-w-[900px] border-collapse text-start text-[13px]">
         <thead>
           <tr className="border-b border-[#dcebe2] bg-[#f7fbf8] text-[12px] font-semibold text-[#5d786a]">
             <th className="py-3 ps-5 pe-3 font-semibold">{isEn ? 'Product' : 'المنتج'}</th>
@@ -50,7 +50,7 @@ export function WarrantyTable({
             <th className="px-3 py-3 font-semibold">{t.warranties.invoiceNo}</th>
             <th className="px-3 py-3 font-semibold">{t.warranties.expiryDate}</th>
             <th className="px-3 py-3 font-semibold">{isEn ? 'Status' : 'الحالة'}</th>
-            <th className="px-3 py-3 font-semibold">{t.warranties.price}</th>
+            <th className="min-w-[120px] whitespace-nowrap px-3 py-3 font-semibold">{t.warranties.price}</th>
             <th className="py-3 ps-3 pe-5 text-end font-semibold">{isEn ? 'Actions' : 'إجراءات'}</th>
           </tr>
         </thead>
@@ -169,7 +169,7 @@ export function WarrantyTable({
                     <span>{formatWarrantyStatus(status.key)}</span>
                   </span>
                 </td>
-                <td className="px-3 py-3 font-semibold tabular-nums text-[#0f2e20] whitespace-nowrap">
+                <td className="min-w-[120px] whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-[#0f2e20]">
                   {formatSAR(warranty.price)}
                 </td>
                 <td className="py-3 ps-3 pe-5">

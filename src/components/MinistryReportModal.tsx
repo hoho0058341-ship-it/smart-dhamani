@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Copy, PhoneCall, ShieldAlert, X } from 'lucide-react';
+import { Check, Copy, ExternalLink, PhoneCall, ShieldAlert, X } from 'lucide-react';
 import type { MinistryReportContext, MinistryViolationType } from '../types/warranty';
 import { generateMinistryComplaintText } from '../utils/zatcaDecoder';
 import { useLanguage } from '../i18n';
@@ -67,6 +67,9 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
 
   if (!isOpen) return null;
 
+  const OFFICIAL_REPORT_URL =
+    'https://mc.gov.sa/ar/eservices/Pages/ServiceDetails.aspx?sID=55';
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(reportText);
@@ -98,14 +101,14 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
             </span>
             <div>
               <h3 className="text-base font-extrabold">{t.ministry.modalTitle}</h3>
-              <p className="mt-0.5 text-xs text-white/85">{t.ministry.modalSubtitle}</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-white/85">{t.ministry.modalSubtitle}</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.nav.close}
-            className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
+            className="shrink-0 rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
@@ -192,28 +195,44 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-[#dcebe2] bg-[#f7fbf8] px-5 py-3.5">
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="border-t border-[#dcebe2] bg-[#f7fbf8] px-5 py-3.5">
+          <div className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-3">
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0f5132] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#0b3d26]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f5132] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#0b3d26]"
             >
-              {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copied ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
               <span>{copied ? t.ministry.copiedReport : t.ministry.copyReport}</span>
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await handleCopy();
+                window.open(OFFICIAL_REPORT_URL, '_blank', 'noopener,noreferrer');
+              }}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#146c43]"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" />
+              <span>{lang === 'ar' ? 'فتح قناة البلاغات الرسمية' : 'Open official reports channel'}</span>
             </button>
             <a
               href="tel:1900"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#c84b4b] px-4 py-2.5 text-sm font-bold text-white transition hover:bg-[#a93b3b]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#c84b4b] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#a93b3b]"
             >
-              <PhoneCall className="h-4 w-4" />
+              <PhoneCall className="h-4 w-4 shrink-0" />
               <span>{t.ministry.call1900}</span>
             </a>
           </div>
+          <p className="mt-2.5 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
+            {lang === 'ar'
+              ? 'يُنسخ نص البلاغ تلقائياً عند فتح القناة الرسمية لوزارة التجارة، والتقديم الفعلي عبر تطبيق «بلاغ تجاري» أو الرقم 1900.'
+              : 'The report text is copied automatically; filing is via the Balagh Tijari app or 1900.'}
+          </p>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] transition hover:bg-[#f4faf6]"
+            className="mt-2.5 min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] transition hover:bg-[#f4faf6]"
           >
             {t.nav.close}
           </button>

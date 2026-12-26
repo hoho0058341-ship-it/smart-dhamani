@@ -135,13 +135,36 @@ function extractTotalAmount(text) {
  * @returns {{totalAmount: number|null, vatNumber: string|null,
  *            date: string|null, currency: string|null}}
  */
+function extractLabeled(lines, re) {
+  for (const line of lines) {
+    const m = line.match(re);
+    if (m && m[1] && m[1].trim().length >= 2) return m[1].trim().slice(0, 120);
+  }
+  return null;
+}
+
 function extractInvoiceFields(text) {
   const t = normalizeDigits(text);
+  const lines = t.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let months = null;
+  for (const line of lines) {
+    if (/ضمان/.test(line) && /سنتين|سنتان/.test(line)) { months = 24; break; }
+    const y = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,2})\s*(?:سنوات|سنة|سنين|years?|yrs?)/i);
+    const mo = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,3})\s*(?:شهراً|شهرا|شهر|أشهر|اشهر|months?)/i);
+    if (y) { months = Number(y[1]) * 12; break; }
+    if (mo) { months = Number(mo[1]); break; }
+  }
+  if (months !== null && (months < 1 || months > 240)) months = null;
+  const invoice = extractLabeled(lines, /(?:رقم\s*الفاتورة|فاتورة\s*رقم|invoice\s*(?:no\.?|number|#)?)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})/i);
   return {
     totalAmount: extractTotalAmount(t),
     vatNumber: extractVatNumber(t),
     date: extractDate(t),
     currency: /(ر\.?\s*س|SAR|ريال)/i.test(t) ? 'SAR' : null,
+    invoice: invoice && !/^\d{15}$/.test(invoice) ? invoice : null,
+    product: extractLabeled(lines, /(?:اسم\s*المنتج|المنتج|الصنف|product|item)\s*[:：]\s*(.+)$/i),
+    storeName: extractLabeled(lines, /(?:اسم\s*المتجر|المتجر|البائع|store|seller)\s*[:：]\s*(.+)$/i),
+    months,
   };
 }
 

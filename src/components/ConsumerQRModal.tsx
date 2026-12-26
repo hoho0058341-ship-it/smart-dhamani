@@ -11,6 +11,7 @@ interface ConsumerQRModalProps {
   accountId?: string;
   onClose: () => void;
   onNotify?: (msg: string) => void;
+  onSavePhone?: (phone: string) => void;
 }
 
 export function ConsumerQRModal({
@@ -20,29 +21,43 @@ export function ConsumerQRModal({
   accountId,
   onClose,
   onNotify,
+  onSavePhone,
 }: ConsumerQRModalProps) {
   const { lang, dir } = useLanguage();
   const isEn = lang === 'en';
   const [qrUrl, setQrUrl] = useState('');
   const [copiedField, setCopiedField] = useState<'phone' | 'payload' | null>(null);
 
-  const normalizedPhone = normalizePhoneNumber(phone || '0501234567');
-  const effectiveAccountId = accountId || `USR-${normalizedPhone.slice(-6) || 'DEMO'}`;
+  const [phoneDraft, setPhoneDraft] = useState('');
+  useEffect(() => {
+    if (isOpen) setPhoneDraft(phone && phone !== '0501234567' ? phone : '');
+  }, [isOpen, phone]);
+  const normalizedPhone = normalizePhoneNumber(
+    phoneDraft || (phone && phone !== '0501234567' ? phone : '')
+  );
+  const hasPhone = /^05\d{8}$/.test(normalizedPhone);
+  const effectiveAccountId = accountId || '';
 
   const qrPayload = useMemo(
     () =>
-      encodeConsumerQRPayload({
-        phone: normalizedPhone,
-        accountId: effectiveAccountId,
-        name: fullName,
-      }),
-    [normalizedPhone, effectiveAccountId, fullName]
+      hasPhone
+        ? encodeConsumerQRPayload({
+            phone: normalizedPhone,
+            accountId: effectiveAccountId || undefined,
+            name: fullName,
+          })
+        : '',
+    [hasPhone, normalizedPhone, effectiveAccountId, fullName]
   );
 
   useEffect(() => {
     if (!isOpen) {
       setQrUrl('');
       setCopiedField(null);
+      return;
+    }
+    if (!qrPayload) {
+      setQrUrl('');
       return;
     }
     let active = true;
@@ -148,7 +163,7 @@ export function ConsumerQRModal({
             )}
             <div className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-[#0f5132]">
               <BadgeCheck className="h-4 w-4 text-[#198754]" />
-              <span>{fullName || (isEn ? 'Verified Consumer' : 'مستهلك موثق')}</span>
+              <span>{fullName || (isEn ? 'My account' : 'حسابي')}</span>
             </div>
           </div>
 
@@ -159,7 +174,7 @@ export function ConsumerQRModal({
                 <span>{isEn ? 'Mobile Number' : 'رقم الجوال'}</span>
               </span>
               <p className="mt-0.5 font-mono text-[13px] font-extrabold text-[#0f5132]" dir="ltr">
-                {normalizedPhone}
+                {hasPhone ? normalizedPhone : '—'}
               </p>
             </div>
             <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-2.5">
@@ -167,8 +182,8 @@ export function ConsumerQRModal({
                 <ShieldCheck className="h-3 w-3 text-[#198754]" />
                 <span>{isEn ? 'Account ID' : 'معرّف الحساب'}</span>
               </span>
-              <p className="mt-0.5 truncate font-mono text-[12px] font-extrabold text-[#0f5132]" dir="ltr">
-                {effectiveAccountId}
+              <p className="mt-0.5 truncate font-mono text-[12px] font-extrabold text-[#0f5132]" dir="ltr" title={effectiveAccountId}>
+                {effectiveAccountId ? `${effectiveAccountId.slice(0, 8)}…` : '—'}
               </p>
             </div>
           </div>
@@ -179,9 +194,41 @@ export function ConsumerQRModal({
               : 'عند مسح المتجر لهذا الرمز، يُلتقط رقم جوالك تلقائياً دون الحاجة لإملائه ويصلك الضمان الرقمي مباشرة.'}
           </p>
 
+          <div className="flex items-center gap-2">
+            <input
+              type="tel"
+              dir="ltr"
+              inputMode="tel"
+              value={phoneDraft}
+              onChange={(e) => setPhoneDraft(e.target.value)}
+              placeholder="05XXXXXXXX"
+              aria-label={isEn ? 'Mobile number' : 'رقم الجوال'}
+              className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] font-bold text-[#0f5132] focus:border-[#198754] focus:bg-white"
+            />
+            <button
+              type="button"
+              disabled={!hasPhone}
+              onClick={() => {
+                onSavePhone?.(normalizedPhone);
+                onNotify?.(isEn ? 'Mobile number saved' : 'تم حفظ رقم الجوال وتحديث الرمز');
+              }}
+              className="min-h-[42px] shrink-0 rounded-xl bg-[#198754] px-4 text-[12.5px] font-bold text-white hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {isEn ? 'Save' : 'حفظ'}
+            </button>
+          </div>
+          {!hasPhone && (
+            <p className="text-[11.5px] font-semibold text-[#a5560e]">
+              {isEn
+                ? 'Enter your real mobile number to generate your personal QR.'
+                : 'أدخل رقم جوالك الحقيقي لتوليد رمزك الشخصي.'}
+            </p>
+          )}
+
           <div className="flex items-center gap-2 pt-1">
             <button
               type="button"
+              disabled={!hasPhone}
               onClick={() => void copyText(normalizedPhone, 'phone')}
               className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
@@ -194,6 +241,7 @@ export function ConsumerQRModal({
             </button>
             <button
               type="button"
+              disabled={!qrPayload}
               onClick={() => void copyText(qrPayload, 'payload')}
               className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0f5132] px-3 text-[12.5px] font-bold text-white hover:bg-[#0b3d26]"
             >

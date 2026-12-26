@@ -361,7 +361,7 @@ export function DashboardView({
               <h2 className="text-[14px] font-bold text-[#8a4508]">
                 {t.dashboard.upcomingTitle} ({expiringSoonItems.length})
               </h2>
-              <p className="mt-0.5 text-[12px] text-[#9b5614] sm:text-[13px]">
+              <p className="mt-0.5 break-words text-[12px] leading-relaxed text-[#9b5614] sm:text-[13px]">
                 {expiringSoonItems[0].warranty.product} —{' '}
                 <span className="font-bold tabular-nums">
                   {formatRemaining(expiringSoonItems[0].status)}

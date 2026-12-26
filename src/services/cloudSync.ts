@@ -11,7 +11,7 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
 import { sanitizeVatNumber } from '../utils/cloudMerge';
-import type { Claim, PortalSession, Warranty } from '../types/warranty';
+import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
 
 /** Remove undefined / heavy inline receipt data before writing to Firestore. */
 function cleanRecord<T extends Record<string, unknown>>(record: T): Record<string, unknown> {
@@ -88,6 +88,37 @@ export async function syncUserData(
   assertOwner(uid);
   await syncCollection(uid, 'warranties', warranties);
   await syncCollection(uid, 'claims', claims);
+}
+
+function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {
+  const { warrantySnapshot, ...rest } = record;
+  return cleanRecord({
+    ...rest,
+    id: record.code,
+    warrantySnapshot: cleanRecord(warrantySnapshot as unknown as Record<string, unknown>),
+  } as Record<string, unknown>);
+}
+
+/** Transfer codes live under the owner's account: users/{uid}/transfers. */
+export async function syncTransfers(uid: string, transfers: PendingTransferRecord[]): Promise<void> {
+  assertOwner(uid);
+  const colRef = collection(db, 'users', uid, 'transfers');
+  const existing = await getDocs(colRef);
+  const keep = new Set(transfers.map((r) => r.code));
+  const batch = writeBatch(db);
+  for (const record of transfers) {
+    batch.set(doc(colRef, record.code), cleanTransfer(record), { merge: true });
+  }
+  existing.forEach((d) => {
+    if (!keep.has(d.id)) batch.delete(d.ref);
+  });
+  await batch.commit();
+}
+
+export async function loadTransfers(uid: string): Promise<PendingTransferRecord[]> {
+  assertOwner(uid);
+  const snap = await getDocs(collection(db, 'users', uid, 'transfers'));
+  return snap.docs.map((d) => ({ ...(d.data() as PendingTransferRecord), code: d.id }));
 }
 
 export async function loadUserData(
@@ -171,8 +202,12 @@ export interface OcrInvoiceResult {
   text: string;
   totalAmount?: string;
   vatNumber?: string;
+  vatAmount?: string;
   date?: string;
   storeName?: string;
+  invoice?: string;
+  product?: string;
+  months?: string;
 }
 
 /** OCR runs in a Cloud Function; no OCR/API key ever ships in the client. */
@@ -181,16 +216,39 @@ export async function ocrInvoice(imageBase64: string, mimeType: string): Promise
     functions,
     'ocrInvoice'
   );
+  if (!auth.currentUser) {
+    const err = new Error('no-session') as Error & { code: string };
+    err.code = 'auth/no-session';
+    throw err;
+  }
   const result = await callable({ imageBase64, mimeType });
   const data = result.data as unknown as {
     text: string;
-    fields?: { totalAmount?: number | string; vatNumber?: string; date?: string };
+    fields?: {
+      totalAmount?: number | string;
+      vatNumber?: string;
+      vatAmount?: number | string;
+      date?: string;
+      storeName?: string;
+      invoice?: string;
+      product?: string;
+      months?: number | string;
+    };
   };
+  // Client-side parse of the returned text fills any field the server
+  // extractor did not return yet (invoice/product/warranty months).
+  const { extractOcrFields, formatAmountEn } = await import('../utils/ocrFields');
+  const parsed = extractOcrFields(data.text || '');
   return {
     text: data.text,
-    totalAmount: data.fields?.totalAmount != null ? String(data.fields.totalAmount) : undefined,
-    vatNumber: data.fields?.vatNumber,
-    date: data.fields?.date,
+    totalAmount: formatAmountEn(data.fields?.totalAmount ?? parsed.totalAmount) || undefined,
+    vatNumber: data.fields?.vatNumber || parsed.vatNumber,
+    vatAmount: formatAmountEn(data.fields?.vatAmount ?? parsed.vatAmount) || undefined,
+    date: data.fields?.date || parsed.date,
+    storeName: data.fields?.storeName || parsed.store,
+    invoice: data.fields?.invoice || parsed.invoice,
+    product: data.fields?.product || parsed.product,
+    months: data.fields?.months != null ? String(data.fields.months) : parsed.months,
   };
 }
 

@@ -45,6 +45,8 @@ import {
 import { useLanguage } from '../i18n';
 import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
 import { CropRegionEditor } from './CropRegionEditor';
+import { formatAmountEn } from '../utils/ocrFields';
+import { ocrInvoice } from '../services/cloudSync';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -166,6 +168,9 @@ export function ScanInvoiceView({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
+  const productInputRef = useRef<HTMLInputElement | null>(null);
+  const monthsInputRef = useRef<HTMLInputElement | null>(null);
+  const [ocrState, setOcrState] = useState<'idle' | 'running' | 'done' | 'unavailable'>('idle');
   const mountedRef = useRef(true);
   const detectedLockRef = useRef(false);
   const startingCameraRef = useRef(false);
@@ -200,6 +205,35 @@ export function ScanInvoiceView({
     if (!draft?.serialNumber) return undefined;
     return findDuplicateSerial(existingWarranties, draft.serialNumber);
   }, [draft?.serialNumber, existingWarranties]);
+
+  // Server OCR (when deployed) fills invoice/product/months from the
+  // photo. Until Blaze is enabled the call fails fast and we say so
+  // honestly; no value is ever invented.
+  const attemptOcr = useCallback(async (attachment?: ReceiptAttachment) => {
+    if (!attachment || !attachment.mimeType.startsWith('image/')) return;
+    setOcrState('running');
+    try {
+      const base64 = attachment.dataUrl.split(',')[1] || '';
+      const r = await ocrInvoice(base64, attachment.mimeType);
+      setOcrState('done');
+      setDraft((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          store: prev.store || r.storeName || '',
+          product: prev.product || r.product || '',
+          invoice: prev.invoice || r.invoice || '',
+          months: prev.months || r.months || '',
+          price: prev.price || r.totalAmount || '',
+          vatNumber: prev.vatNumber || r.vatNumber,
+          vatAmount: prev.vatAmount || r.vatAmount,
+          purchase: prev.purchase || r.date || '',
+        };
+      });
+    } catch {
+      setOcrState('unavailable');
+    }
+  }, []);
 
   const handleDecodedPayload = useCallback(
     (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
@@ -276,12 +310,16 @@ export function ScanInvoiceView({
           });
         }
 
+        if (capturedReceipt) void attemptOcr(capturedReceipt);
         window.setTimeout(() => {
           previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        }, 60);
+          // Land the user on the first field still needing their input.
+          if (!nextDraft.product.trim()) productInputRef.current?.focus({ preventScroll: true });
+          else if (!nextDraft.months.trim()) monthsInputRef.current?.focus({ preventScroll: true });
+        }, 120);
       }
     },
-    [existingWarranties, lang, onLogSecurityAlert, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
+    [existingWarranties, lang, onLogSecurityAlert, attemptOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
   const startCamera = useCallback(async () => {
@@ -1016,17 +1054,25 @@ export function ScanInvoiceView({
           )}
           <button
             type="button"
-            disabled
-            aria-disabled="true"
+            disabled={ocrState !== 'done'}
+            aria-disabled={ocrState !== 'done'}
             className="mb-1.5 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#5d786a] opacity-70"
           >
             <FileText className="h-4 w-4" />
             <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (تُفعَّل لاحقاً)' : 'Invoice text OCR (coming later)'}</span>
           </button>
           <p className="mb-4 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
-            {lang === 'ar'
-              ? 'حالة OCR: غير مفعّلة بعد — تحتاج تفعيل خدمة الخادم (خطة Blaze). فك رمز ZATCA والباركود يعمل من الصورة مباشرة، وباقي الحقول تُعبَّأ يدوياً.'
-              : 'OCR status: not enabled yet — it needs the server service (Blaze plan). ZATCA QR and barcode decode from the image directly; other fields are filled manually.'}
+            {ocrState === 'running'
+              ? lang === 'ar'
+                ? 'جارٍ قراءة نص الفاتورة OCR…'
+                : 'Reading invoice text (OCR)…'
+              : ocrState === 'done'
+                ? lang === 'ar'
+                  ? 'تمت قراءة نص الفاتورة OCR وتعبئة الحقول المتوفرة — راجعها قبل الحفظ.'
+                  : 'Invoice OCR done — available fields were filled; review before saving.'
+                : lang === 'ar'
+                  ? 'حالة OCR: غير مفعّلة بعد — تحتاج تفعيل خدمة الخادم (خطة Blaze). فك رمز ZATCA والباركود يعمل من الصورة مباشرة، وباقي الحقول تُعبَّأ يدوياً.'
+                  : 'OCR status: not enabled yet — it needs the server service (Blaze plan). ZATCA QR and barcode decode from the image directly; other fields are filled manually.'}
           </p>
           {/* Full ZATCA TLV Breakdown Panel */}
           {draft.zatcaData && (
@@ -1062,13 +1108,13 @@ export function ScanInvoiceView({
                 <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
                   <dt className="text-[#5d786a]">{t.verification.totalAmount}</dt>
                   <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]">
-                    {draft.zatcaData.totalAmount || t.verification.notProvided}
+                    {formatAmountEn(draft.zatcaData.totalAmount) || t.verification.notProvided}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
                   <dt className="text-[#5d786a]">{t.verification.vatAmount}</dt>
                   <dd className="mt-0.5 font-mono font-bold text-[#0f2e20]">
-                    {draft.zatcaData.vatAmount || t.verification.notProvided}
+                    {formatAmountEn(draft.zatcaData.vatAmount) || t.verification.notProvided}
                   </dd>
                 </div>
                 <div className="rounded-lg bg-white p-2.5 border border-[#e3efe8]">
@@ -1106,7 +1152,7 @@ export function ScanInvoiceView({
               <input
                 type="text"
                 value={draft.store}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, store: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1117,9 +1163,10 @@ export function ScanInvoiceView({
                 {t.scanner.productField} *
               </label>
               <input
+                ref={productInputRef}
                 type="text"
                 value={draft.product}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, product: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1132,7 +1179,7 @@ export function ScanInvoiceView({
               <input
                 type="text"
                 value={draft.brand}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1147,7 +1194,7 @@ export function ScanInvoiceView({
                 dir="ltr"
                 value={draft.vatNumber || ''}
                 onChange={(e) => setDraft({ ...draft, vatNumber: e.target.value })}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
@@ -1160,7 +1207,7 @@ export function ScanInvoiceView({
                 type="text"
                 dir="ltr"
                 value={draft.invoice}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1188,12 +1235,31 @@ export function ScanInvoiceView({
               </label>
               <input
                 type="number"
+                dir="ltr"
+                inputMode="decimal"
                 min={0}
                 step="0.01"
                 value={draft.price}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, price: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {lang === 'ar' ? 'قيمة الضريبة (ر.س)' : 'VAT amount (SAR)'}
+              </label>
+              <input
+                type="number"
+                dir="ltr"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={draft.vatAmount || ''}
+                placeholder="0.00"
+                onChange={(e) => setDraft({ ...draft, vatAmount: e.target.value })}
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
@@ -1207,6 +1273,12 @@ export function ScanInvoiceView({
                 onChange={(e) => setDraft({ ...draft, purchase: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
+              {draft.purchase && (
+                <p className="mt-1 text-[11.5px] tabular-nums text-[#5d786a]" dir="ltr">
+                  {draft.purchase}
+                  {draft.invoiceTime ? ` • ${draft.invoiceTime}` : ''}
+                </p>
+              )}
             </div>
 
             <div>
@@ -1214,11 +1286,12 @@ export function ScanInvoiceView({
                 {t.scanner.monthsField}
               </label>
               <input
+                ref={monthsInputRef}
                 type="number"
                 min={1}
                 max={240}
                 value={draft.months}
-                placeholder={lang === 'ar' ? 'لم يُستخرج – عبّئه يدوياً' : 'Not extracted – fill in manually'}
+                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, months: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />

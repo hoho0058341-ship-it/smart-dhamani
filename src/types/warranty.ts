@@ -170,6 +170,13 @@ export interface SecurityAlertEvent {
   createdAt: string;
 }
 
+export interface WarrantyAuditEntry {
+  id: string;
+  action: string;
+  at: string; // ISO timestamp
+  details?: string;
+}
+
 export interface Warranty {
   id: string;
   product: string;
@@ -241,6 +248,8 @@ export interface Warranty {
   transferred?: boolean;
   /** Full ownership transfer trail preserving original invoice integrity */
   transferHistory?: TransferHistoryEntry[];
+  /** Append-only audit trail (notes/service edits on locked warranties) */
+  auditLog?: WarrantyAuditEntry[];
   createdAt: string;
 }
 
