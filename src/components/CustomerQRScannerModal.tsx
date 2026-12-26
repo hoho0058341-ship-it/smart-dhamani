@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import jsQR from 'jsqr';
 import { Camera, ImagePlus, Loader2, QrCode, Sparkles, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
+import { validateReceiptFile } from '../utils/receiptDb';
 import {
   decodeConsumerQRPayload,
   encodeConsumerQRPayload,
@@ -152,13 +153,19 @@ export function CustomerQRScannerModal({
     setProcessing(true);
     setCameraError('');
     try {
+      if ((await validateReceiptFile(file, false, 10 * 1024 * 1024)) !== 'image') {
+        setCameraError(isEn ? 'Choose a JPG/PNG/WebP image up to 10 MB.' : 'اختر صورة JPG أو PNG أو WebP حتى 10 ميجابايت.');
+        return;
+      }
       const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 4096 / Math.max(bitmap.width, bitmap.height));
       const canvas = document.createElement('canvas');
-      canvas.width = bitmap.width;
-      canvas.height = bitmap.height;
+      canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+      canvas.height = Math.max(1, Math.round(bitmap.height * scale));
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
-      ctx.drawImage(bitmap, 0, 0);
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
       const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const qr = jsQR(img.data, img.width, img.height, { inversionAttempts: 'attemptBoth' });
       if (!qr?.data || !parseAndEmit(qr.data)) {
@@ -267,7 +274,7 @@ export function CustomerQRScannerModal({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp"
               onChange={(e) => void handleFileUpload(e)}
               className="hidden"
             />
