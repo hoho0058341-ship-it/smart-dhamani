@@ -26,6 +26,8 @@ import type {
 } from '../types/warranty';
 import {
   hashPortalSecret,
+  isLegacyPortalHash,
+  verifyPortalSecret,
   loadPortalAccounts,
   savePortalAccounts,
 } from '../utils/storage';
@@ -143,14 +145,19 @@ export function AuthPortalScreen({
               );
               return;
             }
-            const enteredHash = await hashPortalSecret(password);
-            if (existing.passwordHash !== enteredHash) {
+            if (!(await verifyPortalSecret(password, existing.passwordHash))) {
               setError(
                 isEn
                   ? 'Incorrect password. Please try again.'
                   : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
               );
               return;
+            }
+            if (isLegacyPortalHash(existing.passwordHash)) {
+              const upgraded = await hashPortalSecret(password);
+              savePortalAccounts(
+                accounts.map((a) => (a.id === existing.id ? { ...a, passwordHash: upgraded } : a))
+              );
             }
             onAuthenticated({
               role: 'consumer',
@@ -167,11 +174,11 @@ export function AuthPortalScreen({
           }
 
           // Quick sign-in for first-time local phone entry
-          if (password.trim().length > 0 && password.trim().length < 4) {
+          if (password.trim().length > 0 && password.trim().length < 8) {
             setError(
               isEn
-                ? 'Password must be at least 4 characters.'
-                : 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+                ? 'Password must be at least 8 characters.'
+                : 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'
             );
             return;
           }
@@ -205,11 +212,11 @@ export function AuthPortalScreen({
           );
           return;
         }
-        if (password.trim().length < 4) {
+        if (password.trim().length < 8) {
           setError(
             isEn
-              ? 'Please choose a password with at least 4 characters.'
-              : 'يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.'
+              ? 'Please choose a password with at least 8 characters.'
+              : 'يرجى اختيار كلمة مرور من 8 أحرف أو أرقام على الأقل.'
           );
           return;
         }
@@ -280,14 +287,19 @@ export function AuthPortalScreen({
             );
             return;
           }
-          const enteredHash = await hashPortalSecret(password);
-          if (existing.passwordHash !== enteredHash) {
+          if (!(await verifyPortalSecret(password, existing.passwordHash))) {
             setError(
               isEn
                 ? 'Incorrect password. Please try again.'
                 : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
             );
             return;
+          }
+          if (isLegacyPortalHash(existing.passwordHash)) {
+            const upgraded = await hashPortalSecret(password);
+            savePortalAccounts(
+              accounts.map((a) => (a.id === existing.id ? { ...a, passwordHash: upgraded } : a))
+            );
           }
           onAuthenticated({
             role: 'merchant',
@@ -304,11 +316,11 @@ export function AuthPortalScreen({
           return;
         }
 
-        if (password.trim().length > 0 && password.trim().length < 4) {
+        if (password.trim().length > 0 && password.trim().length < 8) {
           setError(
             isEn
-              ? 'Password must be at least 4 characters.'
-              : 'كلمة المرور يجب أن تكون 4 أحرف على الأقل.'
+              ? 'Password must be at least 8 characters.'
+              : 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'
           );
           return;
         }
@@ -339,11 +351,11 @@ export function AuthPortalScreen({
         setError(isEn ? 'Please enter a valid CR number.' : 'يرجى إدخال رقم سجل تجاري صحيح.');
         return;
       }
-      if (password.trim().length < 4) {
+      if (password.trim().length < 8) {
         setError(
           isEn
-            ? 'Please choose a password with at least 4 characters.'
-            : 'يرجى اختيار كلمة مرور من 4 أحرف أو أرقام على الأقل.'
+            ? 'Please choose a password with at least 8 characters.'
+            : 'يرجى اختيار كلمة مرور من 8 أحرف أو أرقام على الأقل.'
         );
         return;
       }
