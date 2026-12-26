@@ -9,7 +9,8 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { httpsCallable } from 'firebase/functions';
-import { db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
+import { auth, db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
+import { sanitizeVatNumber } from '../utils/cloudMerge';
 import type { Claim, PortalSession, Warranty } from '../types/warranty';
 
 /** Remove undefined / heavy inline receipt data before writing to Firestore. */
@@ -18,13 +19,28 @@ function cleanRecord<T extends Record<string, unknown>>(record: T): Record<strin
   for (const [key, value] of Object.entries(record)) {
     if (value === undefined || key === 'receipt') continue;
     if (key === 'imageUrl' && typeof value === 'string' && value.startsWith('data:')) continue;
+    if (key === 'vatNumber') {
+      const vat = sanitizeVatNumber(value);
+      if (vat) out[key] = vat;
+      continue;
+    }
     out[key] = value;
   }
   return out;
 }
 
+/** Cloud paths are owner-only: never write/read without a matching session. */
+function assertOwner(uid: string): void {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) {
+    const err = new Error('no-session') as Error & { code: string };
+    err.code = 'auth/no-session';
+    throw err;
+  }
+}
+
 export async function saveUserProfile(session: PortalSession): Promise<void> {
   if (!session.accountId) return;
+  assertOwner(session.accountId);
   await setDoc(
     doc(db, 'users', session.accountId),
     cleanRecord({
@@ -43,6 +59,7 @@ export async function saveUserProfile(session: PortalSession): Promise<void> {
 }
 
 export async function loadUserProfile(uid: string): Promise<Partial<PortalSession> | null> {
+  assertOwner(uid);
   const profileSnap = await getDoc(doc(db, 'users', uid));
   return profileSnap.exists() ? (profileSnap.data() as Partial<PortalSession>) : null;
 }
@@ -68,6 +85,7 @@ export async function syncUserData(
   warranties: Warranty[],
   claims: Claim[]
 ): Promise<void> {
+  assertOwner(uid);
   await syncCollection(uid, 'warranties', warranties);
   await syncCollection(uid, 'claims', claims);
 }
@@ -75,6 +93,7 @@ export async function syncUserData(
 export async function loadUserData(
   uid: string
 ): Promise<{ warranties: Warranty[]; claims: Claim[] }> {
+  assertOwner(uid);
   const [wSnap, cSnap] = await Promise.all([
     getDocs(collection(db, 'users', uid, 'warranties')),
     getDocs(collection(db, 'users', uid, 'claims')),
@@ -90,6 +109,7 @@ export async function registerPushNotifications(
   uid: string,
   onForeground: (title: string, body: string) => void
 ): Promise<boolean> {
+  if (!auth.currentUser || auth.currentUser.uid !== uid) return false;
   try {
     if (!('Notification' in window) || !('serviceWorker' in navigator)) return false;
     const permission = await Notification.requestPermission();
@@ -175,5 +195,6 @@ export async function ocrInvoice(imageBase64: string, mimeType: string): Promise
 }
 
 export async function deleteFcmToken(uid: string, token: string): Promise<void> {
+  assertOwner(uid);
   await deleteDoc(doc(db, 'users', uid, 'fcmTokens', token));
 }

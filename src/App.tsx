@@ -82,6 +82,7 @@ import {
   saveUserProfile,
   syncUserData,
 } from './services/cloudSync';
+import { mergeById } from './utils/cloudMerge';
 import {
   computeInvoiceFingerprint,
   findDuplicateInvoice,
@@ -298,6 +299,10 @@ export default function App() {
   // Real account: Firebase Auth session is the source of truth.
   const cloudLoadedForRef = useRef<string | null>(null);
   const cloudPermissionWarnedRef = useRef(false);
+  const warrantiesRef = useRef(warranties);
+  warrantiesRef.current = warranties;
+  const claimsRef = useRef(claims);
+  claimsRef.current = claims;
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
@@ -328,10 +333,15 @@ export default function App() {
           if (cloudLoadedForRef.current !== user.uid) {
             cloudLoadedForRef.current = user.uid;
             const cloud = await loadUserData(user.uid);
-            if (cloud.warranties.length || cloud.claims.length) {
-              setWarranties(cloud.warranties);
-              setClaims(cloud.claims);
-            }
+            // Merge (never overwrite): local records saved before login or
+            // offline survive, then the merged set syncs back up at once.
+            const mergedWarranties = mergeById(warrantiesRef.current, cloud.warranties);
+            const mergedClaims = mergeById(claimsRef.current, cloud.claims);
+            setWarranties(mergedWarranties);
+            setClaims(mergedClaims);
+            void syncUserData(user.uid, mergedWarranties, mergedClaims).catch(() => {
+              /* stays local; retried on reconnect / next change */
+            });
             void registerPushNotifications(user.uid, (title, body) =>
               showToast(body ? `${title}: ${body}` : title)
             );
@@ -346,16 +356,28 @@ export default function App() {
   }, []);
 
   // Sync this user's warranties/claims to their own Firestore space.
+  // Runs on change, right after login (merge above) and when the
+  // connection comes back. Without a live session data stays on-device
+  // with clear guidance to sign in — never a misleading denial.
   useEffect(() => {
     const uid = portalSession?.accountId;
     if (!uid || cloudLoadedForRef.current !== uid) return;
+    if (!auth.currentUser || auth.currentUser.uid !== uid) return;
     const timer = window.setTimeout(() => {
       void syncUserData(uid, warranties, claims).catch((error: unknown) => {
         const code = (error as { code?: string })?.code ?? '';
-        if (code.includes('permission-denied') && !cloudPermissionWarnedRef.current) {
+        if (code === 'auth/no-session') {
+          if (!cloudPermissionWarnedRef.current) {
+            cloudPermissionWarnedRef.current = true;
+            showToast(
+              'بياناتك محفوظة على هذا الجهاز. سجّل دخولك بحسابك لمزامنتها سحابياً.',
+              'error'
+            );
+          }
+        } else if (code.includes('permission-denied') && !cloudPermissionWarnedRef.current) {
           cloudPermissionWarnedRef.current = true;
           showToast(
-            'تعذّر الحفظ السحابي: لا توجد صلاحية (permission-denied). بياناتك محفوظة على هذا الجهاز، وتأكد أنك مسجّل دخول بحسابك ثم أعد المحاولة.',
+            'تعذّر الحفظ السحابي حالياً. بياناتك محفوظة على هذا الجهاز وستُزامَن تلقائياً عند عودة الاتصال.',
             'error'
           );
         }
@@ -363,6 +385,19 @@ export default function App() {
     }, 800);
     return () => window.clearTimeout(timer);
   }, [portalSession?.accountId, warranties, claims]);
+
+  // Re-sync automatically when connectivity returns.
+  useEffect(() => {
+    const onOnline = () => {
+      const uid = auth.currentUser?.uid;
+      if (!uid || cloudLoadedForRef.current !== uid) return;
+      void syncUserData(uid, warrantiesRef.current, claimsRef.current).catch(() => {
+        /* next change / reconnect retries */
+      });
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, []);
 
   useEffect(() => {
     saveMerchantOffers(offers);

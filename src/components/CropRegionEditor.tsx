@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { Crop, Loader2, PencilLine, X } from 'lucide-react';
+import { Crop, Loader2, PencilLine, RotateCcw, ScanBarcode, Square, X } from 'lucide-react';
 import type { CropRegion } from '../utils/imageDecode';
 
 interface CropRegionEditorProps {
@@ -13,10 +13,28 @@ interface CropRegionEditorProps {
 }
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const MIN = 0.08;
+const DEFAULT_CROP: CropRegion = { x: 0.15, y: 0.5, width: 0.7, height: 0.45 };
+
+type Handle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
+
+const HANDLES: Array<{ id: Exclude<Handle, 'move'>; className: string; cursor: string }> = [
+  { id: 'nw', className: '-top-3 -start-3', cursor: 'cursor-nwse-resize' },
+  { id: 'n', className: '-top-3 left-1/2 -translate-x-1/2', cursor: 'cursor-ns-resize' },
+  { id: 'ne', className: '-top-3 -end-3', cursor: 'cursor-nesw-resize' },
+  { id: 'e', className: 'top-1/2 -end-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
+  { id: 'se', className: '-bottom-3 -end-3', cursor: 'cursor-nwse-resize' },
+  { id: 's', className: '-bottom-3 left-1/2 -translate-x-1/2', cursor: 'cursor-ns-resize' },
+  { id: 'sw', className: '-bottom-3 -start-3', cursor: 'cursor-nesw-resize' },
+  { id: 'w', className: 'top-1/2 -start-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
+];
 
 /**
- * Manual crop for the QR/barcode area: drag the box to move it, drag the
- * corner handle to resize. Coordinates are fractions of the image.
+ * Manual crop for the QR/barcode area: drag the box to move it, drag any
+ * corner or edge to resize width and height freely. Quick presets for a
+ * square QR and a horizontal barcode, a zoomed preview of the selection,
+ * and touch-action:none so the page never scrolls while dragging.
+ * Coordinates are fractions of the image.
  */
 export function CropRegionEditor({
   imageUrl,
@@ -27,18 +45,19 @@ export function CropRegionEditor({
   onCancel,
 }: CropRegionEditorProps) {
   const ar = lang === 'ar';
-  // Default: bottom area, where the ZATCA QR usually is.
-  const [crop, setCrop] = useState<CropRegion>({ x: 0.15, y: 0.5, width: 0.7, height: 0.45 });
+  const [crop, setCrop] = useState<CropRegion>(DEFAULT_CROP);
+  const [imgSize, setImgSize] = useState<{ w: number; h: number } | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<{
-    mode: 'move' | 'resize';
+    mode: Handle;
     startX: number;
     startY: number;
     start: CropRegion;
   } | null>(null);
 
-  const onPointerDown = (mode: 'move' | 'resize') => (e: ReactPointerEvent) => {
+  const onPointerDown = (mode: Handle) => (e: ReactPointerEvent) => {
     e.preventDefault();
+    e.stopPropagation();
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
     dragRef.current = { mode, startX: e.clientX, startY: e.clientY, start: crop };
   };
@@ -47,27 +66,66 @@ export function CropRegionEditor({
     const drag = dragRef.current;
     const frame = frameRef.current;
     if (!drag || !frame) return;
+    e.preventDefault();
     const rect = frame.getBoundingClientRect();
     const dx = (e.clientX - drag.startX) / rect.width;
     const dy = (e.clientY - drag.startY) / rect.height;
+    const s = drag.start;
     if (drag.mode === 'move') {
       setCrop({
-        ...drag.start,
-        x: clamp(drag.start.x + dx, 0, 1 - drag.start.width),
-        y: clamp(drag.start.y + dy, 0, 1 - drag.start.height),
+        ...s,
+        x: clamp(s.x + dx, 0, 1 - s.width),
+        y: clamp(s.y + dy, 0, 1 - s.height),
       });
-    } else {
-      setCrop({
-        ...drag.start,
-        width: clamp(drag.start.width + dx, 0.12, 1 - drag.start.x),
-        height: clamp(drag.start.height + dy, 0.12, 1 - drag.start.y),
-      });
+      return;
     }
+    let { x, y, width, height } = s;
+    if (drag.mode.includes('e')) width = clamp(s.width + dx, MIN, 1 - s.x);
+    if (drag.mode.includes('s')) height = clamp(s.height + dy, MIN, 1 - s.y);
+    if (drag.mode.includes('w')) {
+      const nx = clamp(s.x + dx, 0, s.x + s.width - MIN);
+      width = s.width + (s.x - nx);
+      x = nx;
+    }
+    if (drag.mode.includes('n')) {
+      const ny = clamp(s.y + dy, 0, s.y + s.height - MIN);
+      height = s.height + (s.y - ny);
+      y = ny;
+    }
+    setCrop({ x, y, width, height });
   };
 
   const endDrag = () => {
     dragRef.current = null;
   };
+
+  const presetSquare = () => {
+    // 1:1 in image pixels, centred on the current selection.
+    const aspect = imgSize ? imgSize.h / imgSize.w : 1;
+    const side = Math.min(0.7, 0.7 * aspect, 1);
+    const width = clamp(side, MIN, 1);
+    const height = clamp(width / aspect, MIN, 1);
+    setCrop({
+      x: clamp(crop.x + crop.width / 2 - width / 2, 0, 1 - width),
+      y: clamp(crop.y + crop.height / 2 - height / 2, 0, 1 - height),
+      width,
+      height,
+    });
+  };
+
+  const presetBarcode = () => {
+    const width = 0.9;
+    const height = 0.22;
+    setCrop({
+      x: (1 - width) / 2,
+      y: clamp(crop.y + crop.height / 2 - height / 2, 0, 1 - height),
+      width,
+      height,
+    });
+  };
+
+  const previewAspect =
+    imgSize && crop.height > 0 ? (crop.width * imgSize.w) / (crop.height * imgSize.h) : 4 / 3;
 
   return (
     <section className="animate-modal-in rounded-2xl border-2 border-[#198754]/50 bg-white p-4 shadow-sm sm:p-5">
@@ -78,8 +136,8 @@ export function CropRegionEditor({
           </h3>
           <p className="mt-0.5 text-[12px] leading-relaxed text-[#3f5c4d]">
             {ar
-              ? 'اسحب الإطار فوق الرمز، وكبّره أو صغّره من الزاوية، ثم اضغط «قصّ وإعادة المحاولة».'
-              : 'Drag the frame over the code, resize from the corner, then tap “Crop & retry”.'}
+              ? 'اسحب الإطار فوق الرمز، ومدّده من الزوايا أو الحواف، ثم اضغط «قصّ وإعادة المحاولة».'
+              : 'Drag the frame over the code, stretch it from corners or edges, then tap “Crop & retry”.'}
           </p>
         </div>
         <button
@@ -92,33 +150,98 @@ export function CropRegionEditor({
         </button>
       </div>
 
+      <div className="mb-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={presetSquare}
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+        >
+          <Square className="h-4 w-4" />
+          {ar ? 'مربع QR (1:1)' : 'QR square (1:1)'}
+        </button>
+        <button
+          type="button"
+          onClick={presetBarcode}
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+        >
+          <ScanBarcode className="h-4 w-4" />
+          {ar ? 'باركود أفقي' : 'Horizontal barcode'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setCrop(DEFAULT_CROP)}
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+        >
+          <RotateCcw className="h-4 w-4" />
+          {ar ? 'إعادة ضبط' : 'Reset'}
+        </button>
+      </div>
+
       <div
         ref={frameRef}
         className="relative mx-auto w-full max-w-md touch-none select-none overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
+        style={{ touchAction: 'none' }}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        <img src={imageUrl} alt="" className="block w-full" draggable={false} />
+        <img
+          src={imageUrl}
+          alt=""
+          className="block w-full touch-none"
+          style={{ touchAction: 'none' }}
+          draggable={false}
+          onLoad={(e) =>
+            setImgSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })
+          }
+        />
         <div
           role="slider"
           aria-label={ar ? 'إطار القص' : 'Crop frame'}
           onPointerDown={onPointerDown('move')}
-          className="absolute cursor-move border-2 border-[#34d399] bg-[#198754]/15 shadow-[0_0_0_9999px_rgba(8,32,21,0.45)]"
+          className="absolute cursor-move touch-none border-2 border-[#34d399] bg-[#198754]/15 shadow-[0_0_0_9999px_rgba(8,32,21,0.45)]"
           style={{
             left: `${crop.x * 100}%`,
             top: `${crop.y * 100}%`,
             width: `${crop.width * 100}%`,
             height: `${crop.height * 100}%`,
+            touchAction: 'none',
           }}
         >
-          <span
-            onPointerDown={onPointerDown('resize')}
-            aria-hidden="true"
-            className="absolute -bottom-3 -end-3 grid h-7 w-7 cursor-nwse-resize place-items-center rounded-full border-2 border-white bg-[#198754] text-white shadow"
-          >
-            <Crop className="h-3.5 w-3.5" />
-          </span>
+          {HANDLES.map((h) => (
+            <span
+              key={h.id}
+              onPointerDown={onPointerDown(h.id)}
+              aria-hidden="true"
+              className={`absolute grid h-7 w-7 touch-none place-items-center rounded-full border-2 border-white bg-[#198754] shadow ${h.className} ${h.cursor}`}
+              style={{ touchAction: 'none' }}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Zoomed preview of the selected region */}
+      <div className="mx-auto mt-3 w-full max-w-md">
+        <p className="mb-1.5 text-[12px] font-bold text-[#3f5c4d]">
+          {ar ? 'معاينة مكبّرة للمنطقة المحددة' : 'Zoomed preview of the selection'}
+        </p>
+        <div
+          className="relative w-full overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
+          style={{ aspectRatio: String(clamp(previewAspect, 0.4, 4)) }}
+        >
+          <img
+            src={imageUrl}
+            alt=""
+            draggable={false}
+            className="absolute max-w-none"
+            style={{
+              width: `${100 / crop.width}%`,
+              left: `${(-crop.x / crop.width) * 100}%`,
+              top: `${(-crop.y / crop.height) * 100}%`,
+              height: `${100 / crop.height}%`,
+              objectFit: 'fill',
+            }}
+          />
         </div>
       </div>
 

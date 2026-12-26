@@ -282,7 +282,7 @@ export function DashboardView({
             <ScanLine className="h-6 w-6" strokeWidth={2.1} />
           </span>
           <div className="min-w-0">
-            <h2 className="text-[17px] font-extrabold text-[#0f5132] sm:text-[19px]">
+            <h2 className="text-[15.5px] font-extrabold leading-snug text-[#0f5132] [overflow-wrap:anywhere] sm:text-[19px]">
               {t.scanner.title}
             </h2>
             <p className="mt-0.5 text-[13px] leading-relaxed text-[#5d786a]">
@@ -295,10 +295,10 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenScanner}
-            className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2.5 rounded-[14px] bg-[#198754] px-5 py-2.5 text-center text-[14px] font-bold text-white shadow-[0_4px_12px_rgba(25,135,84,0.24)] hover:bg-[#146c43]"
+            className="inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[14px] bg-[#198754] px-4 py-2.5 text-center text-[13px] font-bold leading-snug text-white shadow-[0_4px_12px_rgba(25,135,84,0.24)] hover:bg-[#146c43] sm:px-5 sm:text-[14px]"
           >
             <ScanLine className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-            <span>{t.scanner.title}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{t.scanner.title}</span>
           </button>
 
           <button
