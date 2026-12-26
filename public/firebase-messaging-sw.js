@@ -3,7 +3,7 @@ importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/12.0.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-  apiKey: 'AIzaSyDPG6D00L9bRq_pznAKWpk7JZbrlr1jl2M',
+  apiKey: 'AIzaSyDPG6D0OL9bRq_pznAKWpk7JZbrlr1jl2M',
   authDomain: 'smart-dhamani.firebaseapp.com',
   projectId: 'smart-dhamani',
   storageBucket: 'smart-dhamani.firebasestorage.app',

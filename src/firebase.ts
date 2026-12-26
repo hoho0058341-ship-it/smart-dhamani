@@ -7,12 +7,13 @@ import { getFunctions } from 'firebase/functions';
 // Firebase web config is a public client identifier (not a server secret).
 // Access is controlled by Firebase Auth + Firestore/Storage security rules.
 export const firebaseConfig = {
-  apiKey: 'AIzaSyDPG6D00L9bRq_pznAKWpk7JZbrlr1jl2M',
+  apiKey: 'AIzaSyDPG6D0OL9bRq_pznAKWpk7JZbrlr1jl2M',
   authDomain: 'smart-dhamani.firebaseapp.com',
   projectId: 'smart-dhamani',
   storageBucket: 'smart-dhamani.firebasestorage.app',
   messagingSenderId: '46628146048',
   appId: '1:46628146048:web:7cc8a3a38fdd9472000f65',
+  measurementId: 'G-EV7PF4R61W',
 };
 
 // Public VAPID key for Web Push (FCM). The private key stays in Firebase.
