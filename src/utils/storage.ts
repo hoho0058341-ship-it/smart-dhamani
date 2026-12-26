@@ -262,26 +262,60 @@ export function savePortalAccounts(accounts: StoredPortalAccount[]): boolean {
   }
 }
 
+const PBKDF2_ITERATIONS = 210_000;
+const toB64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const fromB64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+
+async function pbkdf2(secret: string, salt: Uint8Array, iterations: number): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt: salt as BufferSource, iterations, hash: 'SHA-256' },
+    key,
+    256
+  );
+  return new Uint8Array(bits);
+}
+
+/** Salted PBKDF2 (local-only demo auth; real multi-user auth needs a backend). */
 export async function hashPortalSecret(secret: string): Promise<string> {
   const normalized = secret.trim();
   if (!normalized) return '';
-  if (typeof crypto !== 'undefined' && crypto.subtle) {
-    try {
-      const encoded = new TextEncoder().encode(`dhamani-v1:${normalized}`);
-      const digest = await crypto.subtle.digest('SHA-256', encoded);
-      return Array.from(new Uint8Array(digest))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-    } catch {
-      // Fallback below
+  if (typeof crypto === 'undefined' || !crypto.subtle) throw new Error('crypto_unavailable');
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2(normalized, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${toB64(salt)}$${toB64(hash)}`;
+}
+
+export async function verifyPortalSecret(secret: string, stored: string): Promise<boolean> {
+  const normalized = secret.trim();
+  if (!normalized || !stored) return false;
+  try {
+    if (stored.startsWith('pbkdf2$')) {
+      const [, iterRaw, saltRaw, hashRaw] = stored.split('$');
+      const iterations = Number(iterRaw);
+      if (!Number.isInteger(iterations) || iterations < 100_000 || iterations > 1_000_000) return false;
+      const expected = fromB64(hashRaw);
+      const actual = await pbkdf2(normalized, fromB64(saltRaw), iterations);
+      if (actual.length !== expected.length) return false;
+      let diff = 0;
+      actual.forEach((b, i) => { diff |= b ^ expected[i]; });
+      return diff === 0;
     }
+    // Legacy unsalted SHA-256 / FNV hashes: verify once so login can upgrade them.
+    const encoded = new TextEncoder().encode(`dhamani-v1:${normalized}`);
+    const digest = await crypto.subtle.digest('SHA-256', encoded);
+    const legacy = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (stored === legacy) return true;
+    let h = 2166136261;
+    for (let i = 0; i < normalized.length; i++) { h ^= normalized.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return stored === `fnv-${(h >>> 0).toString(16)}`;
+  } catch {
+    return false;
   }
-  let h = 2166136261;
-  for (let i = 0; i < normalized.length; i++) {
-    h ^= normalized.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  return `fnv-${(h >>> 0).toString(16)}`;
+}
+
+export function isLegacyPortalHash(stored: string): boolean {
+  return Boolean(stored) && !stored.startsWith('pbkdf2$');
 }
 
 export function loadMerchantOffers(): MerchantOffer[] {
@@ -442,16 +476,63 @@ export function parseBackupPayload(jsonText: string): AppBackupData | null {
     ) {
       return null;
     }
+    if (data.warranties.length > 5000 || data.claims.length > 5000) return null;
+    const cleanText = (v: unknown, max = 2000) => (typeof v === 'string' ? v.slice(0, max) : '');
+    const cleanReceipt = (r: unknown) => {
+      if (!r || typeof r !== 'object') return undefined;
+      const rec = r as Record<string, unknown>;
+      const dataUrl = typeof rec.dataUrl === 'string' ? rec.dataUrl : '';
+      const safeDataUrl =
+        dataUrl.length <= 20_000_000 &&
+        /^data:(image\/(jpeg|png|webp)|application\/pdf);base64,/.test(dataUrl)
+          ? dataUrl
+          : '';
+      if (!safeDataUrl) return undefined;
+      return {
+        name: cleanText(rec.name, 255) || 'receipt',
+        mimeType: cleanText(rec.mimeType, 100),
+        sizeBytes: typeof rec.sizeBytes === 'number' ? rec.sizeBytes : 0,
+        dataUrl: safeDataUrl,
+      };
+    };
+    const rawProfile = data.profile && typeof data.profile === 'object' ? data.profile : {};
     const profile: UserProfile = {
       ...DEFAULT_PROFILE,
-      ...(data.profile && typeof data.profile === 'object' ? data.profile : {}),
+      name: cleanText(rawProfile.name, 200) || DEFAULT_PROFILE.name,
+      email: cleanText(rawProfile.email, 320),
+      phone: cleanText(rawProfile.phone, 40),
+      city: cleanText(rawProfile.city, 100),
+      warningThresholdDays:
+        typeof rawProfile.warningThresholdDays === 'number' &&
+        rawProfile.warningThresholdDays >= 1 &&
+        rawProfile.warningThresholdDays <= 365
+          ? rawProfile.warningThresholdDays
+          : DEFAULT_PROFILE.warningThresholdDays,
+      notificationsEnabled: rawProfile.notificationsEnabled === true,
     };
     return {
       version: typeof data.version === 'number' ? data.version : 3,
       exportedAt: typeof data.exportedAt === 'string' ? data.exportedAt : new Date().toISOString(),
       profile,
-      warranties: data.warranties,
-      claims: data.claims,
+      warranties: data.warranties
+        .filter((w: unknown) => Boolean(w && typeof w === 'object'))
+        .map((w: Record<string, unknown>, idx: number) => ({
+          ...(w as unknown as Warranty),
+          id: cleanText(w.id, 100) || `imported-w-${idx}`,
+          product: cleanText(w.product, 500),
+          brand: cleanText(w.brand, 200),
+          store: cleanText(w.store, 200),
+          invoice: cleanText(w.invoice, 200),
+          notes: cleanText(w.notes, 5000),
+          receipt: cleanReceipt(w.receipt),
+        })),
+      claims: data.claims
+        .filter((c: unknown) => Boolean(c && typeof c === 'object'))
+        .map((c: Record<string, unknown>, idx: number) => ({
+          ...(c as unknown as Claim),
+          id: cleanText(c.id, 100) || `imported-c-${idx}`,
+          issueDescription: cleanText(c.issueDescription, 5000),
+        })),
     };
   } catch {
     return null;
