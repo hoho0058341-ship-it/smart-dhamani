@@ -13,13 +13,13 @@ function assetUrl(relativePath: string): string {
 }
 
 export const DEFAULT_PROFILE: UserProfile = {
-  name: 'محمد السعيد',
-  email: 'mohammed@email.com',
-  phone: '055 842 1903',
+  name: '',
+  email: '',
+  phone: '',
   city: 'الرياض',
   warningThresholdDays: 30,
   notificationsEnabled: true,
-  avatarUrl: assetUrl('src/assets/images/avatar_mohammed_1798014397475.jpg'),
+  avatarUrl: '',
 };
 
 export function createSeedWarranties(): Warranty[] {
@@ -218,14 +218,14 @@ export const DEFAULT_MERCHANT_SETTINGS = {
   autoReturnWindowDays: 7,
   autoNotifyOnIssue: true,
   autoNotifyExpiringDays: 30,
-  vatNumber: '310456789000003',
+  vatNumber: '',
   invoicePrefix: 'INV-2026-',
   receiptFooterNote:
     'يشمل الضمان عيوب التصنيع وفق أنظمة وزارة التجارة السعودية. يرجى إبراز رقم الفاتورة أو البطاقة الرقمية عند الصيانة.',
-  supportEmail: 'warranty@elnokhba.sa',
-  supportPhone: '0114002200',
-  whatsappNumber: '966500112233',
-  website: 'https://elnokhba.sa',
+  supportEmail: '',
+  supportPhone: '',
+  whatsappNumber: '',
+  website: '',
   logoTagline: 'شريكك المعتمد في الإلكترونيات والأجهزة المنزلية',
 };
 

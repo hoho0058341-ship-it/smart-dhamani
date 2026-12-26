@@ -12,14 +12,7 @@ import type {
   UserProfile,
   Warranty,
 } from '../types/warranty';
-import {
-  createSeedBranches,
-  createSeedClaims,
-  createSeedOffers,
-  createSeedWarranties,
-  DEFAULT_MERCHANT_SETTINGS,
-  DEFAULT_PROFILE,
-} from './seedData';
+import { DEFAULT_MERCHANT_SETTINGS, DEFAULT_PROFILE } from './seedData';
 
 const STORAGE_KEYS = {
   warranties: 'dhamani-warranties-v3',
@@ -42,11 +35,12 @@ export function loadWarranties(): Warranty[] {
     const raw =
       localStorage.getItem(STORAGE_KEYS.warranties) ??
       localStorage.getItem('dhamani-warranties-v2');
-    if (!raw) return createSeedWarranties();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return createSeedWarranties();
+    if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((w): w is Record<string, unknown> => Boolean(w && typeof w === 'object'))
+      .filter((w) => !(typeof w.id === 'string' && w.id.startsWith('seed-')))
       .map((w, idx) => ({
         ...(w as unknown as Warranty),
         id: typeof w.id === 'string' && w.id ? w.id : `legacy-w-${idx}`,
@@ -70,7 +64,7 @@ export function loadWarranties(): Warranty[] {
         createdAt: typeof w.createdAt === 'string' && w.createdAt ? w.createdAt : '2026-01-01',
       }));
   } catch {
-    return createSeedWarranties();
+    return [];
   }
 }
 
@@ -100,11 +94,12 @@ export function loadClaims(): Claim[] {
     const raw =
       localStorage.getItem(STORAGE_KEYS.claims) ??
       localStorage.getItem('dhamani-claims-v2');
-    if (!raw) return createSeedClaims();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return createSeedClaims();
+    if (!Array.isArray(parsed)) return [];
     return parsed
       .filter((c): c is Record<string, unknown> => Boolean(c && typeof c === 'object'))
+      .filter((c) => !(typeof c.id === 'string' && c.id.startsWith('claim-seed-')))
       .map((c, idx) => ({
         ...(c as unknown as Claim),
         id: typeof c.id === 'string' && c.id ? c.id : `legacy-c-${idx}`,
@@ -131,7 +126,7 @@ export function loadClaims(): Claim[] {
         updatedAt: typeof c.updatedAt === 'string' && c.updatedAt ? c.updatedAt : '2026-01-01',
       }));
   } catch {
-    return createSeedClaims();
+    return [];
   }
 }
 
@@ -321,11 +316,11 @@ export function isLegacyPortalHash(stored: string): boolean {
 export function loadMerchantOffers(): MerchantOffer[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.merchantOffers);
-    if (!raw) return createSeedOffers();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MerchantOffer[]) : createSeedOffers();
+    return Array.isArray(parsed) ? (parsed as MerchantOffer[]) : [];
   } catch {
-    return createSeedOffers();
+    return [];
   }
 }
 
@@ -341,11 +336,11 @@ export function saveMerchantOffers(offers: MerchantOffer[]): boolean {
 export function loadMerchantBranches(): MerchantBranch[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEYS.merchantBranches);
-    if (!raw) return createSeedBranches();
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as MerchantBranch[]) : createSeedBranches();
+    return Array.isArray(parsed) ? (parsed as MerchantBranch[]) : [];
   } catch {
-    return createSeedBranches();
+    return [];
   }
 }
 

@@ -72,7 +72,16 @@ import {
   getReceiptFromDB,
   saveReceiptToDB,
 } from './utils/receiptDb';
-import { createSeedClaims, createSeedWarranties, DEFAULT_PROFILE } from './utils/seedData';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth } from './firebase';
+import {
+  loadUserData,
+  loadUserProfile,
+  notifyInvoiceAccepted,
+  registerPushNotifications,
+  saveUserProfile,
+  syncUserData,
+} from './services/cloudSync';
 import {
   computeInvoiceFingerprint,
   findDuplicateInvoice,
@@ -168,7 +177,6 @@ interface ToastState {
 type ConfirmAction =
   | { kind: 'delete_warranty'; id: string; label: string }
   | { kind: 'delete_claim'; id: string; label: string }
-  | { kind: 'reset_demo' }
   | { kind: 'clear_all' };
 
 export default function App() {
@@ -286,6 +294,65 @@ export default function App() {
   useEffect(() => {
     savePortalSession(portalSession);
   }, [portalSession]);
+
+  // Real account: Firebase Auth session is the source of truth.
+  const cloudLoadedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (!user) {
+        cloudLoadedForRef.current = null;
+        setPortalSession((prev) => (prev?.accountId ? null : prev));
+        return;
+      }
+      void (async () => {
+        try {
+          const profileDoc = await loadUserProfile(user.uid);
+          setPortalSession((prev) => {
+            if (prev?.accountId === user.uid) return prev;
+            return {
+              role: profileDoc?.role === 'merchant' ? 'merchant' : 'consumer',
+              accountId: user.uid,
+              fullName: profileDoc?.fullName || user.displayName || undefined,
+              merchantName: profileDoc?.merchantName,
+              merchantCR: profileDoc?.merchantCR,
+              branch: profileDoc?.branch,
+              phone: profileDoc?.phone || user.phoneNumber || undefined,
+              email: profileDoc?.email || user.email || undefined,
+              city: profileDoc?.city,
+              isGuest: false,
+              rememberMe: true,
+              loggedInAt: new Date().toISOString(),
+            };
+          });
+          if (cloudLoadedForRef.current !== user.uid) {
+            cloudLoadedForRef.current = user.uid;
+            const cloud = await loadUserData(user.uid);
+            if (cloud.warranties.length || cloud.claims.length) {
+              setWarranties(cloud.warranties);
+              setClaims(cloud.claims);
+            }
+            void registerPushNotifications(user.uid, (title, body) =>
+              showToast(body ? `${title}: ${body}` : title)
+            );
+          }
+        } catch {
+          /* offline / Firebase not configured yet: local cache still shows */
+        }
+      })();
+    });
+    return unsubscribe;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync this user's warranties/claims to their own Firestore space.
+  useEffect(() => {
+    const uid = portalSession?.accountId;
+    if (!uid || cloudLoadedForRef.current !== uid) return;
+    const timer = window.setTimeout(() => {
+      void syncUserData(uid, warranties, claims).catch(() => undefined);
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [portalSession?.accountId, warranties, claims]);
 
   useEffect(() => {
     saveMerchantOffers(offers);
@@ -1036,6 +1103,11 @@ export default function App() {
     setWarranties((prev) => [newWarranty, ...prev]);
     setActiveView('warranties');
     showToast(lang === 'ar' ? 'تم حفظ الضمان تلقائياً بنجاح' : 'Warranty saved successfully');
+    void notifyInvoiceAccepted(
+      lang === 'ar'
+        ? `تم قبول فاتورة ${newWarranty.store || ''} وحفظ ضمان ${newWarranty.product}`
+        : `Invoice accepted and warranty saved for ${newWarranty.product}`
+    );
   };
 
   const handleSaveWarrantyForm = (values: WarrantyFormValues) => {
@@ -1162,6 +1234,11 @@ export default function App() {
       };
       setWarranties((prev) => [newWarranty, ...prev]);
       showToast(lang === 'ar' ? 'تمت إضافة الضمان بنجاح' : 'Warranty added successfully');
+      void notifyInvoiceAccepted(
+        lang === 'ar'
+          ? `تم قبول فاتورة ${newWarranty.store || ''} وحفظ ضمان ${newWarranty.product}`
+          : `Invoice accepted and warranty saved for ${newWarranty.product}`
+      );
     }
 
     setEditingWarrantyId(null);
@@ -1315,16 +1392,6 @@ export default function App() {
     } else if (confirmAction.kind === 'delete_claim') {
       setClaims((prev) => prev.filter((c) => c.id !== confirmAction.id));
       showToast(isEn ? 'Claim deleted' : 'تم حذف ملف المطالبة');
-    } else if (confirmAction.kind === 'reset_demo') {
-      void clearAllReceiptsFromDB();
-      setProfile(DEFAULT_PROFILE);
-      setWarranties(createSeedWarranties());
-      setClaims(createSeedClaims());
-      setNotificationStates({});
-      setStatusFilter('all');
-      setCategoryFilter('all');
-      setSearchQuery('');
-      showToast(isEn ? 'Demo data restored' : 'تمت استعادة البيانات الافتراضية');
     } else if (confirmAction.kind === 'clear_all') {
       void clearAllReceiptsFromDB();
       clearAllStoredKeys();
@@ -1361,15 +1428,6 @@ export default function App() {
           confirmLabel: isEn ? 'Delete Claim' : 'حذف المطالبة',
           tone: 'danger' as const,
         };
-      case 'reset_demo':
-        return {
-          title: isEn ? 'Restore Demo Data' : 'استعادة البيانات التجريبية',
-          description: isEn
-            ? 'All current warranties and claims will be replaced with default demo records. Do you want to continue?'
-            : 'سيتم استبدال جميع الضمانات والمطالبات الحالية بالبيانات الافتراضية التجريبية. هل ترغب بالمتابعة؟',
-          confirmLabel: isEn ? 'Restore Data' : 'استعادة البيانات',
-          tone: 'primary' as const,
-        };
       case 'clear_all':
         return {
           title: isEn ? 'Clear All Local Data' : 'مسح جميع البيانات نهائياً',
@@ -1402,6 +1460,13 @@ export default function App() {
 
   const handlePortalLogin = (session: PortalSession) => {
     setPortalSession(session);
+    if (session.accountId) {
+      cloudLoadedForRef.current = session.accountId;
+      void saveUserProfile(session).catch(() => undefined);
+      void registerPushNotifications(session.accountId, (title, body) =>
+        showToast(body ? `${title}: ${body}` : title)
+      );
+    }
     setPortalAuthOpen(false);
     setShowFullAuth(false);
 
@@ -1463,6 +1528,8 @@ export default function App() {
   };
 
   const handleLogoutPortal = () => {
+    void signOut(auth).catch(() => undefined);
+    cloudLoadedForRef.current = null;
     setPortalAuthOpen(false);
     setPortalSession(null);
     setPortalAuthInitialRole('consumer');
@@ -1471,13 +1538,8 @@ export default function App() {
   };
 
   const handleContinueAsGuest = () => {
-    handlePortalLogin({
-      role: 'consumer',
-      fullName: profile.name,
-      phone: profile.phone,
-      isGuest: true,
-      loggedInAt: new Date().toISOString(),
-    });
+    // No guest/demo entry in the real version: a real account is required.
+    setShowFullAuth(true);
   };
 
   const handleSaveIssuedWarranty = useCallback(
@@ -1610,7 +1672,7 @@ export default function App() {
 
   const handleAddBranch = (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => {
     const merchantName =
-      portalSession?.merchantName || (isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات');
+      portalSession?.merchantName || '';
     const created: MerchantBranch = {
       ...branch,
       id: `br-${Date.now()}`,
@@ -1969,7 +2031,6 @@ export default function App() {
               onExportJSON={() => void handleExportJSON()}
               onExportCSV={handleExportCSV}
               onImportJSON={handleImportJSON}
-              onRequestResetDemoData={() => setConfirmAction({ kind: 'reset_demo' })}
               onRequestClearAllData={() => setConfirmAction({ kind: 'clear_all' })}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
               onNotify={showToast}

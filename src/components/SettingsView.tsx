@@ -5,7 +5,6 @@ import {
   Download,
   Globe,
   QrCode,
-  RotateCcw,
   Trash2,
   Upload,
 } from 'lucide-react';
@@ -20,7 +19,6 @@ interface SettingsViewProps {
   onExportJSON: () => void;
   onExportCSV: () => void;
   onImportJSON: (jsonText: string) => void;
-  onRequestResetDemoData: () => void;
   onRequestClearAllData: () => void;
   onOpenConsumerQR?: () => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
@@ -36,7 +34,6 @@ export function SettingsView({
   onExportJSON,
   onExportCSV,
   onImportJSON,
-  onRequestResetDemoData,
   onRequestClearAllData,
   onOpenConsumerQR,
   onNotify,
@@ -478,14 +475,6 @@ export function SettingsView({
               : 'A confirmation prompt will appear before deleting or resetting data.'}
           </p>
           <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              onClick={onRequestResetDemoData}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span>{t.settings.resetData}</span>
-            </button>
             <button
               type="button"
               onClick={onRequestClearAllData}

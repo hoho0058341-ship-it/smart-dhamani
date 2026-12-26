@@ -143,7 +143,7 @@ export function MerchantPortalView({
   );
 
   const merchantName =
-    session.merchantName || (isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات');
+    session.merchantName || (isEn ? 'My business' : 'منشأتي');
   const merchantCR = session.merchantCR || '4031000000';
 
   const merchantWarranties = useMemo(

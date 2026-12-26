@@ -47,7 +47,7 @@ export function MerchantSettingsTab({
   const isEn = lang === 'en';
 
   const [merchantName, setMerchantName] = useState(
-    session.merchantName || (isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات')
+    session.merchantName || (isEn ? 'My business' : 'منشأتي')
   );
   const [merchantCR, setMerchantCR] = useState(session.merchantCR || '4031000000');
   const [vatNumber, setVatNumber] = useState(settings.vatNumber);

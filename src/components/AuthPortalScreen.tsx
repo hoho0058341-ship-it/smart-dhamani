@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   BadgeCheck,
@@ -18,19 +18,20 @@ import {
 } from 'lucide-react';
 import { PROMO_POSTER_URL, PROMO_VIDEO_URL, PROMO_VTT_URL } from './PromoVideoView';
 import { LanguageToggleButton, useLanguage } from '../i18n';
-import type {
-  AccountAuthMode,
-  PortalRole,
-  PortalSession,
-  StoredPortalAccount,
-} from '../types/warranty';
+import type { AccountAuthMode, PortalRole, PortalSession } from '../types/warranty';
 import {
-  hashPortalSecret,
-  isLegacyPortalHash,
-  verifyPortalSecret,
-  loadPortalAccounts,
-  savePortalAccounts,
-} from '../utils/storage';
+  createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  RecaptchaVerifier,
+  signInWithEmailAndPassword,
+  signInWithPhoneNumber,
+  signInWithPopup,
+  updateProfile,
+  type ConfirmationResult,
+  type User as FirebaseUser,
+} from 'firebase/auth';
+import { auth } from '../firebase';
+import { saveUserProfile } from '../services/cloudSync';
 
 interface AuthPortalScreenProps {
   defaultRole?: PortalRole;
@@ -57,17 +58,16 @@ const SAUDI_CITIES: Array<{ ar: string; en: string }> = [
 
 export function AuthPortalScreen({
   defaultRole = 'consumer',
-  defaultPhone = '0501234567',
+  defaultPhone = '',
   defaultName = '',
   defaultEmail = '',
   warrantiesCount,
   onAuthenticated,
-  onContinueAsGuest,
 }: AuthPortalScreenProps) {
   const { t, lang, dir, isRTL } = useLanguage();
   const isEn = lang === 'en';
-  const defaultMerchantLabel = isEn ? 'Elite Electronics Store' : 'متجر النخبة للإلكترونيات';
-  const defaultBranchLabel = isEn ? 'Riyadh — King Fahd Rd' : 'الرياض — طريق الملك فهد';
+  const defaultMerchantLabel = '';
+  const defaultBranchLabel = '';
   const [role, setRole] = useState<PortalRole>(defaultRole);
   const [mode, setMode] = useState<AccountAuthMode>('login');
   const [showPassword, setShowPassword] = useState(false);
@@ -84,15 +84,20 @@ export function AuthPortalScreen({
   const [consumerCity, setConsumerCity] = useState('الرياض');
 
   // Business fields
-  const [merchantIdentifier, setMerchantIdentifier] = useState('4031000000');
+  const [merchantIdentifier, setMerchantIdentifier] = useState('');
   const [merchantName, setMerchantName] = useState(defaultMerchantLabel);
-  const [merchantCR, setMerchantCR] = useState('4031000000');
+  const [merchantCR, setMerchantCR] = useState('');
   const [merchantBranch, setMerchantBranch] = useState(defaultBranchLabel);
-  const [merchantPhone, setMerchantPhone] = useState('0114002200');
-  const [merchantEmail, setMerchantEmail] = useState('warranty@elnokhba.sa');
+  const [merchantPhone, setMerchantPhone] = useState('');
+  const [merchantEmail, setMerchantEmail] = useState('');
 
   // Shared password
   const [password, setPassword] = useState('');
+  const [otpPhone, setOtpPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const confirmationRef = useRef<ConfirmationResult | null>(null);
+  const recaptchaRef = useRef<RecaptchaVerifier | null>(null);
 
   const switchRole = (nextRole: PortalRole) => {
     setRole(nextRole);
@@ -108,328 +113,193 @@ export function AuthPortalScreen({
 
   const normalizeDigits = (value: string) => value.replace(/\s+/g, '').trim();
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const authErrorMessage = (err: unknown): string => {
+    const code = (err as { code?: string })?.code || '';
+    if (code.includes('api-key')) {
+      return isEn
+        ? 'Firebase settings are not active yet. The app owner must finish Firebase setup first.'
+        : 'إعدادات Firebase غير مفعّلة بعد. يلزم إكمال إعداد Firebase من لوحة التحكم أولاً.';
+    }
+    if (code.includes('operation-not-allowed')) {
+      return isEn
+        ? 'This sign-in method is not enabled yet in Firebase Console.'
+        : 'طريقة الدخول هذه غير مفعّلة بعد في Firebase Console.';
+    }
+    if (code.includes('email-already-in-use')) {
+      return isEn ? 'This email is already registered. Sign in instead.' : 'هذا البريد مسجّل مسبقاً. سجّل دخولك بدل إنشاء حساب.';
+    }
+    if (code.includes('invalid-credential') || code.includes('wrong-password') || code.includes('user-not-found')) {
+      return isEn ? 'Email or password is incorrect.' : 'البريد أو كلمة المرور غير صحيحة.';
+    }
+    if (code.includes('weak-password')) {
+      return isEn ? 'Password must be at least 6 characters.' : 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.';
+    }
+    if (code.includes('invalid-phone-number')) {
+      return isEn ? 'Enter a valid Saudi mobile number.' : 'أدخل رقم جوال سعودي صحيح.';
+    }
+    if (code.includes('invalid-verification-code')) {
+      return isEn ? 'The code is incorrect.' : 'رمز التحقق غير صحيح.';
+    }
+    if (code.includes('popup-closed') || code.includes('cancelled-popup')) {
+      return isEn ? 'Google sign-in was cancelled.' : 'تم إلغاء دخول Google.';
+    }
+    if (code.includes('unauthorized-domain')) {
+      return isEn
+        ? 'This website domain is not authorized in Firebase yet.'
+        : 'نطاق هذا الموقع غير مصرّح به في Firebase بعد.';
+    }
+    return isEn ? 'Sign-in failed. Please try again.' : 'تعذّر تسجيل الدخول. حاول مرة أخرى.';
+  };
+
+  const finishAuth = async (user: FirebaseUser, extra: Partial<PortalSession> = {}) => {
+    const session: PortalSession = {
+      role,
+      accountId: user.uid,
+      fullName:
+        role === 'consumer'
+          ? extra.fullName || consumerName.trim() || user.displayName || undefined
+          : undefined,
+      merchantName:
+        role === 'merchant' ? extra.merchantName || merchantName.trim() || undefined : undefined,
+      merchantCR: role === 'merchant' ? extra.merchantCR || merchantCR.trim() || undefined : undefined,
+      branch: role === 'merchant' ? extra.branch || merchantBranch.trim() || undefined : undefined,
+      phone:
+        extra.phone ||
+        (role === 'consumer' ? consumerPhone.trim() : merchantPhone.trim()) ||
+        user.phoneNumber ||
+        undefined,
+      email: extra.email || user.email || undefined,
+      city: role === 'consumer' ? consumerCity : undefined,
+      rememberMe,
+      isGuest: false,
+      loggedInAt: new Date().toISOString(),
+    };
+    try {
+      await saveUserProfile(session);
+    } catch {
+      /* profile sync retries on next sign-in; auth itself succeeded */
+    }
+    onAuthenticated(session);
+  };
+
+  const handleGoogle = async () => {
     setError('');
     setSubmitting(true);
-
     try {
-      const accounts = loadPortalAccounts();
-      const nowIso = new Date().toISOString();
-
-      if (role === 'consumer') {
-        if (mode === 'login') {
-          const identifier = normalizeDigits(consumerIdentifier);
-          if (!identifier) {
-            setError(
-              isEn
-                ? 'Please enter your mobile number or email.'
-                : 'يرجى إدخال رقم الجوال أو البريد الإلكتروني.'
-            );
-            return;
-          }
-
-          const existing = accounts.find(
-            (acc) =>
-              acc.role === 'consumer' &&
-              (normalizeDigits(acc.phone) === identifier ||
-                (acc.email && acc.email.toLowerCase() === identifier.toLowerCase()))
-          );
-
-          if (existing) {
-            if (!password.trim()) {
-              setError(
-                isEn
-                  ? 'Please enter the password for this account.'
-                  : 'يرجى إدخال كلمة المرور الخاصة بهذا الحساب.'
-              );
-              return;
-            }
-            if (!(await verifyPortalSecret(password, existing.passwordHash))) {
-              setError(
-                isEn
-                  ? 'Incorrect password. Please try again.'
-                  : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
-              );
-              return;
-            }
-            if (isLegacyPortalHash(existing.passwordHash)) {
-              const upgraded = await hashPortalSecret(password);
-              savePortalAccounts(
-                accounts.map((a) => (a.id === existing.id ? { ...a, passwordHash: upgraded } : a))
-              );
-            }
-            onAuthenticated({
-              role: 'consumer',
-              accountId: existing.id,
-              fullName: existing.fullName || defaultName,
-              phone: existing.phone,
-              email: existing.email,
-              city: existing.city || 'الرياض',
-              rememberMe,
-              isGuest: false,
-              loggedInAt: nowIso,
-            });
-            return;
-          }
-
-          // Quick sign-in for first-time local phone entry
-          if (password.trim().length > 0 && password.trim().length < 8) {
-            setError(
-              isEn
-                ? 'Password must be at least 8 characters.'
-                : 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'
-            );
-            return;
-          }
-
-          const isEmail = identifier.includes('@');
-          onAuthenticated({
-            role: 'consumer',
-            fullName: defaultName,
-            phone: isEmail ? defaultPhone : identifier,
-            email: isEmail ? identifier : consumerEmail || undefined,
-            city: consumerCity,
-            rememberMe,
-            isGuest: false,
-            loggedInAt: nowIso,
-          });
-          return;
-        }
-
-        // Consumer registration
-        const cleanedName = consumerName.trim();
-        const cleanedPhone = normalizeDigits(consumerPhone);
-        if (!cleanedName) {
-          setError(isEn ? 'Please enter your full name.' : 'يرجى إدخال الاسم الكامل.');
-          return;
-        }
-        if (!cleanedPhone || cleanedPhone.length < 9) {
-          setError(
-            isEn
-              ? 'Please enter a valid mobile number (e.g., 0501234567).'
-              : 'يرجى إدخال رقم جوال صحيح (مثال: 0501234567).'
-          );
-          return;
-        }
-        if (password.trim().length < 8) {
-          setError(
-            isEn
-              ? 'Please choose a password with at least 8 characters.'
-              : 'يرجى اختيار كلمة مرور من 8 أحرف أو أرقام على الأقل.'
-          );
-          return;
-        }
-
-        const duplicate = accounts.find(
-          (acc) => acc.role === 'consumer' && normalizeDigits(acc.phone) === cleanedPhone
-        );
-        if (duplicate) {
-          setError(
-            isEn
-              ? 'This number is already registered. Switch to "Sign In" to continue.'
-              : 'هذا الرقم مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.'
-          );
-          return;
-        }
-
-        const newAccount: StoredPortalAccount = {
-          id: `usr-${Date.now()}`,
-          role: 'consumer',
-          fullName: cleanedName,
-          phone: cleanedPhone,
-          email: consumerEmail.trim() || undefined,
-          city: consumerCity,
-          passwordHash: await hashPortalSecret(password),
-          createdAt: nowIso,
-        };
-        savePortalAccounts([newAccount, ...accounts]);
-
-        onAuthenticated({
-          role: 'consumer',
-          accountId: newAccount.id,
-          fullName: newAccount.fullName,
-          phone: newAccount.phone,
-          email: newAccount.email,
-          city: newAccount.city,
-          rememberMe,
-          isGuest: false,
-          loggedInAt: nowIso,
-        });
-        return;
-      }
-
-      // Merchant / Company Portal
-      if (mode === 'login') {
-        const identifier = normalizeDigits(merchantIdentifier);
-        if (!identifier) {
-          setError(
-            isEn
-              ? 'Please enter the CR number or official business email.'
-              : 'يرجى إدخال رقم السجل التجاري أو البريد الإلكتروني للمنشأة.'
-          );
-          return;
-        }
-
-        const existing = accounts.find(
-          (acc) =>
-            acc.role === 'merchant' &&
-            ((acc.merchantCR && normalizeDigits(acc.merchantCR) === identifier) ||
-              (acc.email && acc.email.toLowerCase() === identifier.toLowerCase()))
-        );
-
-        if (existing) {
-          if (!password.trim()) {
-            setError(
-              isEn
-                ? 'Please enter the password for this business account.'
-                : 'يرجى إدخال كلمة المرور الخاصة بحساب المنشأة.'
-            );
-            return;
-          }
-          if (!(await verifyPortalSecret(password, existing.passwordHash))) {
-            setError(
-              isEn
-                ? 'Incorrect password. Please try again.'
-                : 'كلمة المرور غير صحيحة. يرجى المحاولة مرة أخرى.'
-            );
-            return;
-          }
-          if (isLegacyPortalHash(existing.passwordHash)) {
-            const upgraded = await hashPortalSecret(password);
-            savePortalAccounts(
-              accounts.map((a) => (a.id === existing.id ? { ...a, passwordHash: upgraded } : a))
-            );
-          }
-          onAuthenticated({
-            role: 'merchant',
-            accountId: existing.id,
-            merchantName: existing.merchantName || defaultMerchantLabel,
-            merchantCR: existing.merchantCR || identifier,
-            branch: existing.branch,
-            phone: existing.phone,
-            email: existing.email,
-            rememberMe,
-            isGuest: false,
-            loggedInAt: nowIso,
-          });
-          return;
-        }
-
-        if (password.trim().length > 0 && password.trim().length < 8) {
-          setError(
-            isEn
-              ? 'Password must be at least 8 characters.'
-              : 'كلمة المرور يجب أن تكون 8 أحرف على الأقل.'
-          );
-          return;
-        }
-
-        const isEmail = identifier.includes('@');
-        onAuthenticated({
-          role: 'merchant',
-          merchantName: merchantName.trim() || defaultMerchantLabel,
-          merchantCR: isEmail ? merchantCR.trim() || '4031000000' : identifier,
-          branch: merchantBranch.trim() || (isEn ? 'Riyadh' : 'الرياض'),
-          phone: merchantPhone.trim(),
-          email: isEmail ? identifier : merchantEmail.trim() || undefined,
-          rememberMe,
-          isGuest: false,
-          loggedInAt: nowIso,
-        });
-        return;
-      }
-
-      // Company registration
-      const cleanedCompany = merchantName.trim();
-      const cleanedCR = normalizeDigits(merchantCR);
-      if (!cleanedCompany) {
-        setError(isEn ? 'Please enter the company or store name.' : 'يرجى إدخال اسم المنشأة أو الشركة.');
-        return;
-      }
-      if (!cleanedCR || cleanedCR.length < 7) {
-        setError(isEn ? 'Please enter a valid CR number.' : 'يرجى إدخال رقم سجل تجاري صحيح.');
-        return;
-      }
-      if (password.trim().length < 8) {
-        setError(
-          isEn
-            ? 'Please choose a password with at least 8 characters.'
-            : 'يرجى اختيار كلمة مرور من 8 أحرف أو أرقام على الأقل.'
-        );
-        return;
-      }
-
-      const duplicate = accounts.find(
-        (acc) =>
-          acc.role === 'merchant' &&
-          acc.merchantCR &&
-          normalizeDigits(acc.merchantCR) === cleanedCR
-      );
-      if (duplicate) {
-        setError(
-          isEn
-            ? 'This CR number is already registered. Switch to "Sign In" to continue.'
-            : 'رقم السجل التجاري مسجّل مسبقاً. بدّل إلى «تسجيل الدخول» للمتابعة.'
-        );
-        return;
-      }
-
-      const newCompany: StoredPortalAccount = {
-        id: `biz-${Date.now()}`,
-        role: 'merchant',
-        merchantName: cleanedCompany,
-        merchantCR: cleanedCR,
-        branch: merchantBranch.trim() || (isEn ? 'Main Branch' : 'الفرع الرئيسي'),
-        phone: normalizeDigits(merchantPhone) || '0110000000',
-        email: merchantEmail.trim() || undefined,
-        passwordHash: await hashPortalSecret(password),
-        createdAt: nowIso,
-      };
-      savePortalAccounts([newCompany, ...accounts]);
-
-      onAuthenticated({
-        role: 'merchant',
-        accountId: newCompany.id,
-        merchantName: newCompany.merchantName,
-        merchantCR: newCompany.merchantCR,
-        branch: newCompany.branch,
-        phone: newCompany.phone,
-        email: newCompany.email,
-        rememberMe,
-        isGuest: false,
-        loggedInAt: nowIso,
-      });
+      const result = await signInWithPopup(auth, new GoogleAuthProvider());
+      await finishAuth(result.user);
+    } catch (err) {
+      setError(authErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleQuickDemoConsumer = () => {
-    onAuthenticated({
-      role: 'consumer',
-      fullName: defaultName || (isEn ? 'Mohammed Al-Saeed' : 'محمد السعيد'),
-      phone: defaultPhone,
-      email: defaultEmail || 'mohammed@email.com',
-      city: 'الرياض',
-      rememberMe: true,
-      isGuest: false,
-      loggedInAt: new Date().toISOString(),
-    });
+  const normalizeSaudiPhone = (value: string): string => {
+    const digits = value.replace(/[^\d+]/g, '');
+    if (digits.startsWith('+966')) return digits;
+    if (digits.startsWith('966')) return `+${digits}`;
+    if (digits.startsWith('05')) return `+966${digits.slice(1)}`;
+    if (digits.startsWith('5')) return `+966${digits}`;
+    return digits;
   };
 
-  const handleQuickDemoMerchant = () => {
-    onAuthenticated({
-      role: 'merchant',
-      merchantName: defaultMerchantLabel,
-      merchantCR: '4031000000',
-      branch: defaultBranchLabel,
-      phone: '0114002200',
-      email: 'warranty@elnokhba.sa',
-      rememberMe: true,
-      isGuest: false,
-      loggedInAt: new Date().toISOString(),
-    });
+  const handleSendOtp = async () => {
+    setError('');
+    const phone = normalizeSaudiPhone(otpPhone || consumerPhone || consumerIdentifier);
+    if (!/^\+9665\d{8}$/.test(phone)) {
+      setError(isEn ? 'Enter a valid Saudi mobile number.' : 'أدخل رقم جوال سعودي صحيح (05xxxxxxxx).');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      if (!recaptchaRef.current) {
+        recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
+          size: 'invisible',
+        });
+      }
+      confirmationRef.current = await signInWithPhoneNumber(auth, phone, recaptchaRef.current);
+      setOtpPhone(phone);
+      setOtpSent(true);
+    } catch (err) {
+      setError(authErrorMessage(err));
+      recaptchaRef.current?.clear();
+      recaptchaRef.current = null;
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setError('');
+    if (!confirmationRef.current || otpCode.trim().length < 6) {
+      setError(isEn ? 'Enter the 6-digit code.' : 'أدخل رمز التحقق المكوّن من 6 أرقام.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const result = await confirmationRef.current.confirm(otpCode.trim());
+      await finishAuth(result.user, { phone: otpPhone });
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+    try {
+      if (mode === 'register') {
+        const email = (role === 'consumer' ? consumerEmail : merchantEmail).trim();
+        if (!email.includes('@')) {
+          setError(isEn ? 'Enter a valid email.' : 'أدخل بريداً إلكترونياً صحيحاً.');
+          return;
+        }
+        if (role === 'consumer' && !consumerName.trim()) {
+          setError(isEn ? 'Please enter your full name.' : 'يرجى إدخال الاسم الكامل.');
+          return;
+        }
+        if (role === 'merchant' && (!merchantName.trim() || merchantCR.trim().length < 7)) {
+          setError(
+            isEn
+              ? 'Enter the business name and a valid CR number.'
+              : 'أدخل اسم المنشأة ورقم سجل تجاري صحيح.'
+          );
+          return;
+        }
+        if (password.length < 6) {
+          setError(isEn ? 'Password must be at least 6 characters.' : 'كلمة المرور يجب أن تكون 6 أحرف على الأقل.');
+          return;
+        }
+        const result = await createUserWithEmailAndPassword(auth, email, password);
+        const displayName = role === 'consumer' ? consumerName.trim() : merchantName.trim();
+        if (displayName) await updateProfile(result.user, { displayName }).catch(() => undefined);
+        await finishAuth(result.user, { email });
+        return;
+      }
+      const identifier = (role === 'consumer' ? consumerIdentifier : merchantIdentifier).trim();
+      if (!identifier.includes('@')) {
+        setError(
+          isEn
+            ? 'Enter your email here, or use phone code sign-in below.'
+            : 'أدخل بريدك الإلكتروني هنا، أو استخدم دخول رمز الجوال بالأسفل.'
+        );
+        return;
+      }
+      if (!password) {
+        setError(isEn ? 'Please enter your password.' : 'يرجى إدخال كلمة المرور.');
+        return;
+      }
+      const result = await signInWithEmailAndPassword(auth, identifier, password);
+      await finishAuth(result.user, { email: identifier });
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const inputAlign = isRTL ? 'text-right' : 'text-left';
@@ -615,7 +485,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>{isEn ? 'Mobile number or email' : 'رقم الجوال أو البريد الإلكتروني'}</span>
+                      <span>{isEn ? 'Email' : 'البريد الإلكتروني'}</span>
                     </label>
                     <input
                       id="auth-consumer-identifier"
@@ -623,7 +493,7 @@ export function AuthPortalScreen({
                       dir="ltr"
                       value={consumerIdentifier}
                       onChange={(e) => setConsumerIdentifier(e.target.value)}
-                      placeholder={isEn ? '0501234567 or name@email.com' : '0501234567 أو name@email.com'}
+                      placeholder="name@email.com"
                       className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>
@@ -645,7 +515,7 @@ export function AuthPortalScreen({
                       type="text"
                       value={consumerName}
                       onChange={(e) => setConsumerName(e.target.value)}
-                      placeholder={isEn ? 'e.g. Mohammed Al-Saeed' : 'مثال: محمد السعيد'}
+                      placeholder={isEn ? 'Your full name' : 'اسمك الكامل'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -664,7 +534,7 @@ export function AuthPortalScreen({
                         dir="ltr"
                         value={consumerPhone}
                         onChange={(e) => setConsumerPhone(e.target.value)}
-                        placeholder="0501234567"
+                        placeholder="05xxxxxxxx"
                         className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
@@ -696,7 +566,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Mail className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>{isEn ? 'Email (optional)' : 'البريد الإلكتروني (اختياري)'}</span>
+                      <span>{isEn ? 'Email' : 'البريد الإلكتروني'}</span>
                     </label>
                     <input
                       id="auth-consumer-email"
@@ -719,7 +589,7 @@ export function AuthPortalScreen({
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
                       <Building2 className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>{isEn ? 'CR Number or Official Email' : 'رقم السجل التجاري أو البريد الرسمي'}</span>
+                      <span>{isEn ? 'Official business email' : 'البريد الرسمي للمنشأة'}</span>
                     </label>
                     <input
                       id="auth-merchant-identifier"
@@ -727,7 +597,7 @@ export function AuthPortalScreen({
                       dir="ltr"
                       value={merchantIdentifier}
                       onChange={(e) => setMerchantIdentifier(e.target.value)}
-                      placeholder="4031000000"
+                      placeholder={isEn ? "CR number" : "رقم السجل التجاري"}
                       className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>
@@ -744,7 +614,7 @@ export function AuthPortalScreen({
                       type="text"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      placeholder={isEn ? 'e.g. Elite Electronics Store' : 'مثال: متجر النخبة للإلكترونيات'}
+                      placeholder={isEn ? 'Business name' : 'اسم المنشأة'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -766,7 +636,7 @@ export function AuthPortalScreen({
                       type="text"
                       value={merchantName}
                       onChange={(e) => setMerchantName(e.target.value)}
-                      placeholder={isEn ? 'e.g. Elite Electronics' : 'مثال: شركة النخبة للإلكترونيات'}
+                      placeholder={isEn ? 'Business name' : 'اسم المنشأة'}
                       className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                     />
                   </div>
@@ -785,7 +655,7 @@ export function AuthPortalScreen({
                         dir="ltr"
                         value={merchantCR}
                         onChange={(e) => setMerchantCR(e.target.value)}
-                        placeholder="4031000000"
+                        placeholder={isEn ? "CR number" : "رقم السجل التجاري"}
                         className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
@@ -803,7 +673,7 @@ export function AuthPortalScreen({
                         dir="ltr"
                         value={merchantPhone}
                         onChange={(e) => setMerchantPhone(e.target.value)}
-                        placeholder="0114002200"
+                        placeholder="05xxxxxxxx"
                         className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                       />
                     </div>
@@ -822,7 +692,7 @@ export function AuthPortalScreen({
                         type="text"
                         value={merchantBranch}
                         onChange={(e) => setMerchantBranch(e.target.value)}
-                        placeholder={isEn ? 'Riyadh — King Fahd Rd' : 'الرياض — طريق الملك فهد'}
+                        placeholder={isEn ? 'Branch / city' : 'الفرع / المدينة'}
                         className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
                       />
                     </div>
@@ -857,11 +727,7 @@ export function AuthPortalScreen({
                   <span className="flex items-center gap-1.5">
                     <KeyRound className="h-3.5 w-3.5 text-[#198754]" />
                     <span>
-                      {mode === 'login'
-                        ? isEn
-                          ? 'Password (optional for quick demo login)'
-                          : 'كلمة المرور (اختيارية للدخول السريع)'
-                        : t.auth.password}
+                      {t.auth.password}
                     </span>
                   </span>
                 </label>
@@ -924,37 +790,66 @@ export function AuthPortalScreen({
               </button>
             </form>
 
-            {/* Quick demo / guest actions */}
+            {/* Real sign-in alternatives: Google + phone OTP */}
             <div className="mt-5 space-y-2.5 border-t border-[#e8f2ec] pt-4">
               <p className="text-center text-[11.5px] font-semibold text-[#6c8276]">
                 {t.auth.securityNote}
               </p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={handleQuickDemoConsumer}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
-                >
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-[#198754]" />
-                  <span>{t.auth.demoConsumer}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleQuickDemoMerchant}
-                  className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[12px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
-                >
-                  <Building2 className="h-4 w-4 shrink-0 text-[#0f5132]" />
-                  <span>{t.auth.demoMerchant}</span>
-                </button>
-              </div>
               <button
                 type="button"
-                onClick={onContinueAsGuest}
-                className="flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-bold text-[#5d786a] transition-colors hover:bg-[#f4faf6] hover:text-[#0f5132]"
+                disabled={submitting}
+                onClick={() => void handleGoogle()}
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-white px-3 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
               >
-                <span>{t.auth.guestBrowse}</span>
-                <ArrowLeft className={`h-3.5 w-3.5 ${isEn ? 'rotate-180' : ''}`} />
+                <span aria-hidden="true" className="text-[16px] font-extrabold">G</span>
+                <span>{isEn ? 'Continue with Google' : 'المتابعة بحساب Google'}</span>
               </button>
+              <div className="rounded-xl border border-[#e8f2ec] bg-[#f7fbf8] p-3">
+                <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-[#0f5132]">
+                  <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                  {isEn ? 'Sign in with mobile code (OTP)' : 'الدخول برمز الجوال (OTP)'}
+                </p>
+                <div className="flex gap-2">
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={otpPhone}
+                    onChange={(e) => setOtpPhone(e.target.value)}
+                    placeholder="05xxxxxxxx"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 font-mono text-[14px] outline-none focus:border-[#198754]"
+                  />
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void handleSendOtp()}
+                    className="min-h-[44px] shrink-0 rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white hover:bg-[#146c43] disabled:opacity-60"
+                  >
+                    {otpSent ? (isEn ? 'Resend' : 'إعادة إرسال') : isEn ? 'Send code' : 'إرسال الرمز'}
+                  </button>
+                </div>
+                {otpSent && (
+                  <div className="mt-2 flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      dir="ltr"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="------"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 text-center font-mono text-[16px] tracking-[0.3em] outline-none focus:border-[#198754]"
+                    />
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleVerifyOtp()}
+                      className="min-h-[44px] shrink-0 rounded-xl bg-[#0f5132] px-4 text-[13px] font-bold text-white hover:bg-[#0b3d26] disabled:opacity-60"
+                    >
+                      {isEn ? 'Verify' : 'تحقق ودخول'}
+                    </button>
+                  </div>
+                )}
+                <div id="recaptcha-container" />
+              </div>
             </div>
           </div>
         </section>

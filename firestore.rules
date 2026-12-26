@@ -1,0 +1,180 @@
+rules_version = '2';
+
+// ضماني الذكي — Firestore security rules
+// كل بيانات المستخدم تحت users/{uid}/... ولا يصل إليها إلا صاحبها.
+// لا توجد أي قاعدة مفتوحة: أي مسار غير مذكور هنا مرفوض افتراضياً.
+// ملاحظة: Cloud Functions تستخدم Admin SDK وتتجاوز هذه القواعد،
+// لذلك تستطيع قراءة fcmTokens وإرسال الإشعارات وحذف التوكنات الميتة.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function data() {
+      return request.resource.data;
+    }
+
+    // حقل اختياري: إن وُجد يجب أن يكون نصاً لا يتجاوز حداً معيناً.
+    function optString(field, maxLen) {
+      return !(field in data())
+        || (data()[field] is string && data()[field].size() <= maxLen);
+    }
+
+    function optBool(field) {
+      return !(field in data()) || data()[field] is bool;
+    }
+
+    // تواريخ العميل نصوص ISO / YYYY-MM-DD، لكن نقبل Timestamp أيضاً.
+    function optDateLike(field) {
+      return !(field in data())
+        || data()[field] is timestamp
+        || (data()[field] is string && data()[field].size() <= 64);
+    }
+
+    // ---------- التحقق الأساسي من شكل المستندات ----------
+    // التحقق متعمّداً خفيف: يفحص الحقول المعروفة إن وُجدت فقط،
+    // ولا يرفض حقولاً إضافية حتى لا ينكسر العميل عند إضافة حقول جديدة.
+    // الملفات (صور الفواتير/PDF) مكانها Storage لا Firestore،
+    // لذلك لا يُفترض وجود dataUrl ضخم داخل المستند.
+
+    function validWarranty() {
+      return data().size() <= 80
+        && optString('product', 300)
+        && optString('brand', 200)
+        && optString('store', 300)
+        && optString('branch', 200)
+        && optString('invoice', 200)
+        && optString('serialNumber', 200)
+        && optString('storePhone', 40)
+        && optString('category', 100)
+        && optString('notes', 5000)
+        && optString('imageUrl', 2048)
+        && optString('receiptUrl', 2048)
+        && optString('receiptPath', 1024)
+        && optString('vatNumber', 32)
+        && optString('vatAmount', 64)
+        && optString('consumerPhone', 40)
+        && optString('merchantCR', 32)
+        && optDateLike('purchase')
+        && optDateLike('createdAt')
+        && optDateLike('updatedAt')
+        && optDateLike('invoiceTime')
+        && optBool('returnReminderEnabled')
+        && optBool('verifiedStore')
+        && optBool('issuedByMerchant')
+        && optBool('transferred')
+        // months: رقم معقول إن وُجد
+        && (!('months' in data())
+            || (data().months is number
+                && data().months >= 0
+                && data().months <= 1200))
+        // price: العميل يرسلها نصاً عشرياً، نقبل رقماً أيضاً
+        && (!('price' in data())
+            || data().price is number
+            || (data().price is string && data().price.size() <= 64));
+    }
+
+    function validClaim() {
+      return data().size() <= 60
+        && optString('refNumber', 100)
+        && optString('warrantyId', 200)
+        && optString('warrantyProduct', 300)
+        && optString('warrantyBrand', 200)
+        && optString('store', 300)
+        && optString('invoice', 200)
+        && optString('serialNumber', 200)
+        && optString('issueDescription', 5000)
+        && optString('contactPhone', 40)
+        && optDateLike('createdAt')
+        && optDateLike('updatedAt')
+        && (!('type' in data())
+            || data().type in ['repair', 'replacement', 'refund'])
+        && (!('status' in data())
+            || data().status in ['under_review', 'approved', 'rejected', 'completed']);
+    }
+
+    function validProfile() {
+      return data().size() <= 60
+        && optString('name', 200)
+        && optString('fullName', 200)
+        && optString('email', 320)
+        && optString('phone', 40)
+        && optString('city', 100)
+        && optString('avatarUrl', 2048)
+        && optString('role', 40)
+        && optString('merchantName', 300)
+        && optString('merchantCR', 32)
+        && optBool('notificationsEnabled')
+        && (!('warningThresholdDays' in data())
+            || (data().warningThresholdDays is number
+                && data().warningThresholdDays >= 0
+                && data().warningThresholdDays <= 3650));
+    }
+
+    function validFcmToken() {
+      // الشكل المتوقع: { token: string, platform?: string, updatedAt?: ... }
+      // أو مستند معرّفه هو التوكن نفسه وبدون حقل token.
+      return data().size() <= 10
+        && optString('platform', 40)
+        && optString('userAgent', 512)
+        && optDateLike('updatedAt')
+        && optDateLike('createdAt')
+        && (!('token' in data())
+            || (data().token is string
+                && data().token.size() >= 10
+                && data().token.size() <= 4096));
+    }
+
+    // ---------- مستند المستخدم نفسه (الملف الشخصي) ----------
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+    }
+
+    // ---------- الضمانات ----------
+    match /users/{uid}/warranties/{warrantyId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validWarranty();
+    }
+
+    // ---------- المطالبات ----------
+    match /users/{uid}/claims/{claimId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validClaim();
+    }
+
+    // ---------- توكنات الإشعارات ----------
+    match /users/{uid}/fcmTokens/{tokenId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validFcmToken();
+    }
+
+    // ---------- الملف الشخصي كمجموعة فرعية (إن خزّنه العميل هكذا) ----------
+    match /users/{uid}/profile/{profileId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+    }
+
+    // ---------- أي مجموعة فرعية أخرى للمستخدم نفسه ----------
+    // (إعدادات، إشعارات، عروض تاجر، فروع... إلخ)
+    // لصاحبها فقط، مع سقف لعدد الحقول. استثناء المجموعات أعلاه
+    // حتى لا تتجاوز هذه القاعدة التحقق الخاص بها
+    // (في قواعد Firestore يكفي أن تسمح قاعدة واحدة ليُسمح بالعملية).
+    match /users/{uid}/{collection}/{docId} {
+      allow read, delete: if isOwner(uid)
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile']);
+      allow create, update: if isOwner(uid)
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile'])
+        && data().size() <= 80;
+    }
+
+    // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).
+  }
+}

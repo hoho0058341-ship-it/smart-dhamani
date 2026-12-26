@@ -492,33 +492,6 @@ function getLocalTodayISO(): string {
   return `${y}-${m}-${d}`;
 }
 
-/**
- * Generates sample ZATCA QR payloads for quick interactive verification testing.
- */
-export function buildDemoZatcaPayload(kind: 'verified' | 'suspicious'): string {
-  if (kind === 'verified') {
-    const suffix = Math.floor(1000 + Math.random() * 9000);
-    return encodeZatcaTLV([
-      { tag: 1, value: `متجر النخبة للإلكترونيات - ${suffix}` },
-      { tag: 2, value: '300000000000093' },
-      { tag: 3, value: `${getLocalTodayISO()}T15:30:00Z` },
-      { tag: 4, value: '2300.00' },
-      { tag: 5, value: '300.00' },
-      { tag: 6, value: 'a4b8f19c20de3f7890123456abcdef01' },
-      { tag: 7, value: 'MEUCIQDzDemoSignature0123456789' },
-      { tag: 8, value: 'MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQc' },
-    ]);
-  }
-  // Incomplete / suspicious invoice: invalid VAT & mismatched tax amount & no signature
-  return encodeZatcaTLV([
-    { tag: 1, value: 'متجر تجريبي غير مكتمل' },
-    { tag: 2, value: '123456' },
-    { tag: 3, value: `${getLocalTodayISO()}T10:15:00Z` },
-    { tag: 4, value: '1500.00' },
-    { tag: 5, value: '10.00' },
-  ]);
-}
-
 export function buildDraftFromZatca(
   zatca: ZatcaInvoiceData,
   fallbackToday = getLocalTodayISO(),

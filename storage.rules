@@ -1,0 +1,30 @@
+rules_version = '2';
+
+// ضماني الذكي — Firebase Storage security rules
+// ملفات كل مستخدم تحت users/{uid}/** ولا يصل إليها إلا صاحبها.
+// الرفع: صور أو PDF فقط، حتى 15MB للملف الواحد.
+// لا توجد أي قاعدة مفتوحة: أي مسار خارج users/{uid}/** مرفوض.
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function isAllowedUpload() {
+      return request.resource.size <= 15 * 1024 * 1024
+        && request.resource.contentType is string
+        && request.resource.contentType.matches(
+             'image/(jpeg|png|webp|heic|heif|gif)|application/pdf'
+           );
+    }
+
+    match /users/{uid}/{allPaths=**} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && isAllowedUpload();
+    }
+
+    // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).
+  }
+}

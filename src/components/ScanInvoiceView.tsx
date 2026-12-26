@@ -43,6 +43,7 @@ import {
   type IssuedWarrantyBackupQRPayload,
 } from '../services/warrantyTransferService';
 import { useLanguage } from '../i18n';
+import { ocrInvoice } from '../services/cloudSync';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -153,6 +154,7 @@ export function ScanInvoiceView({
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [ocrBusy, setOcrBusy] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -441,6 +443,55 @@ export function ScanInvoiceView({
       setTorchOn(next);
     } catch {
       onNotify(lang === 'ar' ? 'تعذر تشغيل الفلاش.' : 'Could not toggle torch.', 'error');
+    }
+  };
+
+
+  // OCR via secure backend (Cloud Function); no OCR key in the client.
+  const handleOcrInvoice = async () => {
+    if (!receipt?.dataUrl) {
+      onNotify(lang === 'ar' ? 'صوّر الفاتورة أو ارفع صورتها أولاً.' : 'Capture or upload the invoice image first.', 'error');
+      return;
+    }
+    setOcrBusy(true);
+    try {
+      const base64 = receipt.dataUrl.split(',')[1] || '';
+      const result = await ocrInvoice(base64, receipt.mimeType || 'image/jpeg');
+      setDraft((prev) => {
+        const base: ExtractedWarrantyDraft =
+          prev ??
+          ({
+            store: '',
+            branch: '',
+            product: '',
+            brand: '',
+            months: '24',
+            price: '',
+            purchase: '',
+            invoice: '',
+            serialNumber: '',
+            category: 'أخرى',
+            verifiedStore: false,
+            source: 'smart_extraction',
+          } as ExtractedWarrantyDraft);
+        return {
+          ...base,
+          store: result.storeName || base.store,
+          price: result.totalAmount || base.price,
+          vatNumber: result.vatNumber || base.vatNumber,
+          purchase: result.date || base.purchase,
+        };
+      });
+      onNotify(lang === 'ar' ? 'تمت قراءة الفاتورة وتعبئة الحقول.' : 'Invoice read and fields filled.');
+    } catch {
+      onNotify(
+        lang === 'ar'
+          ? 'خدمة قراءة الفاتورة (OCR) غير منشورة بعد على الخادم. فك رمز ZATCA يعمل من الصورة مباشرة.'
+          : 'OCR backend is not deployed yet. ZATCA QR decoding works from the image directly.',
+        'error'
+      );
+    } finally {
+      setOcrBusy(false);
     }
   };
 
@@ -952,6 +1003,16 @@ export function ScanInvoiceView({
             </div>
           )}
 
+
+          <button
+            type="button"
+            disabled={ocrBusy}
+            onClick={() => void handleOcrInvoice()}
+            className="mb-4 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-60"
+          >
+            {ocrBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+            <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (خادم آمن)' : 'Read invoice text OCR (secure backend)'}</span>
+          </button>
           {/* Full ZATCA TLV Breakdown Panel */}
           {draft.zatcaData && (
             <div className="mb-5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
