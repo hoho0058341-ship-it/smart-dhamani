@@ -15,7 +15,7 @@ import {
   formatFileSize,
   validateWarrantyForm,
 } from '../utils/warrantyLogic';
-import { compressImageFile, readFileAsDataUrl } from '../utils/receiptDb';
+import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../utils/receiptDb';
 import { findDuplicateInvoice, findDuplicateSerial } from '../utils/zatcaDecoder';
 import { useLanguage } from '../i18n';
 
@@ -86,9 +86,9 @@ export function WarrantyFormView({
 
   const processFile = async (file: File) => {
     setUploadError(null);
-    const isImage = file.type.startsWith('image/');
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!isImage && !isPdf) {
+    const kind = await validateReceiptFile(file);
+    const isImage = kind === 'image';
+    if (!kind) {
       setUploadError(
         lang === 'ar'
           ? 'يرجى رفع صورة (PNG أو JPG أو WebP) أو ملف PDF فقط.'
@@ -492,7 +492,7 @@ export function WarrantyFormView({
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*,.pdf"
+              accept="image/jpeg,image/png,image/webp,application/pdf"
               onChange={handleFileChange}
               className="hidden"
             />
