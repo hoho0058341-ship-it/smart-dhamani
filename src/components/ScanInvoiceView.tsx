@@ -26,7 +26,7 @@ import type {
   WarrantyCategory,
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES, formatFileSize } from '../utils/warrantyLogic';
-import { compressImageFile, readFileAsDataUrl } from '../utils/receiptDb';
+import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../utils/receiptDb';
 import {
   buildDemoZatcaPayload,
   buildDraftFromBarcode,
@@ -421,9 +421,9 @@ export function ScanInvoiceView({
     e.target.value = '';
     if (!file) return;
 
-    const isImage = file.type.startsWith('image/');
-    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
-    if (!isImage && !isPdf) {
+    const kind = await validateReceiptFile(file);
+    const isImage = kind === 'image';
+    if (!kind) {
       onNotify(
         lang === 'ar'
           ? 'يرجى اختيار صورة فاتورة (JPG/PNG) أو ملف PDF.'
@@ -653,7 +653,7 @@ export function ScanInvoiceView({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*,.pdf"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
             onChange={handleUploadFromStudio}
             className="hidden"
             aria-label={t.scanner.uploadImage}
