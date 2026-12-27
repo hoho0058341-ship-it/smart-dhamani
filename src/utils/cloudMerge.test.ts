@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { isValidSaudiVat, mergeById, sanitizeVatNumber } from './cloudMerge';
+import { isValidSaudiVat, mergeById, mergeWithTombstones, sanitizeVatNumber } from './cloudMerge';
 
 test('VAT validation rejects fake/placeholder numbers', () => {
   assert.equal(isValidSaudiVat('300000000000003'), false); // known placeholder
@@ -33,4 +33,19 @@ test('mergeById keeps local-only records and newer edits', () => {
 test('mergeById with empty cloud keeps everything local', () => {
   const local = [{ id: 'x' }, { id: 'y' }];
   assert.deepEqual(mergeById(local, []), local);
+});
+
+test('empty local (reinstall) restores cloud records', () => {
+  const cloud = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(mergeWithTombstones([], cloud, []).length, 2);
+});
+
+test('empty cloud never wipes local records', () => {
+  const local = [{ id: 'a' }, { id: 'b' }];
+  assert.equal(mergeWithTombstones(local, [], []).length, 2);
+});
+
+test('only explicit tombstones delete records', () => {
+  const merged = mergeWithTombstones([{ id: 'a' }], [{ id: 'a' }, { id: 'b' }], ['b']);
+  assert.deepEqual(merged.map((r) => r.id), ['a']);
 });

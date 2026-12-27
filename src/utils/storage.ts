@@ -28,13 +28,17 @@ const STORAGE_KEYS = {
   securityAlerts: 'dhamani-security-alerts-v1',
   pendingTransfers: 'dhamani-transfers-v1',
   language: 'dhamani-language-v1',
+  deletedIds: 'dhamani-deleted-ids-v1',
+  warrantiesBackup: 'dhamani-warranties-backup-v1',
+  claimsBackup: 'dhamani-claims-backup-v1',
 } as const;
 
 export function loadWarranties(): Warranty[] {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEYS.warranties) ??
-      localStorage.getItem('dhamani-warranties-v2');
+      localStorage.getItem('dhamani-warranties-v2') ??
+      localStorage.getItem(STORAGE_KEYS.warrantiesBackup);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -82,7 +86,11 @@ export function saveWarranties(warranties: Warranty[]): boolean {
       }
       return rest;
     });
-    localStorage.setItem(STORAGE_KEYS.warranties, JSON.stringify(lightweight));
+    const serialized = JSON.stringify(lightweight);
+    localStorage.setItem(STORAGE_KEYS.warranties, serialized);
+    if (lightweight.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.warrantiesBackup, serialized);
+    }
     return true;
   } catch {
     return false;
@@ -93,7 +101,8 @@ export function loadClaims(): Claim[] {
   try {
     const raw =
       localStorage.getItem(STORAGE_KEYS.claims) ??
-      localStorage.getItem('dhamani-claims-v2');
+      localStorage.getItem('dhamani-claims-v2') ??
+      localStorage.getItem(STORAGE_KEYS.claimsBackup);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -132,7 +141,11 @@ export function loadClaims(): Claim[] {
 
 export function saveClaims(claims: Claim[]): boolean {
   try {
-    localStorage.setItem(STORAGE_KEYS.claims, JSON.stringify(claims));
+    const serialized = JSON.stringify(claims);
+    localStorage.setItem(STORAGE_KEYS.claims, serialized);
+    if (claims.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.claimsBackup, serialized);
+    }
     return true;
   } catch {
     return false;
@@ -432,10 +445,31 @@ export function saveLanguagePreference(lang: 'ar' | 'en'): void {
   }
 }
 
+export function loadDeletedIds(): string[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.deletedIds);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDeletedIds(ids: string[]): void {
+  try {
+    localStorage.setItem(STORAGE_KEYS.deletedIds, JSON.stringify([...new Set(ids)]));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function clearAllStoredKeys(): void {
   try {
     Object.values(STORAGE_KEYS).forEach((k) => {
-      if (k !== STORAGE_KEYS.language) {
+      if (
+        k !== STORAGE_KEYS.language &&
+        k !== STORAGE_KEYS.deletedIds
+      ) {
         localStorage.removeItem(k);
       }
     });

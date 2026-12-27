@@ -43,6 +43,7 @@ import {
   createBackupPayload,
   loadAlertedMap,
   loadClaims,
+  loadDeletedIds,
   loadMerchantBranches,
   loadMerchantOffers,
   loadMerchantSettings,
@@ -55,6 +56,7 @@ import {
   parseBackupPayload,
   saveAlertedMap,
   saveClaims,
+  saveDeletedIds,
   saveMerchantBranches,
   saveMerchantOffers,
   saveMerchantSettings,
@@ -84,7 +86,7 @@ import {
   syncTransfers,
   syncUserData,
 } from './services/cloudSync';
-import { mergeById } from './utils/cloudMerge';
+import { mergeWithTombstones } from './utils/cloudMerge';
 import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
@@ -189,6 +191,12 @@ export default function App() {
   const isEn = lang === 'en';
   const [warranties, setWarranties] = useState<Warranty[]>(() => loadWarranties());
   const [claims, setClaims] = useState<Claim[]>(() => loadClaims());
+  const [deletedIds, setDeletedIds] = useState<string[]>(() => loadDeletedIds());
+  const deletedIdsRef = useRef(deletedIds);
+  deletedIdsRef.current = deletedIds;
+  useEffect(() => {
+    saveDeletedIds(deletedIds);
+  }, [deletedIds]);
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
   const [notificationStates, setNotificationStates] = useState<
     Record<string, NotificationState>
@@ -311,6 +319,15 @@ export default function App() {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
         cloudLoadedForRef.current = null;
+        if (warrantiesRef.current.length > 0 && !cloudPermissionWarnedRef.current) {
+          cloudPermissionWarnedRef.current = true;
+          showToast(
+            isEn
+              ? 'Your invoices are only on this device. Sign in so they sync to your account before deleting or updating the app.'
+              : 'فواتيرك محفوظة على هذا الجهاز فقط. سجّل دخولك لمزامنتها لحسابك قبل حذف التطبيق أو تحديثه.',
+            'error'
+          );
+        }
         setPortalSession((prev) => (prev?.accountId ? null : prev));
         return;
       }
@@ -345,15 +362,36 @@ export default function App() {
             city: profileDoc?.city || prev.city,
           }));
           if (cloudLoadedForRef.current !== user.uid) {
-            cloudLoadedForRef.current = user.uid;
             const cloud = await loadUserData(user.uid);
             // Merge (never overwrite): local records saved before login or
-            // offline survive, then the merged set syncs back up at once.
-            const mergedWarranties = mergeById(warrantiesRef.current, cloud.warranties);
-            const mergedClaims = mergeById(claimsRef.current, cloud.claims);
+            // offline survive, cloud records restore a fresh install, and
+            // only explicit tombstones delete. Mark cloud-ready only AFTER
+            // the merge so the change-sync effect cannot race ahead with an
+            // empty local list and wipe the cloud copy.
+            const allDeleted = [...new Set([...deletedIdsRef.current, ...cloud.deletedIds])];
+            setDeletedIds(allDeleted);
+            const hadLocal = warrantiesRef.current.length;
+            const mergedWarranties = mergeWithTombstones(
+              warrantiesRef.current,
+              cloud.warranties,
+              allDeleted
+            );
+            const mergedClaims = mergeWithTombstones(
+              claimsRef.current,
+              cloud.claims,
+              allDeleted
+            );
             setWarranties(mergedWarranties);
             setClaims(mergedClaims);
-            void syncUserData(user.uid, mergedWarranties, mergedClaims).catch(() => {
+            cloudLoadedForRef.current = user.uid;
+            if (hadLocal === 0 && mergedWarranties.length > 0) {
+              showToast(
+                isEn
+                  ? `Restored ${mergedWarranties.length} warranties from your account.`
+                  : `تم استرجاع ${mergedWarranties.length} من ضماناتك من حسابك.`
+              );
+            }
+            void syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted).catch(() => {
               /* stays local; retried on reconnect / next change */
             });
             try {
@@ -388,7 +426,7 @@ export default function App() {
     if (!uid || cloudLoadedForRef.current !== uid) return;
     if (!auth.currentUser || auth.currentUser.uid !== uid) return;
     const timer = window.setTimeout(() => {
-      void syncUserData(uid, warranties, claims).catch((error: unknown) => {
+      void syncUserData(uid, warranties, claims, deletedIdsRef.current).catch((error: unknown) => {
         const code = (error as { code?: string })?.code ?? '';
         if (code === 'auth/no-session') {
           if (!cloudPermissionWarnedRef.current) {
@@ -406,16 +444,16 @@ export default function App() {
           );
         }
       });
-    }, 800);
+    }, 150);
     return () => window.clearTimeout(timer);
-  }, [portalSession?.accountId, warranties, claims]);
+  }, [portalSession?.accountId, warranties, claims, deletedIds]);
 
   // Re-sync automatically when connectivity returns.
   useEffect(() => {
     const onOnline = () => {
       const uid = auth.currentUser?.uid;
       if (!uid || cloudLoadedForRef.current !== uid) return;
-      void syncUserData(uid, warrantiesRef.current, claimsRef.current).catch(() => {
+      void syncUserData(uid, warrantiesRef.current, claimsRef.current, deletedIdsRef.current).catch(() => {
         /* next change / reconnect retries */
       });
     };
@@ -1502,11 +1540,13 @@ export default function App() {
     if (!confirmAction) return;
 
     if (confirmAction.kind === 'delete_warranty') {
+      setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
       void deleteReceiptFromDB(confirmAction.id);
       setWarranties((prev) => prev.filter((w) => w.id !== confirmAction.id));
       setSelectedWarrantyId(null);
       showToast(isEn ? 'Warranty deleted' : 'تم حذف الضمان');
     } else if (confirmAction.kind === 'delete_claim') {
+      setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
       setClaims((prev) => prev.filter((c) => c.id !== confirmAction.id));
       showToast(isEn ? 'Claim deleted' : 'تم حذف ملف المطالبة');
     } else if (confirmAction.kind === 'clear_all') {

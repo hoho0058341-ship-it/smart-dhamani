@@ -64,30 +64,47 @@ export async function loadUserProfile(uid: string): Promise<Partial<PortalSessio
   return profileSnap.exists() ? (profileSnap.data() as Partial<PortalSession>) : null;
 }
 
-async function syncCollection(uid: string, name: string, records: Array<{ id: string }>) {
+/**
+ * Upsert only. A record missing locally (fresh install, cleared storage,
+ * other portal) must NEVER delete the cloud copy — that is how invoices
+ * vanished after reinstalling. Only ids the user explicitly deleted
+ * (tombstones) are removed from the cloud.
+ */
+async function syncCollection(
+  uid: string,
+  name: string,
+  records: Array<{ id: string }>,
+  deletedIds: string[] = []
+) {
   const colRef = collection(db, 'users', uid, name);
-  const existing = await getDocs(colRef);
-  const keep = new Set(records.map((r) => r.id));
   const batch = writeBatch(db);
   for (const record of records) {
     batch.set(doc(colRef, record.id), cleanRecord(record as unknown as Record<string, unknown>), {
       merge: true,
     });
   }
-  existing.forEach((d) => {
-    if (!keep.has(d.id)) batch.delete(d.ref);
-  });
+  for (const id of deletedIds) {
+    batch.delete(doc(colRef, id));
+  }
   await batch.commit();
 }
 
 export async function syncUserData(
   uid: string,
   warranties: Warranty[],
-  claims: Claim[]
+  claims: Claim[],
+  deletedIds: string[] = []
 ): Promise<void> {
   assertOwner(uid);
-  await syncCollection(uid, 'warranties', warranties);
-  await syncCollection(uid, 'claims', claims);
+  await syncCollection(uid, 'warranties', warranties, deletedIds);
+  await syncCollection(uid, 'claims', claims, deletedIds);
+  if (deletedIds.length > 0) {
+    await setDoc(
+      doc(db, 'users', uid, 'meta', 'tombstones'),
+      { deletedIds: [...new Set(deletedIds)], updatedAt: serverTimestamp() },
+      { merge: true }
+    );
+  }
 }
 
 function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {
@@ -103,15 +120,10 @@ function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {
 export async function syncTransfers(uid: string, transfers: PendingTransferRecord[]): Promise<void> {
   assertOwner(uid);
   const colRef = collection(db, 'users', uid, 'transfers');
-  const existing = await getDocs(colRef);
-  const keep = new Set(transfers.map((r) => r.code));
   const batch = writeBatch(db);
   for (const record of transfers) {
     batch.set(doc(colRef, record.code), cleanTransfer(record), { merge: true });
   }
-  existing.forEach((d) => {
-    if (!keep.has(d.id)) batch.delete(d.ref);
-  });
   await batch.commit();
 }
 
@@ -123,15 +135,18 @@ export async function loadTransfers(uid: string): Promise<PendingTransferRecord[
 
 export async function loadUserData(
   uid: string
-): Promise<{ warranties: Warranty[]; claims: Claim[] }> {
+): Promise<{ warranties: Warranty[]; claims: Claim[]; deletedIds: string[] }> {
   assertOwner(uid);
-  const [wSnap, cSnap] = await Promise.all([
+  const [wSnap, cSnap, tombSnap] = await Promise.all([
     getDocs(collection(db, 'users', uid, 'warranties')),
     getDocs(collection(db, 'users', uid, 'claims')),
+    getDoc(doc(db, 'users', uid, 'meta', 'tombstones')),
   ]);
+  const tomb = tombSnap.exists() ? (tombSnap.data().deletedIds as unknown) : [];
   return {
     warranties: wSnap.docs.map((d) => ({ ...(d.data() as Warranty), id: d.id })),
     claims: cSnap.docs.map((d) => ({ ...(d.data() as Claim), id: d.id })),
+    deletedIds: Array.isArray(tomb) ? tomb.filter((x) => typeof x === 'string') : [],
   };
 }
 

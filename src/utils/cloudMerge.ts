@@ -36,3 +36,18 @@ export function mergeById<T extends WithId>(local: T[], cloud: T[]): T[] {
   }
   return [...byId.values()];
 }
+
+/**
+ * Merge local + cloud, dropping only records the user explicitly deleted
+ * (tombstones). An empty side never wipes the other: reinstalling the app
+ * (empty local) restores from cloud, and an empty cloud never deletes
+ * local records.
+ */
+export function mergeWithTombstones<T extends WithId>(
+  local: T[],
+  cloud: T[],
+  deletedIds: Iterable<string>
+): T[] {
+  const dead = new Set(deletedIds);
+  return mergeById(local, cloud).filter((r) => !dead.has(r.id));
+}
