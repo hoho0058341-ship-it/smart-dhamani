@@ -96,7 +96,7 @@ import { buildTransferredWarranty } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
-import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
+import { appendAudit, applyLockedEdit, isArchiveOnly, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
   decodeTransferQRPayload,
@@ -776,7 +776,7 @@ export default function App() {
       };
       setWarranties((prev) =>
         prev.map((w) =>
-          w.id === warrantyId
+          w.id === warrantyId && !isArchiveOnly(w)
             ? appendAudit(
                 { ...w, serviceHistory: [entry, ...(w.serviceHistory ?? [])] },
                 'service_record_added',
@@ -796,7 +796,7 @@ export default function App() {
     (warrantyId: string, recordId: string) => {
       setWarranties((prev) =>
         prev.map((w) =>
-          w.id === warrantyId
+          w.id === warrantyId && !isArchiveOnly(w)
             ? appendAudit(
                 { ...w, serviceHistory: (w.serviceHistory ?? []).filter((r) => r.id !== recordId) },
                 'service_record_deleted'
@@ -1530,6 +1530,13 @@ export default function App() {
   };
 
   const handleEditWarranty = (warranty: Warranty) => {
+    if (isArchiveOnly(warranty)) {
+      showToast(lang === 'ar' ? 'هذا الضمان منقول لمشتري جديد وهو أرشيف فقط، لا يمكن تعديله.' : 'Transferred warranty is archive-only and cannot be edited.', 'error');
+      return;
+    }
+    if (isWarrantyLocked(warranty)) {
+      showToast(lang === 'ar' ? 'بيانات الضمان الموثّق أو المنقول مقفلة، يمكنك تعديل الملاحظات وسجل الصيانة فقط.' : 'Verified/transferred core data is locked; only notes and service log can change.');
+    }
     setSelectedWarrantyId(null);
     setEditingWarrantyId(warranty.id);
     setFormInitialValues(warrantyToFormValues(warranty, null));
@@ -1665,6 +1672,12 @@ export default function App() {
     // even if a caller bypasses the read-only form. Notes only + audit.
     if (editingWarrantyId) {
       const existing = warranties.find((w) => w.id === editingWarrantyId);
+      if (existing && isArchiveOnly(existing)) {
+        showToast(lang === 'ar' ? 'هذا الضمان منقول لمشتري جديد وهو أرشيف فقط، لا يمكن تعديله.' : 'Transferred warranty is archive-only and cannot be edited.', 'error');
+        setEditingWarrantyId(null);
+        setActiveView('warranties');
+        return;
+      }
       if (existing && isWarrantyLocked(existing)) {
         setWarranties((prev) =>
           prev.map((w) => (w.id === existing.id ? applyLockedEdit(w, { notes: values.notes }) : w))
@@ -1816,6 +1829,10 @@ export default function App() {
   };
 
   const handleStartClaim = (warranty?: Warranty) => {
+    if (warranty && isArchiveOnly(warranty)) {
+      showToast(lang === 'ar' ? 'هذا الضمان منقول لمشتري جديد، لا يمكن تقديم مطالبة عليه.' : 'Transferred warranty cannot be claimed.', 'error');
+      return;
+    }
     setSelectedWarrantyId(null);
     setClaimModalState({ open: true, warrantyId: warranty?.id });
   };
@@ -1945,7 +1962,11 @@ export default function App() {
     });
 
     setProfile(parsed.profile);
-    setWarranties(sanitizedWarranties);
+    // Import must never rewrite locked/archive core data already held.
+    setWarranties(sanitizedWarranties.map((w) => {
+      const existing = warranties.find((x) => x.id === w.id);
+      return existing && isWarrantyLocked(existing) ? existing : w;
+    }));
     setClaims(parsed.claims);
     showToast(isEn ? 'Backup imported successfully' : 'تم استيراد النسخة الاحتياطية بنجاح');
   };
@@ -1954,6 +1975,12 @@ export default function App() {
     if (!confirmAction) return;
 
     if (confirmAction.kind === 'delete_warranty') {
+      const target = warranties.find((w) => w.id === confirmAction.id);
+      if (target && isWarrantyLocked(target)) {
+        showToast(isEn ? 'Verified/transferred warranty cannot be deleted.' : 'لا يمكن حذف الضمان الموثّق أو المنقول.', 'error');
+        setConfirmAction(null);
+        return;
+      }
       setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
       void deleteReceiptFromDB(confirmAction.id);
       setWarranties((prev) => prev.filter((w) => w.id !== confirmAction.id));

@@ -14,6 +14,7 @@ import {
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { ProductThumbnail } from './CategoryIcon';
 import { isTransferredOut } from '../utils/warrantyLogic';
+import { isWarrantyLocked } from '../utils/warrantyLock';
 import { useLanguage } from '../i18n';
 
 interface WarrantyTableProps {
@@ -188,7 +189,7 @@ export function WarrantyTable({
                       type="button"
                       onClick={() => onEdit(warranty)}
                       aria-label={`${t.nav.edit} ${warranty.product}`}
-                      title={t.nav.edit}
+                      title={isWarrantyLocked(warranty) ? (isEn ? 'Edit notes only — core locked' : 'تعديل الملاحظات فقط — البيانات مقفلة') : t.nav.edit}
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
                     >
                       <Pencil className="h-4 w-4" />

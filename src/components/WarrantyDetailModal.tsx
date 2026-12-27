@@ -28,6 +28,7 @@ import type {
   WarrantyStatusInfo,
 } from '../types/warranty';
 import { formatFileSize, getReturnWindowStatus, getTodayISODate, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
+import { isWarrantyLocked } from '../utils/warrantyLock';
 import { formatTransferDateTime } from '../utils/transferTime';
 import { getReceiptFromDB } from '../utils/receiptDb';
 import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
@@ -808,14 +809,14 @@ export function WarrantyDetailModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dcebe2] bg-[#f7fbf8] px-5 py-3.5">
-          <button
+          {!isWarrantyLocked(warranty) && (<button
             type="button"
             onClick={() => onRequestDelete(warranty)}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-semibold text-[#c84b4b] hover:border-[#f5d0d0] hover:bg-[#fceeee]"
           >
             <Trash2 className="h-4 w-4" />
             <span>{t.nav.delete}</span>
-          </button>
+          </button>)}
 
           <div className="flex items-center gap-2">
             {!transferredOut && (<button
@@ -824,7 +825,7 @@ export function WarrantyDetailModal({
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               <Pencil className="h-4 w-4" />
-              <span>{t.nav.edit}</span>
+              <span>{isWarrantyLocked(warranty) ? (lang === 'ar' ? 'تعديل الملاحظات' : 'Edit notes') : t.nav.edit}</span>
             </button>)}
             {!transferredOut && (<button
               type="button"

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLockedEdit, isWarrantyLocked } from './warrantyLock';
+import { applyLockedEdit, isArchiveOnly, isWarrantyLocked } from './warrantyLock';
 import type { Warranty } from '../types/warranty';
 
 const base = {
@@ -23,4 +23,11 @@ test('locked edit keeps core data, updates notes and audit-logs', () => {
   assert.equal(out.notes, 'ملاحظة جديدة');
   assert.equal(out.auditLog?.length, 1);
   assert.equal(out.auditLog?.[0].action, 'notes_updated');
+});
+
+test('transferred-out and merchant-issued warranties are locked', () => {
+  assert.equal(isWarrantyLocked({ transferredOut: true }), true);
+  assert.equal(isWarrantyLocked({ issuedByMerchant: true }), true);
+  assert.equal(isArchiveOnly({ transferredOut: true }), true);
+  assert.equal(isArchiveOnly({}), false);
 });

@@ -1,15 +1,22 @@
 import type { Warranty } from '../types/warranty';
 
 /** Verified (ZATCA) or transferred warranties have locked core data. */
-export function isWarrantyLocked(w: Pick<Warranty, 'verifiedStore' | 'verificationStatus' | 'transferred'>): boolean {
-  return Boolean(w.transferred || w.verifiedStore || w.verificationStatus === 'verified');
+export function isWarrantyLocked(w: Pick<Warranty, 'verifiedStore' | 'verificationStatus' | 'transferred' | 'transferredOut' | 'issuedByMerchant'>): boolean {
+  return Boolean(w.transferred || w.transferredOut || w.issuedByMerchant || w.verifiedStore || w.verificationStatus === 'verified');
+}
+
+/** Transferred-out seller copy: archive only, not even notes may change. */
+export function isArchiveOnly(w: Pick<Warranty, 'transferredOut'>): boolean {
+  return Boolean(w.transferredOut);
 }
 
 export const LOCKED_CORE_FIELDS = [
   'product', 'brand', 'store', 'branch', 'invoice', 'vatNumber', 'vatAmount',
   'invoiceTime', 'serialNumber', 'storePhone', 'purchase', 'months', 'price',
   'category', 'receiptMeta', 'imageUrl', 'verifiedStore', 'verificationStatus',
-  'transferred', 'invoiceFingerprint',
+  'transferred', 'invoiceFingerprint', 'storePhone', 'receiptUrl',
+  'receiptPath', 'consumerPhone', 'merchantCR', 'zatcaSignaturePresent',
+  'verificationIssues', 'issuedByMerchant',
 ] as const;
 
 /**

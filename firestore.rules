@@ -158,6 +158,8 @@ service cloud.firestore {
     function warrantyLocked() {
       return resource.data.get('verifiedStore', false) == true
         || resource.data.get('transferred', false) == true
+        || resource.data.get('transferredOut', false) == true
+        || resource.data.get('issuedByMerchant', false) == true
         || resource.data.get('verificationStatus', '') == 'verified';
     }
     function coreUnchanged(field) {
@@ -185,13 +187,22 @@ service cloud.firestore {
         && coreUnchanged('imageUrl')
         && coreUnchanged('verifiedStore')
         && coreUnchanged('verificationStatus')
-        && coreUnchanged('transferred');
+        && coreUnchanged('transferred')
+        && coreUnchanged('storePhone')
+        && coreUnchanged('invoiceFingerprint')
+        && coreUnchanged('receiptUrl')
+        && coreUnchanged('receiptPath')
+        && coreUnchanged('consumerPhone')
+        && coreUnchanged('merchantCR')
+        && coreUnchanged('issuedByMerchant');
     }
     match /users/{uid}/warranties/{warrantyId} {
       allow read, delete: if isOwner(uid);
       allow create: if isOwner(uid) && validWarranty();
       allow update: if isOwner(uid) && validWarranty()
-        && (!warrantyLocked() || lockedCoreUnchanged());
+        && (!warrantyLocked() || lockedCoreUnchanged())
+        && (resource.data.get('transferredOut', false) != true
+            || (coreUnchanged('notes') && coreUnchanged('serviceHistory')));
     }
 
     // ---------- أكواد نقل الضمان ----------
