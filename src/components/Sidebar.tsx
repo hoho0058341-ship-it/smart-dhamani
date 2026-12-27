@@ -1,18 +1,16 @@
 import { useState } from 'react';
+import { LogOut, Store, X } from 'lucide-react';
 import {
-  FileText,
-  LayoutDashboard,
-  LogOut,
-  Megaphone,
-  PlayCircle,
-  PlusCircle,
-  Scale,
-  ScanLine,
-  Settings,
-  ShieldCheck,
-  Store,
-  X,
-} from 'lucide-react';
+  AddWarrantyIcon,
+  ClaimsIcon,
+  DashboardGridIcon,
+  MyWarrantiesIcon,
+  OffersIcon,
+  PromoVideoIcon,
+  RightsScaleIcon,
+  ScanInvoiceIcon,
+  SettingsGearIcon,
+} from './AppIcons';
 import type { NavView, PortalSession, UserProfile } from '../types/warranty';
 import { useLanguage } from '../i18n';
 
@@ -49,18 +47,18 @@ export function Sidebar({
   const navItems: Array<{
     id: NavView;
     label: string;
-    icon: typeof LayoutDashboard;
+    icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
-    { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
-    { id: 'scan', label: t.nav.scan, icon: ScanLine },
-    { id: 'warranties', label: t.nav.warranties, icon: ShieldCheck, count: warrantiesCount },
-    { id: 'add', label: t.nav.add, icon: PlusCircle },
-    { id: 'claims', label: t.nav.claims, icon: FileText, count: openClaimsCount || undefined },
-    { id: 'offers', label: t.nav.offers, icon: Megaphone, count: activeOffersCount || undefined },
-    { id: 'rights', label: t.nav.rights, icon: Scale },
-    { id: 'promo', label: t.nav.promo, icon: PlayCircle },
-    { id: 'settings', label: t.nav.settings, icon: Settings },
+    { id: 'dashboard', label: t.nav.dashboard, icon: DashboardGridIcon },
+    { id: 'scan', label: t.nav.scan, icon: ScanInvoiceIcon },
+    { id: 'warranties', label: t.nav.warranties, icon: MyWarrantiesIcon, count: warrantiesCount },
+    { id: 'add', label: t.nav.add, icon: AddWarrantyIcon },
+    { id: 'claims', label: t.nav.claims, icon: ClaimsIcon, count: openClaimsCount || undefined },
+    { id: 'offers', label: t.nav.offers, icon: OffersIcon, count: activeOffersCount || undefined },
+    { id: 'rights', label: t.nav.rights, icon: RightsScaleIcon },
+    { id: 'promo', label: t.nav.promo, icon: PromoVideoIcon },
+    { id: 'settings', label: t.nav.settings, icon: SettingsGearIcon },
   ];
 
   const handleSelect = (view: NavView) => {
@@ -123,18 +121,16 @@ export function Sidebar({
                 type="button"
                 onClick={() => handleSelect(item.id)}
                 aria-current={isActive ? 'page' : undefined}
-                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[14px] transition-colors ${
+                className={`flex min-h-[50px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[14px] transition-colors ${
                   isActive
                     ? 'bg-white font-bold text-[#0f5132]'
                     : 'font-medium text-[#d8efe2] hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
-                  <Icon
-                    className={`nav-icon-3d h-[18px] w-[18px] shrink-0 ${
-                      isActive ? 'text-[#198754]' : ''
-                    }`}
-                  />
+                  <span className="nav-icon-3d grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef8f2] shadow-sm">
+                    <Icon className="h-9 w-9" />
+                  </span>
                   <span>{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && item.count > 0 && (
