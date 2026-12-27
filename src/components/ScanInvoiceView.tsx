@@ -46,7 +46,7 @@ import { useLanguage } from '../i18n';
 import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
-import { ocrInvoice } from '../services/cloudSync';
+import { runOnDeviceOcr } from '../services/onDeviceOcr';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -170,7 +170,8 @@ export function ScanInvoiceView({
   const previewRef = useRef<HTMLElement | null>(null);
   const productInputRef = useRef<HTMLInputElement | null>(null);
   const monthsInputRef = useRef<HTMLInputElement | null>(null);
-  const [ocrState, setOcrState] = useState<'idle' | 'running' | 'done' | 'unavailable'>('idle');
+  const [ocrState, setOcrState] = useState<'idle' | 'preparing' | 'reading' | 'done' | 'empty' | 'failed'>('idle');
+  const [ocrFilledCount, setOcrFilledCount] = useState(0);
   const mountedRef = useRef(true);
   const detectedLockRef = useRef(false);
   const startingCameraRef = useRef(false);
@@ -206,34 +207,48 @@ export function ScanInvoiceView({
     return findDuplicateSerial(existingWarranties, draft.serialNumber);
   }, [draft?.serialNumber, existingWarranties]);
 
-  // Server OCR (when deployed) fills invoice/product/months from the
-  // photo. Until Blaze is enabled the call fails fast and we say so
-  // honestly; no value is ever invented.
-  const attemptOcr = useCallback(async (attachment?: ReceiptAttachment) => {
-    if (!attachment || !attachment.mimeType.startsWith('image/')) return;
-    setOcrState('running');
+  // On-device OCR (free, no Blaze): runs only when the user presses the
+  // read button, fills empty fields only, and never replaces verified
+  // ZATCA QR data or invents a value. The photo stays on the phone.
+  const runOcr = useCallback(async () => {
+    if (!receipt || !receipt.mimeType.startsWith('image/')) return;
+    setOcrState('preparing');
+    setOcrFilledCount(0);
     try {
-      const base64 = attachment.dataUrl.split(',')[1] || '';
-      const r = await ocrInvoice(base64, attachment.mimeType);
-      setOcrState('done');
+      const { fields, textLength } = await runOnDeviceOcr(receipt.dataUrl, (stage) => {
+        if (mountedRef.current) setOcrState(stage);
+      });
+      if (!mountedRef.current) return;
+      let filled = 0;
       setDraft((prev) => {
         if (!prev) return prev;
-        return {
-          ...prev,
-          store: prev.store || r.storeName || '',
-          product: prev.product || r.product || '',
-          invoice: prev.invoice || r.invoice || '',
-          months: prev.months || r.months || '',
-          price: prev.price || r.totalAmount || '',
-          vatNumber: prev.vatNumber || r.vatNumber,
-          vatAmount: prev.vatAmount || r.vatAmount,
-          purchase: prev.purchase || r.date || '',
+        const next = { ...prev };
+        const fill = (key: 'store' | 'product' | 'invoice' | 'months' | 'price' | 'vatAmount' | 'purchase', value?: string) => {
+          if (!next[key] && value) {
+            next[key] = value;
+            filled += 1;
+          }
         };
+        fill('store', fields.store);
+        fill('product', fields.product);
+        fill('invoice', fields.invoice);
+        fill('months', fields.months);
+        fill('price', fields.totalAmount);
+        fill('vatAmount', fields.vatAmount);
+        fill('purchase', fields.date);
+        if (!next.vatNumber && fields.vatNumber) {
+          next.vatNumber = fields.vatNumber;
+          filled += 1;
+        }
+        return next;
       });
+      setOcrFilledCount(filled);
+      setOcrState(filled > 0 ? 'done' : 'empty');
+      void textLength;
     } catch {
-      setOcrState('unavailable');
+      if (mountedRef.current) setOcrState('failed');
     }
-  }, []);
+  }, [receipt]);
 
   const handleDecodedPayload = useCallback(
     (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
@@ -310,7 +325,9 @@ export function ScanInvoiceView({
           });
         }
 
-        if (capturedReceipt) void attemptOcr(capturedReceipt);
+        // OCR is manual (button below) so its first-use download never
+        // surprises the user or slows scanning.
+        setOcrState('idle');
         window.setTimeout(() => {
           previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           // Land the user on the first field still needing their input.
@@ -319,7 +336,7 @@ export function ScanInvoiceView({
         }, 120);
       }
     },
-    [existingWarranties, lang, onLogSecurityAlert, attemptOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
+    [existingWarranties, lang, onLogSecurityAlert, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
   const startCamera = useCallback(async () => {
@@ -1046,8 +1063,7 @@ export function ScanInvoiceView({
           )}
 
 
-          {/* OCR backend is not deployed yet (needs Blaze): show it as
-              coming later instead of a button that fails with an error. */}
+          {/* On-device OCR: free, photo stays on the phone. */}
           {draft.source !== 'zatca_qr' && receipt?.mimeType.startsWith('image/') && (
             <button
               type="button"
@@ -1060,25 +1076,45 @@ export function ScanInvoiceView({
           )}
           <button
             type="button"
-            disabled={ocrState !== 'done'}
-            aria-disabled={ocrState !== 'done'}
-            className="mb-1.5 flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#5d786a] opacity-70"
+            onClick={() => void runOcr()}
+            disabled={!receipt?.mimeType.startsWith('image/') || ocrState === 'preparing' || ocrState === 'reading'}
+            className="mb-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#d8efe1] disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <FileText className="h-4 w-4" />
-            <span>{lang === 'ar' ? 'قراءة نص الفاتورة OCR (تُفعَّل لاحقاً)' : 'Invoice text OCR (coming later)'}</span>
+            {ocrState === 'preparing' || ocrState === 'reading' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="h-4 w-4" />
+            )}
+            <span>{lang === 'ar' ? 'قراءة نص الفاتورة من الصورة' : 'Read invoice text from photo'}</span>
           </button>
-          <p className="mb-4 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
-            {ocrState === 'running'
+          <p className="mb-4 text-center text-[11.5px] leading-relaxed text-[#5d786a]" aria-live="polite">
+            {ocrState === 'preparing'
               ? lang === 'ar'
-                ? 'جارٍ قراءة نص الفاتورة OCR…'
-                : 'Reading invoice text (OCR)…'
-              : ocrState === 'done'
+                ? 'جارٍ تجهيز القراءة… أول مرة فقط ينزّل ملف اللغة، وبعدها يبقى محفوظاً في جوالك.'
+                : 'Preparing reader… first time only downloads the language file, then it stays on your phone.'
+              : ocrState === 'reading'
                 ? lang === 'ar'
-                  ? 'تمت قراءة نص الفاتورة OCR وتعبئة الحقول المتوفرة — راجعها قبل الحفظ.'
-                  : 'Invoice OCR done — available fields were filled; review before saving.'
-                : lang === 'ar'
-                  ? 'حالة OCR: غير مفعّلة بعد — تحتاج تفعيل خدمة الخادم (خطة Blaze). فك رمز ZATCA والباركود يعمل من الصورة مباشرة، وباقي الحقول تُعبَّأ يدوياً.'
-                  : 'OCR status: not enabled yet — it needs the server service (Blaze plan). ZATCA QR and barcode decode from the image directly; other fields are filled manually.'}
+                  ? 'جارٍ قراءة نص الفاتورة…'
+                  : 'Reading invoice text…'
+                : ocrState === 'done'
+                  ? lang === 'ar'
+                    ? `تمت القراءة وتعبئة ${ocrFilledCount} من الحقول الفارغة — راجعها قبل الحفظ.`
+                    : `Done — filled ${ocrFilledCount} empty field(s); review before saving.`
+                  : ocrState === 'empty'
+                    ? lang === 'ar'
+                      ? 'قرأنا الصورة لكن ما وجدنا بيانات واضحة — عبّئ الحقول يدوياً أو صوّر الفاتورة أوضح.'
+                      : 'We read the photo but found no clear data — fill fields manually or retake a clearer photo.'
+                    : ocrState === 'failed'
+                      ? lang === 'ar'
+                        ? 'تعذّرت القراءة — تأكد من الاتصال أول مرة، أو عبّئ الحقول يدوياً.'
+                        : 'Reading failed — check your connection on first use, or fill fields manually.'
+                      : !receipt?.mimeType.startsWith('image/')
+                        ? lang === 'ar'
+                          ? 'صوّر الفاتورة أو ارفع صورتها أولاً، ثم اضغط القراءة. الصورة تبقى في جوالك.'
+                          : 'Photograph or upload the invoice first, then press read. The photo stays on your phone.'
+                        : lang === 'ar'
+                          ? 'القراءة تصير داخل جوالك مجاناً، والصورة ما تطلع منه.'
+                          : 'Reading happens on your phone for free; the photo never leaves it.'}
           </p>
           {/* Full ZATCA TLV Breakdown Panel */}
           {draft.zatcaData && (

@@ -1,8 +1,7 @@
 /**
  * Conservative field extraction from OCR invoice text. Only values that
  * are actually present in the text are returned — nothing is invented.
- * Used when the server OCR function is deployed; until then the scan
- * screen says so honestly and fields stay manual.
+ * Used by the on-device OCR reader; fields it cannot find stay manual.
  */
 export interface OcrExtractedFields {
   invoice?: string;
@@ -76,8 +75,21 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       if (amounts.length) out.vatAmount = formatAmountEn(amounts[amounts.length - 1]);
     }
     if (!out.date) {
-      const m = line.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
-      if (m) out.date = `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
+      const iso = line.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
+      const dmy = line.match(/(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})(?!\d)/);
+      if (iso) out.date = `${iso[1]}-${iso[2].padStart(2, '0')}-${iso[3].padStart(2, '0')}`;
+      else if (dmy && Number(dmy[1]) <= 31 && Number(dmy[2]) <= 12) {
+        out.date = `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      }
+    }
+    // Unlabelled but unambiguous lines, e.g. "سماعات لاسلكية - ضمان سنتين"
+    // and a store line naming itself (متجر/محل/شركة/مؤسسة).
+    if (!out.product) {
+      const m = line.match(/^(.{2,60}?)\s*[-–—]\s*ضمان/);
+      if (m && !/(فاتورة|إجمالي|ضريبة)/.test(m[1])) out.product = cleanValue(m[1]);
+    }
+    if (!out.store && /(متجر|محل|شركة|مؤسسة)/.test(line) && !/(فاتورة|ضريبة|إجمالي)/.test(line) && line.length <= 60) {
+      out.store = cleanValue(line.replace(/^.*?(متجر|محل|شركة|مؤسسة)/, '$1'));
     }
   }
   return out;
