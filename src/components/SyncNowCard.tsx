@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, CloudUpload, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { CloudSyncIcon } from './AppIcons';
 import { useLanguage } from '../i18n';
 import { formatLastSync, type SyncState } from '../utils/syncStatus';
 
@@ -24,9 +25,7 @@ export function SyncNowCard({ syncState, localOnlyCount, onSyncNow }: SyncNowCar
     <section className="dhamani-card border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
-            <CloudUpload className="h-5 w-5" />
-          </span>
+          <CloudSyncIcon className="h-12 w-12 shrink-0" />
           <div className="min-w-0">
             <h2 className="text-[14px] font-extrabold text-[#0f5132]">
               {isEn ? 'Cloud sync' : 'المزامنة السحابية'}

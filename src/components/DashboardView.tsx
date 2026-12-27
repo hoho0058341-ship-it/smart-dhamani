@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
-  Bell,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -12,7 +11,6 @@ import {
   Megaphone,
   QrCode,
   ScanBarcode,
-  Settings,
   ShieldCheck,
   Store,
 } from 'lucide-react';
@@ -26,6 +24,16 @@ import type {
 } from '../types/warranty';
 import { CLAIM_STATUS_META } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
+import {
+  ActiveShieldIcon,
+  AllWarrantiesIcon,
+  ExpiringSoonIcon,
+  MyWarrantiesIcon,
+  NotificationsIcon,
+  ScanInvoiceIcon,
+  SettingsGearIcon,
+  TransferIcon,
+} from './AppIcons';
 import { useLanguage } from '../i18n';
 
 interface DashboardViewProps {
@@ -116,13 +124,7 @@ export function DashboardView({
       cardClass: 'border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9]',
       valueClass: 'text-[#0D5C34]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
-          <path d="M14 6h16l8 8v28H14z" fill="#fff" stroke="#0D5C34" strokeLinejoin="round" />
-          <path d="M30 6v8h8" stroke="#0D5C34" strokeLinejoin="round" />
-          <path d="M19 20h12M19 26h12M19 32h7" stroke="#10B981" strokeLinecap="round" />
-          <circle cx="34" cy="36" r="7" fill="#10B981" stroke="#fff" />
-          <path d="m31 36 2.2 2.2L37.5 34" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <AllWarrantiesIcon className="h-12 w-12" />
       ),
     },
     {
@@ -132,10 +134,7 @@ export function DashboardView({
       cardClass: 'border-[#bfe9d8] bg-gradient-to-b from-[#e9fbf3] to-[#d9f5e8]',
       valueClass: 'text-[#0a7a55]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
-          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#10B981" stroke="#0D5C34" strokeLinejoin="round" />
-          <path d="m16.5 24 5.5 5.5L32.5 18" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ActiveShieldIcon className="h-12 w-12" />
       ),
     },
     {
@@ -145,11 +144,7 @@ export function DashboardView({
       cardClass: 'border-[#f3ddba] bg-gradient-to-b from-[#fff8ec] to-[#fdf0d7]',
       valueClass: 'text-[#d97706]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
-          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#fbbf24" stroke="#b45309" strokeLinejoin="round" />
-          <circle cx="24" cy="23" r="9" fill="#fffbeb" stroke="#b45309" />
-          <path d="M24 17v6l4.5 3" stroke="#b45309" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <ExpiringSoonIcon className="h-12 w-12" />
       ),
     },
   ];
@@ -161,10 +156,7 @@ export function DashboardView({
       onClick: onViewAllWarranties,
       iconBg: 'bg-[#e8f5ee]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" strokeWidth={2} aria-hidden="true">
-          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#0D5C34" stroke="#d4a017" strokeLinejoin="round" />
-          <path d="m16.5 24 5.5 5.5L32.5 18" stroke="#fbbf24" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <MyWarrantiesIcon className="h-11 w-11" />
       ),
     },
     {
@@ -173,11 +165,7 @@ export function DashboardView({
       onClick: onOpenNotifications,
       iconBg: 'bg-[#e6f7f0]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" strokeWidth={2} aria-hidden="true">
-          <path d="M24 6a4 4 0 0 1 4 4c6 1.6 9 6 9 12v7l3 6H8l3-6v-7c0-6 3-10.4 9-12a4 4 0 0 1 4-4z" fill="#10B981" stroke="#0D5C34" strokeLinejoin="round" />
-          <path d="M20 40a4.5 4.5 0 0 0 8 0" stroke="#0D5C34" strokeLinecap="round" />
-          <circle cx="37" cy="11" r="4" fill="#f59e0b" stroke="#fff" />
-        </svg>
+        <NotificationsIcon className="h-11 w-11" />
       ),
     },
     {
@@ -186,10 +174,7 @@ export function DashboardView({
       onClick: onOpenRedeemTransfer,
       iconBg: 'bg-[#e8f5ee]',
       icon: (
-        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="#0D5C34" strokeWidth={2.4} aria-hidden="true">
-          <path d="M10 17h24m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M38 33H14m0 0 6-6m-6 6 6 6" stroke="#10B981" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
+        <TransferIcon className="h-11 w-11" />
       ),
     },
     {
@@ -197,7 +182,7 @@ export function DashboardView({
       desc: lang === 'ar' ? 'الحساب، التنبيهات والأمان' : 'Account, notifications and security',
       onClick: onOpenSettings,
       iconBg: 'bg-[#eef3f0]',
-      icon: <Settings className="h-9 w-9 text-[#0D5C34]" strokeWidth={1.9} />,
+      icon: <SettingsGearIcon className="h-11 w-11" />,
     },
   ];
 
@@ -224,7 +209,7 @@ export function DashboardView({
             aria-label={lang === 'ar' ? 'التنبيهات' : 'Notifications'}
             className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
           >
-            <Bell className="icon-bell h-6 w-6" strokeWidth={2} />
+            <span className="icon-bell block"><NotificationsIcon className="h-9 w-9" /></span>
             {alertsCount > 0 && (
               <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
             )}
@@ -299,10 +284,7 @@ export function DashboardView({
           onClick={onOpenScanner}
           className="flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition hover:opacity-95 active:scale-[.99]"
         >
-          <svg viewBox="0 0 48 48" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true">
-            <path d="M8 18V10a2 2 0 0 1 2-2h8M30 8h8a2 2 0 0 1 2 2v8M40 30v8a2 2 0 0 1-2 2h-8M18 40h-8a2 2 0 0 1-2-2v-8" strokeLinecap="round" />
-            <path d="M17 17v14M23 17v14M29 17v14M34 17v14" strokeLinecap="round" />
-          </svg>
+          <span className="icon-3d grid h-11 w-11 place-items-center rounded-xl bg-white/90 p-0.5"><ScanInvoiceIcon className="h-10 w-10" /></span>
           <span>{lang === 'ar' ? 'مسح فاتورة' : 'Scan invoice'}</span>
         </button>
         <div className="flex gap-2.5">
