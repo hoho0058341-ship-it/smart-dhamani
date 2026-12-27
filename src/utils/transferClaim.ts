@@ -14,7 +14,7 @@ export function transferClaimStatus(
   nowMs: number = Date.now()
 ): TransferClaimStatus {
   if (!record) return 'not-found';
-  if (record.claimed) return 'claimed';
+  if (record.claimed || (record as { status?: string }).status === 'claimed') return 'claimed';
   if (new Date(record.expiresAt).getTime() <= nowMs) return 'expired';
   if (record.fromUid && record.fromUid === uid) return 'own-code';
   return 'ok';
@@ -53,7 +53,16 @@ export function buildTransferredWarranty(
       ...(snapshot.transferHistory ?? []),
     ],
     notes: snapshot.notes ? snapshot.notes : note,
-  } as Warranty;
+    auditLog: [
+      {
+        id: `audit-${newId}`,
+        action: 'transfer_claimed',
+        at: todayISO,
+        details: record.code,
+      },
+      ...(((snapshot as Warranty).auditLog as unknown[]) ?? []),
+    ],
+  } as unknown as Warranty;
 }
 
 /**
@@ -86,5 +95,7 @@ export function buildSharedTransferDoc(
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
     claimed: false,
+    status: 'pending',
+    docHash: String(record.originalInvoiceFingerprint ?? '').slice(0, 300),
   };
 }

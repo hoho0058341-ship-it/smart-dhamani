@@ -57,10 +57,13 @@ test('shared doc matches firestore.rules key list exactly', async () => {
     'uid-sender'
   );
   assert.deepEqual(Object.keys(doc).sort(), [
-    'claimed', 'code', 'createdAt', 'expiresAt', 'fromOwner', 'fromUid',
-    'id', 'originalInvoiceFingerprint', 'warrantyId', 'warrantySnapshot',
+    'claimed', 'code', 'createdAt', 'docHash', 'expiresAt', 'fromOwner',
+    'fromUid', 'id', 'originalInvoiceFingerprint', 'status', 'warrantyId',
+    'warrantySnapshot',
   ]);
   assert.equal(doc.claimed, false);
+  assert.equal(doc.status, 'pending');
+  assert.equal(doc.docHash, 'fp-1');
   assert.equal(doc.fromUid, 'uid-sender');
   assert.equal(doc.code, record.code);
   const snap = doc.warrantySnapshot as Record<string, unknown>;

@@ -246,7 +246,9 @@ service cloud.firestore {
         && data().size() <= 15
         && data().keys().hasOnly(['code', 'id', 'warrantyId', 'warrantySnapshot',
              'fromOwner', 'fromUid', 'originalInvoiceFingerprint',
-             'createdAt', 'expiresAt', 'claimed'])
+             'createdAt', 'expiresAt', 'claimed', 'status', 'docHash'])
+        && data().status == 'pending'
+        && optString('docHash', 300)
         && optString('warrantyId', 200)
         && optString('fromOwner', 200)
         && optString('originalInvoiceFingerprint', 300)
@@ -258,8 +260,9 @@ service cloud.firestore {
         && resource.data.claimed == false
         && data().claimed == true
         && data().claimedByUid == request.auth.uid
+        && data().status == 'claimed'
         && data().diff(resource.data).affectedKeys()
-             .hasOnly(['claimed', 'claimedBy', 'claimedByUid', 'claimedAt'])
+             .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid', 'claimedAt'])
         && optString('claimedBy', 200)
         && optDateLike('claimedAt');
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;

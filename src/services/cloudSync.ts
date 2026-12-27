@@ -336,6 +336,7 @@ export async function claimSharedTransfer(
     }
     tx.update(ref, {
       claimed: true,
+      status: 'claimed',
       claimedBy: ownerLabel.slice(0, 200),
       claimedByUid: uid,
       claimedAt: new Date().toISOString(),
