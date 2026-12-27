@@ -14,19 +14,19 @@ interface CropRegionEditorProps {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const MIN = 0.08;
-const DEFAULT_CROP: CropRegion = { x: 0.15, y: 0.5, width: 0.7, height: 0.45 };
+const DEFAULT_CROP: CropRegion = { x: 0.25, y: 0.32, width: 0.5, height: 0.36 };
 
 type Handle = 'move' | 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w';
 
 const HANDLES: Array<{ id: Exclude<Handle, 'move'>; className: string; cursor: string }> = [
-  { id: 'nw', className: '-top-3 -start-3', cursor: 'cursor-nwse-resize' },
+  { id: 'nw', className: '-top-3 -left-3', cursor: 'cursor-nwse-resize' },
   { id: 'n', className: '-top-3 left-1/2 -translate-x-1/2', cursor: 'cursor-ns-resize' },
-  { id: 'ne', className: '-top-3 -end-3', cursor: 'cursor-nesw-resize' },
-  { id: 'e', className: 'top-1/2 -end-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
-  { id: 'se', className: '-bottom-3 -end-3', cursor: 'cursor-nwse-resize' },
+  { id: 'ne', className: '-top-3 -right-3', cursor: 'cursor-nesw-resize' },
+  { id: 'e', className: 'top-1/2 -right-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
+  { id: 'se', className: '-bottom-3 -right-3', cursor: 'cursor-nwse-resize' },
   { id: 's', className: '-bottom-3 left-1/2 -translate-x-1/2', cursor: 'cursor-ns-resize' },
-  { id: 'sw', className: '-bottom-3 -start-3', cursor: 'cursor-nesw-resize' },
-  { id: 'w', className: 'top-1/2 -start-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
+  { id: 'sw', className: '-bottom-3 -left-3', cursor: 'cursor-nesw-resize' },
+  { id: 'w', className: 'top-1/2 -left-3 -translate-y-1/2', cursor: 'cursor-ew-resize' },
 ];
 
 /**
@@ -136,8 +136,8 @@ export function CropRegionEditor({
           </h3>
           <p className="mt-0.5 text-[12px] leading-relaxed text-[#3f5c4d]">
             {ar
-              ? 'اسحب الإطار فوق الرمز، ومدّده من الزوايا أو الحواف، ثم اضغط «قصّ وإعادة المحاولة».'
-              : 'Drag the frame over the code, stretch it from corners or edges, then tap “Crop & retry”.'}
+              ? 'حرّك الإطار فوق الرمز ثم اضغط «قصّ وإعادة المحاولة».'
+              : 'Move the frame over the code, then tap “Crop & retry”.'}
           </p>
         </div>
         <button
@@ -179,7 +179,7 @@ export function CropRegionEditor({
 
       <div
         ref={frameRef}
-        className="relative mx-auto w-full max-w-md touch-none select-none overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
+        className="relative mx-auto w-fit max-w-full touch-none select-none overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
         style={{ touchAction: 'none' }}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}
@@ -188,7 +188,7 @@ export function CropRegionEditor({
         <img
           src={imageUrl}
           alt=""
-          className="block w-full touch-none"
+          className="block max-h-[44dvh] w-auto max-w-full touch-none"
           style={{ touchAction: 'none' }}
           draggable={false}
           onLoad={(e) =>
@@ -226,8 +226,11 @@ export function CropRegionEditor({
           {ar ? 'معاينة مكبّرة للمنطقة المحددة' : 'Zoomed preview of the selection'}
         </p>
         <div
-          className="relative w-full overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
-          style={{ aspectRatio: String(clamp(previewAspect, 0.4, 4)) }}
+          className="relative mx-auto overflow-hidden rounded-xl border border-[#dcebe2] bg-[#0b291a]"
+          style={{
+            aspectRatio: String(previewAspect),
+            width: `min(100%, ${Math.round(160 * previewAspect)}px)`,
+          }}
         >
           <img
             src={imageUrl}
@@ -245,7 +248,7 @@ export function CropRegionEditor({
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="sticky bottom-[84px] z-20 mt-4 flex flex-wrap gap-2 rounded-2xl bg-white/95 p-2 shadow-[0_-4px_20px_rgba(15,81,50,0.15)] backdrop-blur">
         <button
           type="button"
           disabled={busy}
@@ -254,6 +257,15 @@ export function CropRegionEditor({
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crop className="h-4 w-4" />}
           <span>{ar ? 'قصّ وإعادة المحاولة' : 'Crop & retry'}</span>
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onCancel}
+          className="flex min-h-[48px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] font-bold text-[#3f5c4d] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
+        >
+          <X className="h-4 w-4" />
+          <span>{ar ? 'إلغاء' : 'Cancel'}</span>
         </button>
         <button
           type="button"
