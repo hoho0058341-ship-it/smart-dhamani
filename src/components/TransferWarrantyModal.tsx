@@ -184,7 +184,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
 interface RedeemTransferModalProps {
   isOpen: boolean;
   initialCode?: string;
-  onClaim: (code: string, newOwnerName?: string) => { ok: boolean; error?: string };
+  onClaim: (code: string, newOwnerName?: string) => Promise<{ ok: boolean; error?: string }>;
   onClose: () => void;
 }
 
@@ -198,6 +198,7 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
   const [code, setCode] = useState(initialCode);
   const [newOwner, setNewOwner] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -208,14 +209,16 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleaned = code.trim();
     if (!cleaned) {
       setError(t.transfer.redeemErrorEmpty);
       return;
     }
-    const res = onClaim(cleaned, newOwner.trim() || undefined);
+    setSubmitting(true);
+    const res = await onClaim(cleaned, newOwner.trim() || undefined);
+    setSubmitting(false);
     if (!res.ok) {
       setError(res.error || t.transfer.redeemErrorNotFound);
       return;
@@ -302,9 +305,10 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
             </button>
             <button
               type="submit"
-              className="rounded-xl bg-[#198754] px-5 py-2 text-sm font-bold text-white hover:bg-[#146c43]"
+              disabled={submitting}
+              className="rounded-xl bg-[#198754] px-5 py-2 text-sm font-bold text-white hover:bg-[#146c43] disabled:opacity-60"
             >
-              {t.transfer.redeemSubmit}
+              {submitting ? '…' : t.transfer.redeemSubmit}
             </button>
           </div>
         </div>

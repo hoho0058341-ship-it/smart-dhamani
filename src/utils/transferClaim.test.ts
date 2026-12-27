@@ -1,0 +1,51 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildTransferredWarranty, transferClaimStatus } from './transferClaim';
+import type { SharedTransferRecord } from './transferClaim';
+import type { Warranty } from '../types/warranty';
+
+const snapshot = {
+  id: 'w-friend', product: 'جوال هونر', brand: 'Honor', store: 'متجر',
+  invoice: 'INV-9', purchase: '2026-12-20', months: 24, price: '3900',
+  category: 'إلكترونيات', notes: '', verifiedStore: true,
+  verificationStatus: 'verified', createdAt: '2026-12-20',
+  receipt: { name: 'r.jpg', mimeType: 'image/jpeg', sizeBytes: 10, dataUrl: 'data:x' },
+} as unknown as Warranty;
+
+const record: SharedTransferRecord = {
+  code: 'DHM-TR-2026-ABCD1234',
+  warrantyId: 'w-friend',
+  warrantySnapshot: snapshot,
+  fromOwner: 'صديق حسن',
+  fromUid: 'uid-sender',
+  originalInvoiceFingerprint: 'fp-1',
+  createdAt: '2026-12-27T00:00:00Z',
+  expiresAt: '2026-12-28T00:00:00Z',
+  claimed: false,
+};
+const now = new Date('2026-12-27T12:00:00Z').getTime();
+
+test('another signed-in user may claim an unexpired unclaimed code', () => {
+  assert.equal(transferClaimStatus(record, 'uid-hassan', now), 'ok');
+});
+
+test('missing, claimed, expired and own codes are distinguished', () => {
+  assert.equal(transferClaimStatus(null, 'uid-hassan', now), 'not-found');
+  assert.equal(transferClaimStatus({ ...record, claimed: true }, 'uid-hassan', now), 'claimed');
+  assert.equal(
+    transferClaimStatus(record, 'uid-hassan', new Date('2026-12-29T00:00:00Z').getTime()),
+    'expired'
+  );
+  assert.equal(transferClaimStatus(record, 'uid-sender', now), 'own-code');
+});
+
+test('recipient copy is locked as transferred with history, without receipt photo', () => {
+  const copy = buildTransferredWarranty(record, 'حسن الحربي', '2026-12-27', 'w-new', 'نُقلت الملكية');
+  assert.equal(copy.id, 'w-new');
+  assert.equal(copy.transferred, true);
+  assert.equal(copy.product, 'جوال هونر');
+  assert.equal((copy as { transferCode?: string }).transferCode, record.code);
+  assert.equal(copy.transferHistory?.[0].fromOwner, 'صديق حسن');
+  assert.equal(copy.transferHistory?.[0].toOwner, 'حسن الحربي');
+  assert.equal((copy as { receipt?: unknown }).receipt, undefined);
+});

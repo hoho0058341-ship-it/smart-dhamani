@@ -232,6 +232,39 @@ service cloud.firestore {
         && data().size() <= 80;
     }
 
+    // ---------- أكواد نقل الضمان المشتركة بين حسابين ----------
+    // transfers/{code}: ينشئها المالك المسجل، ويقرأها فقط من يعرف
+    // الكود الفريد (get بمستند واحد، لا list للمجموعة)، ويطالب بها
+    // مستلم مسجل مرة واحدة فقط بتغيير حقول المطالبة وحدها. لا تحتوي
+    // إلا بيانات الضمان المنقول اللازمة، ولا تكشف بقية بيانات المرسل.
+    match /transfers/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && data().fromUid == request.auth.uid
+        && data().code == code
+        && data().claimed == false
+        && data().size() <= 15
+        && data().keys().hasOnly(['code', 'id', 'warrantyId', 'warrantySnapshot',
+             'fromOwner', 'fromUid', 'originalInvoiceFingerprint',
+             'createdAt', 'expiresAt', 'claimed'])
+        && optString('warrantyId', 200)
+        && optString('fromOwner', 200)
+        && optString('originalInvoiceFingerprint', 300)
+        && optDateLike('createdAt')
+        && optDateLike('expiresAt')
+        && data().warrantySnapshot is map
+        && data().warrantySnapshot.size() <= 80;
+      allow update: if signedIn()
+        && resource.data.claimed == false
+        && data().claimed == true
+        && data().claimedByUid == request.auth.uid
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['claimed', 'claimedBy', 'claimedByUid', 'claimedAt'])
+        && optString('claimedBy', 200)
+        && optDateLike('claimedAt');
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
+    }
+
     // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).
   }
 }

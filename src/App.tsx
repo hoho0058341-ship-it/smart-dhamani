@@ -81,12 +81,14 @@ import {
   loadUserProfile,
   notifyInvoiceAccepted,
   registerPushNotifications,
+  claimSharedTransfer,
   loadTransfers,
   saveUserProfile,
   syncTransfers,
   syncUserData,
 } from './services/cloudSync';
 import { mergeWithTombstones } from './utils/cloudMerge';
+import { buildTransferredWarranty } from './utils/transferClaim';
 import { initialSyncState, syncErrorMessage, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
 import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
@@ -653,7 +655,7 @@ export default function App() {
     (warranty: Warranty): PendingTransferRecord => {
       const code = `DHM-TR-${new Date().getFullYear()}-${Math.random()
         .toString(36)
-        .slice(2, 6)
+        .slice(2, 10)
         .toUpperCase()}`;
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       const fp =
@@ -709,7 +711,10 @@ export default function App() {
   );
 
   const handleRedeemTransfer = useCallback(
-    (rawCode: string, newOwnerName?: string): { ok: boolean; error?: string } => {
+    async (
+      rawCode: string,
+      newOwnerName?: string
+    ): Promise<{ ok: boolean; error?: string }> => {
       const raw = rawCode.trim();
       if (/^DHM-USER:/i.test(raw)) {
         return {
@@ -721,15 +726,69 @@ export default function App() {
         };
       }
       const cleaned = (decodeTransferQRPayload(raw)?.code || raw).trim().toUpperCase();
-      const record = pendingTransfers.find((r) => r.code.toUpperCase() === cleaned);
-      if (!record || record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) {
-        return { ok: false, error: t.transfer.redeemErrorNotFound };
-      }
-
       const ownerLabel =
         newOwnerName?.trim() || profile.name || (lang === 'ar' ? 'المشتري الجديد' : 'New Buyer');
       const nowIso = new Date().toISOString();
+      const errors: Record<string, string> =
+        lang === 'ar'
+          ? {
+              'transfer/not-found':
+                'لم يتم العثور على كود النقل. تأكد من الكود، واطلب من المرسل فتح التطبيق بعد التحديث ثم إعادة المحاولة.',
+              'transfer/claimed': 'هذا الكود استُخدم مسبقاً ولا يمكن استخدامه مرة أخرى.',
+              'transfer/expired': 'انتهت صلاحية كود النقل. اطلب من المرسل إنشاء كود جديد.',
+              'transfer/own-code': 'هذا كود النقل الخاص بك، ولا يمكنك استلام ضمانك بنفسك.',
+              'auth/no-session': 'سجّل دخولك أولاً لاستلام الضمان المنقول في حسابك.',
+            }
+          : {
+              'transfer/not-found':
+                'Transfer code not found. Check the code, and ask the sender to open the updated app, then try again.',
+              'transfer/claimed': 'This code was already used and cannot be redeemed again.',
+              'transfer/expired': 'This transfer code has expired. Ask the sender for a new code.',
+              'transfer/own-code': 'This is your own transfer code; you cannot redeem your own warranty.',
+              'auth/no-session': 'Sign in first to receive the transferred warranty in your account.',
+            };
 
+      // Cross-account path: claim the shared code atomically, then add a
+      // locked copy of the warranty to this account (synced by the usual
+      // owner sync). Falls back to a purely local record only when the
+      // shared code does not exist (same-device / pre-update codes).
+      try {
+        const record = await claimSharedTransfer(cleaned, ownerLabel);
+        const copy = buildTransferredWarranty(
+          record,
+          ownerLabel,
+          getTodayISODate(),
+          `w-tr-${Date.now().toString(36)}`,
+          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`
+        );
+        setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
+        setPendingTransfers((prev) => [
+          { ...record, claimed: true, claimedBy: ownerLabel, claimedAt: nowIso },
+          ...prev.filter((r) => r.code !== record.code),
+        ]);
+        showToast(t.transfer.redeemSuccess);
+        setActiveView('warranties');
+        return { ok: true };
+      } catch (error) {
+        const code = (error as { code?: string })?.code ?? '';
+        if (code !== 'transfer/not-found') {
+          return {
+            ok: false,
+            error:
+              errors[code] ??
+              (lang === 'ar'
+                ? 'تعذّر الوصول إلى كود النقل سحابياً. حدّث التطبيق وتحقق من الاتصال ثم حاول مجدداً.'
+                : 'Could not reach the transfer code. Update the app, check your connection, and try again.'),
+          };
+        }
+      }
+
+      const record = pendingTransfers.find((r) => r.code.toUpperCase() === cleaned);
+      if (!record) return { ok: false, error: errors['transfer/not-found'] };
+      if (record.claimed) return { ok: false, error: errors['transfer/claimed'] };
+      if (new Date(record.expiresAt).getTime() <= Date.now()) {
+        return { ok: false, error: errors['transfer/expired'] };
+      }
       setPendingTransfers((prev) =>
         prev.map((r) =>
           r.code === record.code
@@ -737,39 +796,44 @@ export default function App() {
             : r
         )
       );
-
-      setWarranties((prev) =>
-        prev.map((w) =>
-          w.id === record.warrantyId
-            ? {
-                ...w,
-                transferred: true,
-                transferCode: record.code,
-                invoiceFingerprint: w.invoiceFingerprint || record.originalInvoiceFingerprint,
-                transferHistory: [
-                  {
-                    id: `tr-${Date.now()}`,
-                    transferCode: record.code,
-                    fromOwner: record.fromOwner,
-                    toOwner: ownerLabel,
-                    transferredAt: getTodayISODate(),
-                    originalInvoiceFingerprint: record.originalInvoiceFingerprint,
-                  },
-                  ...(w.transferHistory ?? []),
-                ],
-                notes: w.notes
-                  ? w.notes
-                  : `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`,
-              }
-            : w
-        )
-      );
-
+      setWarranties((prev) => {
+        if (prev.some((w) => w.id === record.warrantyId)) {
+          return prev.map((w) =>
+            w.id === record.warrantyId
+              ? {
+                  ...w,
+                  transferred: true,
+                  transferCode: record.code,
+                  invoiceFingerprint: w.invoiceFingerprint || record.originalInvoiceFingerprint,
+                  transferHistory: [
+                    {
+                      id: `tr-${Date.now()}`,
+                      transferCode: record.code,
+                      fromOwner: record.fromOwner,
+                      toOwner: ownerLabel,
+                      transferredAt: getTodayISODate(),
+                      originalInvoiceFingerprint: record.originalInvoiceFingerprint,
+                    },
+                    ...(w.transferHistory ?? []),
+                  ],
+                }
+              : w
+          );
+        }
+        const copy = buildTransferredWarranty(
+          record,
+          ownerLabel,
+          getTodayISODate(),
+          `w-tr-${Date.now().toString(36)}`,
+          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`
+        );
+        return [copy, ...prev];
+      });
       showToast(t.transfer.redeemSuccess);
       setActiveView('warranties');
       return { ok: true };
     },
-    [pendingTransfers, profile.name, lang, t.transfer.redeemErrorNotFound, t.transfer.redeemSuccess, showToast]
+    [pendingTransfers, profile.name, lang, t.transfer.redeemSuccess, showToast]
   );
 
   const threshold = profile.warningThresholdDays;

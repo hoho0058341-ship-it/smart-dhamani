@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  runTransaction,
   serverTimestamp,
   setDoc,
   writeBatch,
@@ -11,6 +12,7 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
 import { sanitizeVatNumber } from '../utils/cloudMerge';
+import { transferClaimStatus, type SharedTransferRecord } from '../utils/transferClaim';
 import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
 
 const STRING_CAPS: Record<string, number> = {
@@ -214,7 +216,14 @@ function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {
   } as Record<string, unknown>);
 }
 
-/** Transfer codes live under the owner's account: users/{uid}/transfers. */
+/**
+ * Transfer codes live under the owner's account (users/{uid}/transfers)
+ * and, while unclaimed and unexpired, are also published to the shared
+ * transfers/{code} collection so a different signed-in user who knows
+ * the code can redeem it. Owner-only rules made cross-account redeem
+ * impossible before. An existing shared doc is never overwritten, so a
+ * sender re-sync can never resurrect a code the recipient claimed.
+ */
 export async function syncTransfers(uid: string, transfers: PendingTransferRecord[]): Promise<void> {
   assertOwner(uid);
   const colRef = collection(db, 'users', uid, 'transfers');
@@ -223,6 +232,59 @@ export async function syncTransfers(uid: string, transfers: PendingTransferRecor
     batch.set(doc(colRef, record.code), cleanTransfer(record), { merge: true });
   }
   await batch.commit();
+  for (const record of transfers) {
+    if (record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) continue;
+    try {
+      const sharedRef = doc(db, 'transfers', record.code);
+      const existing = await getDoc(sharedRef);
+      if (!existing.exists()) {
+        const { claimedBy, claimedAt, ...rest } = cleanTransfer(record);
+        void claimedBy;
+        void claimedAt;
+        await setDoc(sharedRef, { ...rest, fromUid: uid, claimed: false });
+      }
+    } catch {
+      /* shared publish retried on next sync; owner copy already saved */
+    }
+  }
+}
+
+/**
+ * Atomically claim a shared transfer code for the signed-in recipient.
+ * The transaction guarantees the code can be redeemed only once, even
+ * if two people enter it at the same moment. Throws coded errors:
+ * transfer/not-found | transfer/claimed | transfer/expired | transfer/own-code.
+ */
+export async function claimSharedTransfer(
+  code: string,
+  ownerLabel: string
+): Promise<SharedTransferRecord> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) {
+    const err = new Error('no-session') as Error & { code: string };
+    err.code = 'auth/no-session';
+    throw err;
+  }
+  const ref = doc(db, 'transfers', code);
+  return runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const record = snap.exists()
+      ? { ...(snap.data() as SharedTransferRecord), code: snap.id }
+      : null;
+    const status = transferClaimStatus(record, uid);
+    if (status !== 'ok' || !record) {
+      const err = new Error(status) as Error & { code: string };
+      err.code = `transfer/${status}`;
+      throw err;
+    }
+    tx.update(ref, {
+      claimed: true,
+      claimedBy: ownerLabel.slice(0, 200),
+      claimedByUid: uid,
+      claimedAt: new Date().toISOString(),
+    });
+    return record;
+  });
 }
 
 export async function loadTransfers(uid: string): Promise<PendingTransferRecord[]> {
