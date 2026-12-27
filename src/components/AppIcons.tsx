@@ -443,3 +443,27 @@ export function PromoVideoIcon({ className = 'h-11 w-11' }: IconProps) {
     </svg>
   );
 }
+
+export function ExpiredIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('gray')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#cbd5e1" />
+          <stop offset="0.55" stopColor="#94a3b8" />
+          <stop offset="1" stopColor="#64748b" />
+        </linearGradient>
+        <radialGradient id={id('face')} cx="0.4" cy="0.35" r="0.9">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#e2e8f0" />
+        </radialGradient>
+      </defs>
+      <path d="M32 4 54 12v18c0 14-9.4 24.4-22 30C19.4 54.4 10 44 10 30V12z" fill={`url(#${id('gray')})`} stroke="#475569" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M32 9.5 49 15.6V30c0 11.4-7.4 20-17 24.8C22.4 50 15 41.4 15 30V15.6z" fill="none" stroke="#e2e8f0" strokeWidth="1.6" opacity="0.9" />
+      <ellipse cx="23" cy="17" rx="7" ry="4" fill="#fff" opacity="0.4" transform="rotate(-18 23 17)" />
+      <circle cx="32" cy="32" r="13" fill={`url(#${id('face')})`} stroke="#475569" strokeWidth="1.8" />
+      <path d="M26.5 26.5l11 11M37.5 26.5l-11 11" stroke="#dc2626" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}

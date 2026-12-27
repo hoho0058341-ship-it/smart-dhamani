@@ -2038,7 +2038,7 @@ export default function App() {
     }
   }, [confirmAction, isEn]);
 
-  const handleFilterFromDashboard = (status: 'active' | 'warning' | 'expired') => {
+  const handleFilterFromDashboard = (status: 'active' | 'warning' | 'expired' | 'transferred') => {
     setStatusFilter(status);
     setCategoryFilter('all');
     setSearchQuery('');
