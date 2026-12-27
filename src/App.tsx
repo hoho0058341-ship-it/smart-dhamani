@@ -469,8 +469,11 @@ export default function App() {
       }
       const result = await syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted);
       if (transferError && result.failed === 0) {
-        const message = syncErrorMessage(transferError, isEn);
-        setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+        // Records reached the account; only publishing a transfer code
+        // was refused (shared transfers/{code} rules). That must not
+        // mark the whole sync as failed or claim records are missing.
+        const message = syncErrorMessage(transferError, isEn, 'transfer');
+        markSynced(mergedWarranties, mergedClaims, mergedWarranties.length + mergedClaims.length);
         showToast(message, 'error');
         return;
       }

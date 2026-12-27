@@ -45,3 +45,11 @@ test('card never claims all-in-account on error or 0-record success with local r
   const ok: SyncState = { phase: 'success', lastSyncAt: '2026-12-27T08:59:00Z', syncedCount: 3, error: null };
   assert.match(syncCardVerdict(ok, 3, 0, false) ?? '', /كل بياناتك في حسابك/);
 });
+
+test('permission-denied names the refused path: transfer publish vs records', () => {
+  const err = Object.assign(new Error('denied'), { code: 'firestore/permission-denied' });
+  assert.match(syncErrorMessage(err, false, 'transfer'), /نشر كود النقل/);
+  assert.match(syncErrorMessage(err, false, 'transfer'), /وصلت حسابك/);
+  assert.match(syncErrorMessage(err, false, 'records'), /ضماناتك\/مطالباتك/);
+  assert.match(syncErrorMessage(err, false, 'read'), /قراءة نسخة حسابك/);
+});

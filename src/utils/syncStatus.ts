@@ -17,8 +17,17 @@ export const initialSyncState: SyncState = {
   error: null,
 };
 
-/** Honest, specific Arabic message for a failed sync — never generic. */
-export function syncErrorMessage(error: unknown, isEn: boolean): string {
+export type SyncErrorContext = 'records' | 'transfer' | 'read';
+
+/** Honest, specific Arabic message for a failed sync — never generic.
+ *  The context names the refused path (records vs transfer-code publish
+ *  vs reading the account copy) so a transfer-rules refusal can no
+ *  longer masquerade as "your warranties did not sync". */
+export function syncErrorMessage(
+  error: unknown,
+  isEn: boolean,
+  context: SyncErrorContext = 'records'
+): string {
   const code = (error as { code?: string })?.code ?? '';
   const message = error instanceof Error ? error.message : '';
   if (code === 'auth/no-session' || message === 'no-session') {
@@ -27,9 +36,19 @@ export function syncErrorMessage(error: unknown, isEn: boolean): string {
       : 'أنت غير مسجّل الدخول. سجّل دخولك بحسابك أولاً ثم زامِن — بياناتك على هذا الجهاز فقط حتى ذلك الحين.';
   }
   if (code.includes('permission-denied')) {
+    if (context === 'transfer') {
+      return isEn
+        ? 'Your warranties are synced, but the cloud refused publishing the transfer code (permission denied). The code is not valid for the recipient yet.'
+        : 'ضماناتك وصلت حسابك، لكن السحابة رفضت نشر كود النقل (لا توجد صلاحية). الكود غير صالح للمستلم بعد.';
+    }
+    if (context === 'read') {
+      return isEn
+        ? 'The cloud refused reading your account copy (permission denied). Your data is safe on this device.'
+        : 'رفضت السحابة قراءة نسخة حسابك (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز.';
+    }
     return isEn
-      ? 'The cloud refused the save (permission denied). Your data is safe on this device; sign in with the same account and try again.'
-      : 'رفضت السحابة الحفظ (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز؛ سجّل دخولك بنفس الحساب وحاول مرة أخرى.';
+      ? 'The cloud refused saving your warranties/claims (permission denied). Your data is safe on this device; sign in with the same account and try again.'
+      : 'رفضت السحابة حفظ ضماناتك/مطالباتك (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز؛ سجّل دخولك بنفس الحساب وحاول مرة أخرى.';
   }
   if (
     code.includes('unavailable') ||
