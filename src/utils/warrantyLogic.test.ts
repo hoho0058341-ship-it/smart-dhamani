@@ -9,6 +9,8 @@ import {
   generateClaimRef,
   getReturnWindowStatus,
   getWarrantyStatus,
+  markTransferredOut,
+  maskPhone,
   toISODateUTC,
   validateWarrantyForm,
 } from './warrantyLogic';
@@ -236,4 +238,43 @@ test('getReturnWindowStatus handles active window, disabled flag, and expired da
   );
   assert.equal(expired.active, false);
   assert.ok(expired.remainDays < 0);
+});
+
+
+test('transferred-out: tab filter, stats exclusion, marking, phone mask', () => {
+  const sold = { ...sampleWarranties[0], transferredOut: true };
+  const list = [sold, ...sampleWarranties.slice(1)];
+  const stats = computeDashboardStats(list, 60, refDate);
+  assert.equal(stats.transferred, 1);
+  assert.equal(stats.active, 1);
+  assert.equal(stats.totalProtectedValue, 2899 + 1149);
+  assert.equal(stats.totalPortfolioValue, 2899 + 1149 + 4799);
+  assert.deepEqual(
+    filterAndSortWarranties(list, { status: 'transferred', referenceDate: refDate }).map((w) => w.id),
+    ['w1']
+  );
+  assert.equal(
+    filterAndSortWarranties(list, { status: 'active', referenceDate: refDate }).some((w) => w.id === 'w1'),
+    false
+  );
+  const marked = markTransferredOut(sampleWarranties, [{
+    code: 'DHM-TR-2026-ABCD1234', warrantyId: 'w2',
+    warrantySnapshot: sampleWarranties[1], fromOwner: 'حسن',
+    originalInvoiceFingerprint: 'fp', createdAt: '', expiresAt: '',
+    claimed: true, claimedBy: 'سارة', claimedByUid: 'buyer-uid',
+    claimedAt: '2026-12-28T01:00:00.000Z',
+  }], 'seller-uid');
+  assert.equal(marked[1].transferredOut, true);
+  assert.equal(marked[1].transferredToName, 'سارة');
+  assert.equal(marked[1].transferReference, 'DHM-TR-2026-ABCD1234');
+  // Own receipt never marks a sale.
+  const own = markTransferredOut(sampleWarranties, [{
+    code: 'DHM-TR-2026-ABCD1234', warrantyId: 'w2',
+    warrantySnapshot: sampleWarranties[1], fromOwner: 'حسن',
+    originalInvoiceFingerprint: 'fp', createdAt: '', expiresAt: '',
+    claimed: true, claimedByUid: 'seller-uid',
+  }], 'seller-uid');
+  assert.equal(own, sampleWarranties);
+  assert.equal(maskPhone('0501235862'), '05****5862');
+  assert.equal(maskPhone(undefined), '');
 });

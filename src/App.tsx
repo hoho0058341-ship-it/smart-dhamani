@@ -25,7 +25,7 @@ import type {
   WarrantyFormValues,
   WarrantySortKey,
   WarrantyStatusInfo,
-  WarrantyStatusKey,
+  WarrantyFilterKey,
 } from './types/warranty';
 import {
   buildWarrantiesCSV,
@@ -37,6 +37,9 @@ import {
   getTodayISODate,
   getTomorrowISODate,
   getWarrantyStatus,
+  isTransferredOut,
+  markTransferredOut,
+  maskPhone,
 } from './utils/warrantyLogic';
 import {
   clearAllStoredKeys,
@@ -279,7 +282,7 @@ export default function App() {
 
   // Warranties view filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<WarrantyStatusKey | 'all'>('all');
+  const [statusFilter, setStatusFilter] = useState<WarrantyFilterKey | 'all'>('all');
   const [categoryFilter, setCategoryFilter] = useState<WarrantyCategory | 'all'>('all');
   const [sortBy, setSortBy] = useState<WarrantySortKey>('expiry_asc');
   const [viewMode, setViewMode] = useState<ViewMode>('grid');
@@ -458,36 +461,41 @@ export default function App() {
       // surface here instead of the recipient discovering "not found".
       const mergedTransfers = [...pendingTransfersRef.current];
       for (const r of cloudTransfers) {
-        if (!mergedTransfers.some((x) => x.code === r.code)) mergedTransfers.push(r);
+        const i = mergedTransfers.findIndex((x) => x.code === r.code);
+        if (i === -1) mergedTransfers.push(r);
+        else if (r.claimed && !mergedTransfers[i].claimed) mergedTransfers[i] = { ...mergedTransfers[i], ...r };
       }
       setPendingTransfers(mergedTransfers);
+      // Buyer claimed a code: seller copy becomes archival «منقولة».
+      const markedWarranties = markTransferredOut(mergedWarranties, mergedTransfers, user.uid);
+      if (markedWarranties !== mergedWarranties) setWarranties(markedWarranties);
       let transferError: unknown = null;
       try {
         await syncTransfers(user.uid, mergedTransfers);
       } catch (err) {
         transferError = err;
       }
-      const result = await syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted);
+      const result = await syncUserData(user.uid, markedWarranties, mergedClaims, allDeleted);
       if (transferError && result.failed === 0) {
         // Records reached the account; only publishing a transfer code
         // was refused (shared transfers/{code} rules). That must not
         // mark the whole sync as failed or claim records are missing.
         const message = syncErrorMessage(transferError, isEn, 'transfer');
-        markSynced(mergedWarranties, mergedClaims, mergedWarranties.length + mergedClaims.length);
+        markSynced(markedWarranties, mergedClaims, markedWarranties.length + mergedClaims.length);
         showToast(message, 'error');
         return;
       }
-      const total = mergedWarranties.length + mergedClaims.length;
+      const total = markedWarranties.length + mergedClaims.length;
       if (result.failed > 0) {
         const message = isEn
           ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
           : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.${result.failedFields.length ? ` الحقول المرفوضة: ${result.failedFields.join('، ')}.` : ''}`;
-        markSynced(mergedWarranties, mergedClaims, result.synced, result.failedIds);
+        markSynced(markedWarranties, mergedClaims, result.synced, result.failedIds);
         setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
         showToast(message, 'error');
         return;
       }
-      markSynced(mergedWarranties, mergedClaims, total);
+      markSynced(markedWarranties, mergedClaims, total);
       showToast(
         isEn
           ? `Sync complete: ${total} records are in your account.`
@@ -589,9 +597,15 @@ export default function App() {
             });
             const mergedPending = (() => {
               const byCode = new Map(pendingTransfersRef.current.map((r) => [r.code, r]));
-              for (const r of cloudTransfers) if (!byCode.has(r.code)) byCode.set(r.code, r);
+              for (const r of cloudTransfers) {
+                const prev = byCode.get(r.code);
+                if (!prev) byCode.set(r.code, r);
+                else if (r.claimed && !prev.claimed) byCode.set(r.code, { ...prev, ...r });
+              }
               return [...byCode.values()];
             })();
+            const marked = markTransferredOut(mergedWarranties, mergedPending, user.uid);
+            if (marked !== mergedWarranties) setWarranties(marked);
             setPendingTransfers(mergedPending);
             // Republish unclaimed codes (e.g. created on an old cached
             // version) so they exist in the shared collection.
@@ -941,7 +955,7 @@ export default function App() {
         );
         setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
         setPendingTransfers((prev) => [
-          { ...record, claimed: true, claimedBy: ownerLabel, claimedAt: nowIso },
+          { ...record, claimed: true, claimedBy: ownerLabel, claimedByUid: auth.currentUser?.uid, claimedAt: nowIso },
           ...prev.filter((r) => r.code !== record.code),
         ]);
         showToast(t.transfer.redeemSuccess);
@@ -970,7 +984,7 @@ export default function App() {
       setPendingTransfers((prev) =>
         prev.map((r) =>
           r.code === record.code
-            ? { ...r, claimed: true, claimedBy: ownerLabel, claimedAt: nowIso }
+            ? { ...r, claimed: true, claimedBy: ownerLabel, claimedByUid: auth.currentUser?.uid, claimedAt: nowIso }
             : r
         )
       );
@@ -1057,7 +1071,7 @@ export default function App() {
 
   const recentItems = useMemo(
     () =>
-      [...activeWarrantiesWithStatus]
+      [...activeWarrantiesWithStatus.filter((i) => !isTransferredOut(i.warranty))]
         .sort((a, b) =>
           String(b.warranty?.purchase ?? '').localeCompare(String(a.warranty?.purchase ?? ''))
         )
@@ -1071,6 +1085,7 @@ export default function App() {
         .filter(
           (item) =>
             item.status.key === 'warning' &&
+            !isTransferredOut(item.warranty) &&
             item.warranty.consumerAcceptanceStatus !== 'pending_acceptance'
         )
         .sort((a, b) => a.status.remainDays - b.status.remainDays),
@@ -1084,6 +1099,46 @@ export default function App() {
 
   const notificationItems = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
+
+    for (const warranty of warranties) {
+      if (isTransferredOut(warranty)) {
+        const id = `transfer-out:${warranty.id}:${warranty.transferReference ?? ''}`;
+        const st = notificationStates[id] ?? {};
+        const buyer = warranty.transferredToPhone
+          ? maskPhone(warranty.transferredToPhone)
+          : warranty.transferredToName || (isEn ? 'the new buyer' : 'المشتري الجديد');
+        items.push({
+          id,
+          kind: 'transfer_out',
+          title: isEn
+            ? `Warranty ${warranty.product} transferred successfully to ${buyer}`
+            : `تم نقل ضمان ${warranty.product} بنجاح إلى ${buyer}`,
+          subtitle: isEn
+            ? `Reference ${warranty.transferReference ?? '—'} · kept in the Transferred tab as your archive copy`
+            : `الرقم المرجعي ${warranty.transferReference ?? '—'} · محفوظ في تبويب «منقولة» كإثبات أرشيفي`,
+          warrantyId: warranty.id,
+          isRead: Boolean(st.read),
+          isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+        });
+      } else if (warranty.transferred && (warranty.transferHistory?.length ?? 0) > 0) {
+        const h = warranty.transferHistory![0];
+        const id = `transfer-in:${warranty.id}:${h.transferCode}`;
+        const st = notificationStates[id] ?? {};
+        items.push({
+          id,
+          kind: 'transfer_in',
+          title: isEn
+            ? `You received a transferred warranty from ${h.fromOwner}`
+            : `وصلك ضمان منقول من ${h.fromOwner}`,
+          subtitle: isEn
+            ? `${warranty.product} was added to your account with its original invoice record`
+            : `أُضيف ${warranty.product} إلى حسابك بسجل فاتورته الأصلي`,
+          warrantyId: warranty.id,
+          isRead: Boolean(st.read),
+          isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+        });
+      }
+    }
 
     for (const warranty of incomingPendingWarranties) {
       const id = `incoming:${warranty.id}`;
@@ -1105,6 +1160,7 @@ export default function App() {
 
     for (const { warranty, status } of activeWarrantiesWithStatus) {
       if (warranty.consumerAcceptanceStatus === 'pending_acceptance') continue;
+      if (isTransferredOut(warranty)) continue;
       const returnInfo = getReturnWindowStatus(warranty);
       if (returnInfo.active) {
         const id = `ret:${warranty.id}`;
@@ -1200,6 +1256,7 @@ export default function App() {
 
     return items;
   }, [
+    warranties,
     incomingPendingWarranties,
     activeWarrantiesWithStatus,
     openClaims,
@@ -2425,6 +2482,7 @@ export default function App() {
                 active: stats.active,
                 warning: stats.warning,
                 expired: stats.expired,
+                transferred: stats.transferred,
               }}
               query={searchQuery}
               statusFilter={statusFilter}

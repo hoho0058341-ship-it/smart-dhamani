@@ -6,6 +6,8 @@ export type WarrantyCategory =
   | 'أخرى';
 
 export type WarrantyStatusKey = 'active' | 'warning' | 'expired';
+/** Filter tabs in «ضماناتي»: date status plus transferred-out. */
+export type WarrantyFilterKey = WarrantyStatusKey | 'transferred';
 
 export type ClaimStatusKey = 'under_review' | 'approved' | 'rejected' | 'completed';
 
@@ -156,6 +158,7 @@ export interface PendingTransferRecord {
   expiresAt: string;
   claimed?: boolean;
   claimedBy?: string;
+  claimedByUid?: string;
   claimedAt?: string;
 }
 
@@ -244,8 +247,14 @@ export interface Warranty {
   pendingTransferCode?: string;
   /** Expiry ISO timestamp for pending transfer code */
   pendingTransferExpiresAt?: string;
-  /** True if warranty has been transferred to a new owner */
+  /** True on the recipient's copy: received via transfer, still owned. */
   transferred?: boolean;
+  /** True on the seller's copy once the buyer claimed it: no longer owned. */
+  transferredOut?: boolean;
+  transferredOutAt?: string; // ISO timestamp of the claim
+  transferredToName?: string;
+  transferredToPhone?: string;
+  transferReference?: string; // DHM-TR code of the completed transfer
   /** Full ownership transfer trail preserving original invoice integrity */
   transferHistory?: TransferHistoryEntry[];
   /** Append-only audit trail (notes/service edits on locked warranties) */
@@ -305,7 +314,7 @@ export interface NotificationState {
 
 export interface NotificationItem {
   id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>, offer:<id>, incoming:<id>
-  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer' | 'incoming_warranty';
+  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer' | 'incoming_warranty' | 'transfer_out' | 'transfer_in';
   title: string;
   subtitle: string;
   warrantyId?: string;
@@ -345,6 +354,7 @@ export type WarrantyFormErrors = Partial<Record<keyof WarrantyFormValues, string
 
 export interface DashboardStats {
   total: number;
+  transferred: number;
   active: number;
   warning: number;
   expired: number;

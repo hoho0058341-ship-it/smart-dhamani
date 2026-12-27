@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
-import { getReturnWindowStatus } from '../utils/warrantyLogic';
+import { getReturnWindowStatus, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
 import { ProductThumbnail } from './CategoryIcon';
 import { useLanguage } from '../i18n';
 
@@ -68,6 +68,10 @@ export function WarrantyCard({
     warranty.consumerAcceptanceStatus === 'pending_acceptance';
   const isAccepted = warranty.consumerAcceptanceStatus === 'accepted';
   const isRejected = warranty.consumerAcceptanceStatus === 'rejected';
+  const transferredOut = isTransferredOut(warranty);
+  const buyerLabel = warranty.transferredToPhone
+    ? maskPhone(warranty.transferredToPhone)
+    : warranty.transferredToName;
 
   return (
     <article className="dhamani-card group flex flex-col overflow-hidden border border-[#e3efe8] bg-white transition-all hover:border-[#b7d6c4]">
@@ -157,12 +161,17 @@ export function WarrantyCard({
               </span>
             )}
 
-            {warranty.transferred && (
+            {transferredOut ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e3eaf2] px-2 py-0.5 text-[10.5px] font-extrabold text-[#40566b]">
+                <ArrowLeftRight className="h-3 w-3" />
+                <span>{lang === 'ar' ? 'منقول لمشتري جديد' : 'Transferred to new buyer'}</span>
+              </span>
+            ) : warranty.transferred ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0f5132]">
                 <ArrowLeftRight className="h-3 w-3" />
                 <span>{t.transfer.badgeTransferred}</span>
               </span>
-            )}
+            ) : null}
           </div>
 
           {warranty.price && (
@@ -217,7 +226,27 @@ export function WarrantyCard({
           </div>
         )}
 
-        {returnInfo.active && (
+        {transferredOut && (
+          <div className="mb-2.5 space-y-0.5 rounded-xl border border-[#d7e0ea] bg-[#f2f6fa] px-2.5 py-1.5 text-[11.5px] font-bold text-[#40566b]">
+            {buyerLabel && (
+              <p>{lang === 'ar' ? 'المشتري: ' : 'Buyer: '}<span dir="auto">{buyerLabel}</span></p>
+            )}
+            {warranty.transferredOutAt && (
+              <p>
+                {lang === 'ar' ? 'تاريخ النقل: ' : 'Transferred: '}
+                <span className="tabular-nums">{formatDate(warranty.transferredOutAt.slice(0, 10))}</span>
+                {warranty.transferredOutAt.length > 10 && (
+                  <span className="tabular-nums"> · {warranty.transferredOutAt.slice(11, 16)}</span>
+                )}
+              </p>
+            )}
+            {warranty.transferReference && (
+              <p>{lang === 'ar' ? 'الرقم المرجعي: ' : 'Reference: '}<span className="font-mono" dir="ltr">{warranty.transferReference}</span></p>
+            )}
+          </div>
+        )}
+
+        {returnInfo.active && !transferredOut && (
           <div className="mb-2.5 flex items-center gap-1.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold text-[#146c43]">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" />
             <span>
@@ -269,7 +298,15 @@ export function WarrantyCard({
           >
             {t.warranties.viewDetails}
           </button>
-          {isPendingAcceptance && onReviewIncoming ? (
+          {transferredOut ? (
+            <button
+              type="button"
+              onClick={() => onOpenDetails(warranty)}
+              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#40566b] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#32465a]"
+            >
+              {lang === 'ar' ? 'عرض إيصال النقل' : 'View transfer receipt'}
+            </button>
+          ) : isPendingAcceptance && onReviewIncoming ? (
             <button
               type="button"
               onClick={() => onReviewIncoming(warranty)}

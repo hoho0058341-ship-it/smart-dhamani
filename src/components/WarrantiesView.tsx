@@ -16,7 +16,7 @@ import type {
   WarrantyCategory,
   WarrantySortKey,
   WarrantyStatusInfo,
-  WarrantyStatusKey,
+  WarrantyFilterKey,
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
@@ -25,14 +25,14 @@ import { useLanguage } from '../i18n';
 
 interface WarrantiesViewProps {
   items: Array<{ warranty: Warranty; status: WarrantyStatusInfo }>;
-  counts: { all: number; active: number; warning: number; expired: number };
+  counts: { all: number; active: number; warning: number; expired: number; transferred: number };
   query: string;
-  statusFilter: WarrantyStatusKey | 'all';
+  statusFilter: WarrantyFilterKey | 'all';
   categoryFilter: WarrantyCategory | 'all';
   sortBy: WarrantySortKey;
   viewMode: ViewMode;
   onQueryChange: (value: string) => void;
-  onStatusFilterChange: (value: WarrantyStatusKey | 'all') => void;
+  onStatusFilterChange: (value: WarrantyFilterKey | 'all') => void;
   onCategoryFilterChange: (value: WarrantyCategory | 'all') => void;
   onSortChange: (value: WarrantySortKey) => void;
   onViewModeChange: (value: ViewMode) => void;
@@ -78,11 +78,12 @@ export function WarrantiesView({
 }: WarrantiesViewProps) {
   const { t, lang, formatCategory } = useLanguage();
 
-  const statusTabs: Array<{ id: WarrantyStatusKey | 'all'; label: string; count: number }> = [
+  const statusTabs: Array<{ id: WarrantyFilterKey | 'all'; label: string; count: number }> = [
     { id: 'all', label: lang === 'ar' ? 'الكل' : 'All', count: counts.all },
     { id: 'active', label: t.warrantyStatus.active, count: counts.active },
     { id: 'warning', label: t.warrantyStatus.warning, count: counts.warning },
     { id: 'expired', label: t.warrantyStatus.expired, count: counts.expired },
+    { id: 'transferred', label: lang === 'ar' ? 'منقولة' : 'Transferred', count: counts.transferred },
   ];
 
   const hasFilters = query.trim() !== '' || statusFilter !== 'all' || categoryFilter !== 'all';

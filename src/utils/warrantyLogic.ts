@@ -10,7 +10,8 @@ import type {
   WarrantyFormValues,
   WarrantySortKey,
   WarrantyStatusInfo,
-  WarrantyStatusKey,
+  WarrantyFilterKey,
+  PendingTransferRecord,
 } from '../types/warranty';
 
 export const WARRANTY_CATEGORIES: WarrantyCategory[] = [
@@ -54,6 +55,57 @@ export const CLAIM_TYPE_LABELS: Record<ClaimTypeKey, string> = {
 };
 
 const MS_PER_DAY = 86_400_000;
+
+/** Seller-side: warranty claimed by a new buyer, no longer owned here.
+ *  Distinct from `transferred` (recipient copy, still owned). Legacy
+ *  records without the field are simply not transferred-out. */
+export function isTransferredOut(w: Pick<Warranty, 'transferredOut'> | null | undefined): boolean {
+  return w?.transferredOut === true;
+}
+
+/** Mask a phone for display: 05****5862. Non-phone values pass through. */
+export function maskPhone(value?: string | null): string {
+  const digits = String(value ?? '').replace(/[^0-9]/g, '');
+  if (digits.length < 7) return String(value ?? '');
+  return `${digits.slice(0, 2)}****${digits.slice(-4)}`;
+}
+
+/**
+ * Mark seller warranties whose transfer code was claimed by someone
+ * else. A record claimed by the current user is their own receipt, not
+ * a sale, so it never marks anything. Idempotent; returns the same
+ * array reference when nothing changed.
+ */
+export function markTransferredOut(
+  warranties: Warranty[],
+  records: PendingTransferRecord[],
+  currentUid?: string | null
+): Warranty[] {
+  const claimed = records.filter(
+    (r) => r?.claimed && r.warrantyId && !(currentUid && r.claimedByUid === currentUid)
+  );
+  if (claimed.length === 0) return warranties;
+  let changed = false;
+  const next = warranties.map((w) => {
+    const rec = claimed.find((r) => r.warrantyId === w.id);
+    if (!rec) return w;
+    const patch: Partial<Warranty> = {
+      transferredOut: true,
+      transferredOutAt: rec.claimedAt || w.transferredOutAt,
+      transferredToName: rec.claimedBy || w.transferredToName,
+      transferReference: rec.code || w.transferReference,
+    };
+    if (
+      w.transferredOut === true &&
+      w.transferredOutAt === patch.transferredOutAt &&
+      w.transferredToName === patch.transferredToName &&
+      w.transferReference === patch.transferReference
+    ) return w;
+    changed = true;
+    return { ...w, ...patch };
+  });
+  return changed ? next : warranties;
+}
 
 export function parseISODateUTC(dateStr?: string | null): Date {
   const safeStr = typeof dateStr === 'string' ? dateStr.trim() : '';
@@ -262,7 +314,7 @@ export function filterAndSortWarranties(
   warranties: Warranty[],
   options: {
     query?: string;
-    status?: WarrantyStatusKey | 'all';
+    status?: WarrantyFilterKey | 'all';
     category?: WarrantyCategory | 'all';
     sort?: WarrantySortKey;
     warningThresholdDays?: number;
@@ -282,7 +334,11 @@ export function filterAndSortWarranties(
 
   const filtered = warranties.filter((w) => {
     if (category !== 'all' && w.category !== category) return false;
-    if (status !== 'all') {
+    if (status === 'transferred') {
+      if (!isTransferredOut(w)) return false;
+    } else if (status !== 'all') {
+      // Transferred-out warranties live only in their own tab.
+      if (isTransferredOut(w)) return false;
       const st = getWarrantyStatus(w, warningThresholdDays, referenceDate);
       if (st.key !== status) return false;
     }
@@ -323,6 +379,7 @@ export function computeDashboardStats(
   warningThresholdDays = 30,
   referenceDate?: Date
 ): DashboardStats {
+  let transferred = 0;
   let active = 0;
   let warning = 0;
   let expired = 0;
@@ -335,6 +392,12 @@ export function computeDashboardStats(
   for (const w of warranties) {
     if (w.consumerAcceptanceStatus === 'rejected') continue;
     countedTotal += 1;
+    if (isTransferredOut(w)) {
+      // Sold on: archival only. Never counts as active/warning/expired
+      // and its value leaves the seller's totals.
+      transferred += 1;
+      continue;
+    }
     const st = getWarrantyStatus(w, warningThresholdDays, referenceDate);
     const val = Number.parseFloat(w.price);
     const numericVal = Number.isFinite(val) && val > 0 ? val : 0;
@@ -371,6 +434,7 @@ export function computeDashboardStats(
 
   return {
     total,
+    transferred,
     active,
     warning,
     expired,

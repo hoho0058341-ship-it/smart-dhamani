@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { ProductThumbnail } from './CategoryIcon';
+import { isTransferredOut } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 
 interface WarrantyTableProps {
@@ -166,7 +167,7 @@ export function WarrantyTable({
                 <td className="px-3 py-3 whitespace-nowrap">
                   <span className={`inline-flex items-center gap-1.5 font-semibold ${colorClass}`}>
                     <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span>{formatWarrantyStatus(status.key)}</span>
+                    <span>{isTransferredOut(warranty) ? (isEn ? 'Transferred to new buyer' : 'منقول لمشتري جديد') : formatWarrantyStatus(status.key)}</span>
                   </span>
                 </td>
                 <td className="min-w-[120px] whitespace-nowrap px-3 py-3 font-semibold tabular-nums text-[#0f2e20]">
@@ -183,7 +184,7 @@ export function WarrantyTable({
                     >
                       <Eye className="h-4 w-4" />
                     </button>
-                    <button
+                    {!isTransferredOut(warranty) && (<button
                       type="button"
                       onClick={() => onEdit(warranty)}
                       aria-label={`${t.nav.edit} ${warranty.product}`}
@@ -191,8 +192,8 @@ export function WarrantyTable({
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
                     >
                       <Pencil className="h-4 w-4" />
-                    </button>
-                    <button
+                    </button>)}
+                    {!isTransferredOut(warranty) && (<button
                       type="button"
                       onClick={() => onStartClaim(warranty)}
                       aria-label={`${t.warranties.createClaim} ${warranty.product}`}
@@ -200,7 +201,7 @@ export function WarrantyTable({
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#198754] hover:bg-[#e8f5ee]"
                     >
                       <FilePlus2 className="h-4 w-4" />
-                    </button>
+                    </button>)}
                   </div>
                 </td>
               </tr>

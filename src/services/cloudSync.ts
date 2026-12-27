@@ -34,6 +34,8 @@ const LOCKED_MUTABLE_FIELDS = [
   'deliveryStatus', 'claimCode', 'claimExpiresAt', 'issuedToAccountId',
   'claimedAt', 'consumerAcceptanceStatus', 'consumerRejectionReason',
   'consumerDecisionAt', 'consumerPhone', 'transferCode', 'transferHistory',
+  'transferredOut', 'transferredOutAt', 'transferredToName',
+  'transferredToPhone', 'transferReference',
 ] as const;
 
 export interface SyncResult {
@@ -356,7 +358,13 @@ export async function loadTransfers(uid: string): Promise<PendingTransferRecord[
       .map(async (r) => {
         try {
           const shared = await getDoc(doc(db, 'transfers', r.code));
-          if (shared.exists() && shared.data()?.claimed) r.claimed = true;
+          if (shared.exists() && shared.data()?.claimed) {
+            r.claimed = true;
+            const d = shared.data();
+            if (typeof d?.claimedBy === 'string') r.claimedBy = d.claimedBy;
+            if (typeof d?.claimedByUid === 'string') r.claimedByUid = d.claimedByUid;
+            if (typeof d?.claimedAt === 'string') r.claimedAt = d.claimedAt;
+          }
         } catch {
           /* offline: owner copy stands until next load */
         }

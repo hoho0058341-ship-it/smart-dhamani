@@ -27,7 +27,7 @@ import type {
   Warranty,
   WarrantyStatusInfo,
 } from '../types/warranty';
-import { formatFileSize, getReturnWindowStatus, getTodayISODate } from '../utils/warrantyLogic';
+import { formatFileSize, getReturnWindowStatus, getTodayISODate, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
 import { getReceiptFromDB } from '../utils/receiptDb';
 import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
 import { ProductThumbnail } from './CategoryIcon';
@@ -134,7 +134,8 @@ export function WarrantyDetailModal({
   const returnInfo = getReturnWindowStatus(warranty);
   const isSuspicious = warranty.verificationStatus === 'warning';
   const lifecycle = warranty.invoiceStatus || 'valid';
-  const canTransfer = status.key !== 'expired' && lifecycle === 'valid';
+  const transferredOut = isTransferredOut(warranty);
+  const canTransfer = !transferredOut && status.key !== 'expired' && lifecycle === 'valid';
   const serviceHistory = warranty.serviceHistory ?? [];
   const repeatedFault = getRepeatedFaultSummary(serviceHistory);
 
@@ -684,6 +685,26 @@ export function WarrantyDetailModal({
             )}
           </section>
 
+          {transferredOut && (
+            <section className="mt-4 rounded-2xl border border-[#d7e0ea] bg-[#f2f6fa] p-4">
+              <div className="mb-2 flex items-center gap-2 text-[12.5px] font-extrabold text-[#40566b]">
+                <ArrowLeftRight className="h-4 w-4" />
+                <span>{lang === 'ar' ? 'إيصال النقل — منقول لمشتري جديد' : 'Transfer receipt — transferred to new buyer'}</span>
+              </div>
+              <div className="space-y-1 text-[11.5px] font-bold text-[#40566b]">
+                {(warranty.transferredToPhone || warranty.transferredToName) && (
+                  <p>{lang === 'ar' ? 'المشتري: ' : 'Buyer: '}<span dir="auto">{warranty.transferredToPhone ? maskPhone(warranty.transferredToPhone) : warranty.transferredToName}</span></p>
+                )}
+                {warranty.transferredOutAt && (
+                  <p>{lang === 'ar' ? 'تاريخ ووقت النقل: ' : 'Transferred at: '}<span className="tabular-nums">{warranty.transferredOutAt.slice(0, 10)}{warranty.transferredOutAt.length > 10 ? ` · ${warranty.transferredOutAt.slice(11, 16)}` : ''}</span></p>
+                )}
+                {warranty.transferReference && (
+                  <p>{lang === 'ar' ? 'الرقم المرجعي: ' : 'Reference: '}<span className="font-mono" dir="ltr">{warranty.transferReference}</span></p>
+                )}
+              </div>
+            </section>
+          )}
+
           {/* Ownership Transfer History */}
           {warranty.transferHistory && warranty.transferHistory.length > 0 && (
             <section className="mt-4 rounded-2xl border border-[#dcebe2] bg-[#f4faf6] p-4">
@@ -795,22 +816,22 @@ export function WarrantyDetailModal({
           </button>
 
           <div className="flex items-center gap-2">
-            <button
+            {!transferredOut && (<button
               type="button"
               onClick={() => onEdit(warranty)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               <Pencil className="h-4 w-4" />
               <span>{t.nav.edit}</span>
-            </button>
-            <button
+            </button>)}
+            {!transferredOut && (<button
               type="button"
               onClick={() => onStartClaim(warranty)}
               className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#198754] px-4 text-[12px] font-bold text-white hover:bg-[#146c43]"
             >
               <FilePlus2 className="h-4 w-4" />
               <span>{t.warranties.createClaim}</span>
-            </button>
+            </button>)}
           </div>
         </div>
       </div>

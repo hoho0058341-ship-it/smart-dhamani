@@ -29,17 +29,19 @@ const STRING_CAPS: Record<string, number> = {
   platform: 40, userAgent: 512, token: 4096,
   deliveryStatus: 40, claimCode: 100, issuedToAccountId: 200,
   consumerAcceptanceStatus: 40, consumerRejectionReason: 500,
+  transferredToName: 200, transferredToPhone: 40, transferReference: 100,
+  claimedBy: 200, claimedByUid: 200,
   invoiceStatus: 40, pendingTransferCode: 100,
 };
 
 const BOOL_FIELDS = new Set([
   'returnReminderEnabled', 'verifiedStore', 'issuedByMerchant',
-  'transferred', 'claimed', 'notificationsEnabled', 'zatcaSignaturePresent',
+  'transferred', 'transferredOut', 'claimed', 'notificationsEnabled', 'zatcaSignaturePresent',
 ]);
 
 const DATE_FIELDS = new Set([
   'purchase', 'createdAt', 'updatedAt', 'invoiceTime', 'expiresAt',
-  'claimedAt', 'pendingTransferExpiresAt', 'claimExpiresAt',
+  'claimedAt', 'transferredOutAt', 'pendingTransferExpiresAt', 'claimExpiresAt',
   'consumerDecisionAt',
 ]);
 
