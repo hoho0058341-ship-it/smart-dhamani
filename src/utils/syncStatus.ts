@@ -79,6 +79,7 @@ export function formatLastSync(lastSyncAt: string | null, isEn: boolean): string
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
+    timeZone: 'Asia/Riyadh',
   }).format(date);
   return isEn ? `Last sync: ${formatted}` : `آخر مزامنة: ${formatted}`;
 }
@@ -118,4 +119,15 @@ export function syncCardVerdict(
       : `${localCount} سجل على هذا الجهاز؛ زامِن مرة أخرى للتأكد أن كلها في حسابك.`;
   }
   return null;
+}
+
+/** Compact header indicator: syncing, or done with Riyadh time. */
+export function syncIndicatorLabel(state: SyncState, isEn: boolean): string | null {
+  if (state.phase === 'syncing') return isEn ? 'Syncing...' : 'جاري المزامنة...';
+  if (state.phase === 'success') {
+    const last = formatLastSync(state.lastSyncAt, isEn);
+    return last ? (isEn ? `Synced · ${last}` : `تمت المزامنة · ${last}`) : (isEn ? 'Synced' : 'تمت المزامنة');
+  }
+  if (state.phase === 'error') return isEn ? 'Sync failed — tap refresh to retry' : 'تعذّرت المزامنة — اضغط تحديث للمحاولة';
+  return formatLastSync(state.lastSyncAt, isEn);
 }

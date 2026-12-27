@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatLastSync, initialSyncState, syncCardVerdict, syncErrorMessage, type SyncState } from './syncStatus';
+import { formatLastSync, initialSyncState, syncCardVerdict,
+  syncIndicatorLabel, syncErrorMessage, type SyncState } from './syncStatus';
 
 test('no session tells the user to sign in first', () => {
   const err = Object.assign(new Error('no-session'), { code: 'auth/no-session' });
@@ -52,4 +53,11 @@ test('permission-denied names the refused path: transfer publish vs records', ()
   assert.match(syncErrorMessage(err, false, 'transfer'), /وصلت حسابك/);
   assert.match(syncErrorMessage(err, false, 'records'), /ضماناتك\/مطالباتك/);
   assert.match(syncErrorMessage(err, false, 'read'), /قراءة نسخة حسابك/);
+});
+
+test('header indicator: syncing, done with Riyadh time, error retry', () => {
+  assert.equal(syncIndicatorLabel({ phase: 'syncing', lastSyncAt: null, syncedCount: null, error: null }, false), 'جاري المزامنة...');
+  assert.match(syncIndicatorLabel({ phase: 'success', lastSyncAt: '2026-12-27T00:15:00Z', syncedCount: 3, error: null }, false) ?? '', /تمت المزامنة · آخر مزامنة:.*03:15/);
+  assert.match(syncIndicatorLabel({ phase: 'error', lastSyncAt: null, syncedCount: null, error: 'x' }, false) ?? '', /اضغط تحديث/);
+  assert.equal(syncIndicatorLabel({ phase: 'syncing', lastSyncAt: null, syncedCount: null, error: null }, true), 'Syncing...');
 });

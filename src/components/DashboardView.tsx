@@ -10,6 +10,7 @@ import {
   LogIn,
   Megaphone,
   QrCode,
+  RefreshCw,
   ScanBarcode,
   ShieldCheck,
   Store,
@@ -66,6 +67,9 @@ interface DashboardViewProps {
   onOpenNotifications?: () => void;
   onOpenRedeemTransfer?: () => void;
   onOpenSettings?: () => void;
+  syncing?: boolean;
+  syncLabel?: string | null;
+  onRefresh?: () => void;
 }
 
 export function DashboardView({
@@ -97,6 +101,9 @@ export function DashboardView({
   onOpenNotifications,
   onOpenRedeemTransfer,
   onOpenSettings,
+  syncing = false,
+  syncLabel = null,
+  onRefresh,
 }: DashboardViewProps) {
   const {
     t,
@@ -203,6 +210,20 @@ export function DashboardView({
               {lang === 'ar' ? 'ضماني الذكي' : 'Smart Dhamani'}
             </span>
           </div>
+          <div className="flex shrink-0 items-center gap-1">
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={syncing}
+              aria-label={lang === 'ar' ? 'تحديث' : 'Refresh'}
+              title={syncLabel ?? (lang === 'ar' ? 'تحديث' : 'Refresh')}
+              className="flex h-11 items-center gap-1.5 rounded-2xl border border-[#dcebe2] bg-white px-3 text-[12px] font-extrabold text-[#0D5C34] shadow-sm transition-colors hover:bg-[#e8f5ee] disabled:cursor-wait disabled:opacity-70"
+            >
+              <RefreshCw className={`h-[18px] w-[18px] ${syncing ? 'animate-spin' : ''}`} />
+              {lang === 'ar' ? 'تحديث' : 'Refresh'}
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenNotifications}
@@ -214,7 +235,11 @@ export function DashboardView({
               <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
             )}
           </button>
+          </div>
         </div>
+        {syncLabel && (
+          <p className="mt-1 text-end text-[11px] font-bold text-[#6c8276]" aria-live="polite">{syncLabel}</p>
+        )}
 
         <h2 className="mt-5 text-[30px] font-extrabold leading-tight tracking-tight text-[#0D5C34] sm:text-[34px]">
           {lang === 'ar' ? `أهلاً بك، ${greetingName} 👋` : `Welcome, ${greetingName} 👋`}

@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Bell, LogIn, Menu, Store } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, LogIn, Menu, RefreshCw, Store } from 'lucide-react';
 import type { NavView, PortalSession } from '../types/warranty';
 import { LanguageToggleButton, useLanguage } from '../i18n';
 
@@ -13,6 +13,9 @@ interface TopbarProps {
   onOpenNotifications: () => void;
   onGoHome: () => void;
   onOpenPortal: () => void;
+  syncing?: boolean;
+  syncLabel?: string | null;
+  onRefresh?: () => void;
 }
 
 export function Topbar({
@@ -26,6 +29,9 @@ export function Topbar({
   onOpenNotifications,
   onGoHome,
   onOpenPortal,
+  syncing = false,
+  syncLabel = null,
+  onRefresh,
 }: TopbarProps) {
   const { t, lang, isRTL } = useLanguage();
   const BackIcon = isRTL ? ArrowRight : ArrowLeft;
@@ -156,6 +162,20 @@ export function Topbar({
             )}
           </button>
 
+
+          {onRefresh && (
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={syncing}
+              aria-label={lang === 'ar' ? 'تحديث' : 'Refresh'}
+              title={syncLabel ?? (lang === 'ar' ? 'تحديث' : 'Refresh')}
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 text-[12px] font-extrabold text-white transition-colors hover:bg-white/20 disabled:cursor-wait disabled:opacity-70 lg:h-11"
+            >
+              <RefreshCw className={`h-[18px] w-[18px] ${syncing ? 'animate-spin' : ''}`} />
+              <span className="hidden min-[420px]:inline">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenNotifications}

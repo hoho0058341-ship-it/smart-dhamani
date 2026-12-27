@@ -93,7 +93,7 @@ import {
 } from './services/cloudSync';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty } from './utils/transferClaim';
-import { initialSyncState, syncErrorMessage, type SyncState } from './utils/syncStatus';
+import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
 import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
 import {
@@ -337,6 +337,8 @@ export default function App() {
       return initialSyncState;
     }
   });
+  const syncLockRef = useRef(false);
+  const syncQueuedRef = useRef(false);
   const syncedSnapshotRef = useRef<Record<string, string>>((() => {
     try {
       return JSON.parse(localStorage.getItem('dhamani-synced-snapshot') || '{}') as Record<string, string>;
@@ -425,7 +427,10 @@ export default function App() {
    * «مزامنة الآن»: pull the account copy, merge (upload-only protections
    * stay), push the merged result, and report the real outcome.
    */
-  const handleSyncNow = useCallback(async () => {
+  const handleSyncNow = useCallback(async (): Promise<void> => {
+    if (syncLockRef.current) { syncQueuedRef.current = true; return; }
+    syncLockRef.current = true;
+    try {
     const user = auth.currentUser;
     if (!user) {
       const message = syncErrorMessage(
@@ -506,7 +511,23 @@ export default function App() {
       setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
       showToast(message, 'error');
     }
+    } finally {
+      syncLockRef.current = false;
+      if (syncQueuedRef.current) {
+        syncQueuedRef.current = false;
+        window.setTimeout(() => { void handleSyncNowRef.current(); }, 400);
+      }
+    }
   }, [isEn, markSynced, showToast]);
+  const handleSyncNowRef = useRef(handleSyncNow);
+  handleSyncNowRef.current = handleSyncNow;
+  const handleRefresh = useCallback(async () => {
+    await handleSyncNow();
+    try {
+      const reg = await navigator.serviceWorker?.getRegistration?.();
+      await reg?.update?.();
+    } catch { /* cache refresh is best-effort; session untouched */ }
+  }, [handleSyncNow]);
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
@@ -634,6 +655,9 @@ export default function App() {
     if (!uid || cloudLoadedForRef.current !== uid) return;
     if (!auth.currentUser || auth.currentUser.uid !== uid) return;
     const timer = window.setTimeout(() => {
+      if (syncLockRef.current) { syncQueuedRef.current = true; return; }
+      syncLockRef.current = true;
+      setSyncState((prev) => ({ ...prev, phase: 'syncing', error: null }));
       void syncUserData(uid, warranties, claims, deletedIdsRef.current)
         .then((result) => {
           if (result.failed === 0) {
@@ -651,16 +675,21 @@ export default function App() {
           }
         })
         .catch((error: unknown) => {
-          // Say the real reason — a permission refusal is not a lost
-          // connection, and the manual button shows the same truth.
           const message = syncErrorMessage(error, isEn);
           setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
           if (!cloudPermissionWarnedRef.current) {
             cloudPermissionWarnedRef.current = true;
             showToast(message, 'error');
           }
+        })
+        .finally(() => {
+          syncLockRef.current = false;
+          if (syncQueuedRef.current) {
+            syncQueuedRef.current = false;
+            window.setTimeout(() => { void handleSyncNowRef.current(); }, 400);
+          }
         });
-    }, 150);
+    }, 600);
     return () => window.clearTimeout(timer);
   }, [portalSession?.accountId, warranties, claims, deletedIds, isEn, markSynced, showToast]);
 
@@ -669,9 +698,7 @@ export default function App() {
     const onOnline = () => {
       const uid = auth.currentUser?.uid;
       if (!uid || cloudLoadedForRef.current !== uid) return;
-      void syncUserData(uid, warrantiesRef.current, claimsRef.current, deletedIdsRef.current).catch(() => {
-        /* next change / reconnect retries */
-      });
+      void handleSyncNowRef.current();
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
@@ -2409,6 +2436,9 @@ export default function App() {
             onOpenNotifications={() => setNotificationsOpen(true)}
             onGoHome={() => handleNavigate('dashboard')}
             onOpenPortal={() => handleOpenPortal('consumer')}
+            syncing={syncState.phase === 'syncing'}
+            syncLabel={syncIndicatorLabel(syncState, isEn)}
+            onRefresh={() => void handleRefresh()}
           />
           </div>
 
@@ -2449,6 +2479,9 @@ export default function App() {
               syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} localCount={warranties.length + claims.length} onSyncNow={() => void handleSyncNow()} />}
               userName={portalSession?.fullName || profile.name}
               alertsCount={unreadAlertsCount}
+              syncing={syncState.phase === 'syncing'}
+              syncLabel={syncIndicatorLabel(syncState, isEn)}
+              onRefresh={() => void handleRefresh()}
               onOpenNotifications={() => setNotificationsOpen(true)}
               onOpenRedeemTransfer={() => {
                 setRedeemInitialCode('');
