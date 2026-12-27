@@ -290,7 +290,23 @@ export async function claimSharedTransfer(
 export async function loadTransfers(uid: string): Promise<PendingTransferRecord[]> {
   assertOwner(uid);
   const snap = await getDocs(collection(db, 'users', uid, 'transfers'));
-  return snap.docs.map((d) => ({ ...(d.data() as PendingTransferRecord), code: d.id }));
+  const records = snap.docs.map((d) => ({ ...(d.data() as PendingTransferRecord), code: d.id }));
+  // The shared doc is the claim source of truth: a code the recipient
+  // claimed must read as claimed here too, so sender-side recovery can
+  // never resurrect a warranty whose ownership really moved.
+  await Promise.all(
+    records
+      .filter((r) => !r.claimed)
+      .map(async (r) => {
+        try {
+          const shared = await getDoc(doc(db, 'transfers', r.code));
+          if (shared.exists() && shared.data()?.claimed) r.claimed = true;
+        } catch {
+          /* offline: owner copy stands until next load */
+        }
+      })
+  );
+  return records;
 }
 
 export async function loadUserData(
