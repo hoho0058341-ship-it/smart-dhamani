@@ -87,6 +87,8 @@ import {
   syncUserData,
 } from './services/cloudSync';
 import { mergeWithTombstones } from './utils/cloudMerge';
+import { initialSyncState, syncErrorMessage, type SyncState } from './utils/syncStatus';
+import { SyncNowCard } from './components/SyncNowCard';
 import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
@@ -268,6 +270,41 @@ export default function App() {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const autoAlertRanRef = useRef(false);
+  const handleOpenPortalRef = useRef<(role: PortalRole) => void>(() => undefined);
+
+  // Visible manual sync («مزامنة الآن») + honest last-sync status.
+  const [syncState, setSyncState] = useState<SyncState>(() => {
+    try {
+      const last = localStorage.getItem('dhamani-last-sync-at');
+      return { ...initialSyncState, lastSyncAt: last || null };
+    } catch {
+      return initialSyncState;
+    }
+  });
+  const syncedSnapshotRef = useRef<Record<string, string>>((() => {
+    try {
+      return JSON.parse(localStorage.getItem('dhamani-synced-snapshot') || '{}') as Record<string, string>;
+    } catch {
+      return {};
+    }
+  })());
+  const recordHash = (r: { id: string }) => JSON.stringify(r);
+  const localOnlyCount = useMemo(() => {
+    const snap = syncedSnapshotRef.current;
+    return [...warranties, ...claims].filter((r) => snap[r.id] !== recordHash(r)).length;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [warranties, claims, syncState.lastSyncAt]);
+  const markSynced = useCallback((ws: Warranty[], cs: Claim[], totalInAccount: number) => {
+    const snap: Record<string, string> = {};
+    for (const r of [...ws, ...cs]) snap[r.id] = recordHash(r);
+    syncedSnapshotRef.current = snap;
+    const now = new Date().toISOString();
+    try {
+      localStorage.setItem('dhamani-last-sync-at', now);
+      localStorage.setItem('dhamani-synced-snapshot', JSON.stringify(snap));
+    } catch { /* status still shows for this session */ }
+    setSyncState({ phase: 'success', lastSyncAt: now, syncedCount: totalInAccount, error: null });
+  }, []);
 
   const showToast = useCallback((message: string, tone: 'success' | 'error' = 'success') => {
     setToast({ message, tone });
@@ -315,6 +352,55 @@ export default function App() {
   warrantiesRef.current = warranties;
   const claimsRef = useRef(claims);
   claimsRef.current = claims;
+
+  /**
+   * «مزامنة الآن»: pull the account copy, merge (upload-only protections
+   * stay), push the merged result, and report the real outcome.
+   */
+  const handleSyncNow = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      const message = syncErrorMessage(
+        Object.assign(new Error('no-session'), { code: 'auth/no-session' }),
+        isEn
+      );
+      setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+      showToast(message, 'error');
+      handleOpenPortalRef.current('consumer');
+      return;
+    }
+    setSyncState((prev) => ({ ...prev, phase: 'syncing', error: null }));
+    try {
+      const cloud = await loadUserData(user.uid);
+      const allDeleted = [...new Set([...deletedIdsRef.current, ...cloud.deletedIds])];
+      setDeletedIds(allDeleted);
+      const mergedWarranties = mergeWithTombstones(warrantiesRef.current, cloud.warranties, allDeleted);
+      const mergedClaims = mergeWithTombstones(claimsRef.current, cloud.claims, allDeleted);
+      setWarranties(mergedWarranties);
+      setClaims(mergedClaims);
+      cloudLoadedForRef.current = user.uid;
+      const result = await syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted);
+      const total = mergedWarranties.length + mergedClaims.length;
+      if (result.failed > 0) {
+        const message = isEn
+          ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
+          : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.`;
+        setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+        showToast(message, 'error');
+        return;
+      }
+      markSynced(mergedWarranties, mergedClaims, total);
+      showToast(
+        isEn
+          ? `Sync complete: ${total} records are in your account.`
+          : `اكتملت المزامنة: ${total} سجل في حسابك الآن.`
+      );
+    } catch (error) {
+      const message = syncErrorMessage(error, isEn);
+      setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+      showToast(message, 'error');
+    }
+  }, [isEn, markSynced, showToast]);
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       if (!user) {
@@ -426,27 +512,25 @@ export default function App() {
     if (!uid || cloudLoadedForRef.current !== uid) return;
     if (!auth.currentUser || auth.currentUser.uid !== uid) return;
     const timer = window.setTimeout(() => {
-      void syncUserData(uid, warranties, claims, deletedIdsRef.current).catch((error: unknown) => {
-        const code = (error as { code?: string })?.code ?? '';
-        if (code === 'auth/no-session') {
+      void syncUserData(uid, warranties, claims, deletedIdsRef.current)
+        .then((result) => {
+          if (result.failed === 0) {
+            markSynced(warranties, claims, warranties.length + claims.length);
+          }
+        })
+        .catch((error: unknown) => {
+          // Say the real reason — a permission refusal is not a lost
+          // connection, and the manual button shows the same truth.
+          const message = syncErrorMessage(error, isEn);
+          setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
           if (!cloudPermissionWarnedRef.current) {
             cloudPermissionWarnedRef.current = true;
-            showToast(
-              'بياناتك محفوظة على هذا الجهاز. سجّل دخولك بحسابك لمزامنتها سحابياً.',
-              'error'
-            );
+            showToast(message, 'error');
           }
-        } else if (code.includes('permission-denied') && !cloudPermissionWarnedRef.current) {
-          cloudPermissionWarnedRef.current = true;
-          showToast(
-            'تعذّر الحفظ السحابي حالياً. بياناتك محفوظة على هذا الجهاز وستُزامَن تلقائياً عند عودة الاتصال.',
-            'error'
-          );
-        }
-      });
+        });
     }, 150);
     return () => window.clearTimeout(timer);
-  }, [portalSession?.accountId, warranties, claims, deletedIds]);
+  }, [portalSession?.accountId, warranties, claims, deletedIds, isEn, markSynced, showToast]);
 
   // Re-sync automatically when connectivity returns.
   useEffect(() => {
@@ -1606,6 +1690,7 @@ export default function App() {
 
   const handleOpenPortal = (initialRole: PortalRole = 'merchant') => {
     setPortalAuthInitialRole(initialRole);
+  handleOpenPortalRef.current = handleOpenPortal;
     setPortalAuthOpen(true);
   };
 
@@ -2058,6 +2143,7 @@ export default function App() {
               onReturnToMerchant={handleReturnToMerchant}
               onOpenOffers={() => setActiveView('offers')}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
+              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} onSyncNow={() => void handleSyncNow()} />}
             />
           )}
 
@@ -2205,6 +2291,7 @@ export default function App() {
               onImportJSON={handleImportJSON}
               onRequestClearAllData={() => setConfirmAction({ kind: 'clear_all' })}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
+              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} onSyncNow={() => void handleSyncNow()} />}
               onNotify={showToast}
             />
           )}

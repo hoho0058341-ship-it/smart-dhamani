@@ -51,6 +51,7 @@ interface DashboardViewProps {
   onReturnToMerchant?: () => void;
   onOpenOffers?: () => void;
   onOpenConsumerQR?: () => void;
+  syncCard?: React.ReactNode;
 }
 
 export function DashboardView({
@@ -76,6 +77,7 @@ export function DashboardView({
   onReturnToMerchant,
   onOpenOffers,
   onOpenConsumerQR,
+  syncCard,
 }: DashboardViewProps) {
   const {
     t,
@@ -136,6 +138,7 @@ export function DashboardView({
 
   return (
     <div className="space-y-5">
+      {syncCard}
       {/* Guest Portal Banner */}
       {onOpenPortal && (!portalSession || portalSession.isGuest) && (
         <section className="dhamani-card flex flex-col justify-between gap-3 border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">

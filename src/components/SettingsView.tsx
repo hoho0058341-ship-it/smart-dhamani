@@ -21,6 +21,7 @@ interface SettingsViewProps {
   onImportJSON: (jsonText: string) => void;
   onRequestClearAllData: () => void;
   onOpenConsumerQR?: () => void;
+  syncCard?: React.ReactNode;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -36,6 +37,7 @@ export function SettingsView({
   onImportJSON,
   onRequestClearAllData,
   onOpenConsumerQR,
+  syncCard,
   onNotify,
 }: SettingsViewProps) {
   const { t, lang, setLang } = useLanguage();
@@ -179,6 +181,7 @@ export function SettingsView({
 
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      {syncCard && <div className="lg:col-span-12">{syncCard}</div>}
       <div className="space-y-5 lg:col-span-7">
         {/* Language Switcher Card */}
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">

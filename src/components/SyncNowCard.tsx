@@ -1,0 +1,87 @@
+import { AlertTriangle, CheckCircle2, CloudUpload, Loader2, RefreshCw } from 'lucide-react';
+import { useLanguage } from '../i18n';
+import { formatLastSync, type SyncState } from '../utils/syncStatus';
+
+interface SyncNowCardProps {
+  syncState: SyncState;
+  /** Records on this device that have not reached the account yet. */
+  localOnlyCount: number;
+  onSyncNow: () => void;
+}
+
+/**
+ * A real, visible manual sync: pulls the account copy, merges it with the
+ * device copy (upload-only, never wipes the cloud), pushes the result back
+ * and reports exactly what happened. Reassurance before deleting/updating.
+ */
+export function SyncNowCard({ syncState, localOnlyCount, onSyncNow }: SyncNowCardProps) {
+  const { lang } = useLanguage();
+  const isEn = lang === 'en';
+  const syncing = syncState.phase === 'syncing';
+  const lastSync = formatLastSync(syncState.lastSyncAt, isEn);
+
+  return (
+    <section className="dhamani-card border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+            <CloudUpload className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+              {isEn ? 'Cloud sync' : 'المزامنة السحابية'}
+            </h2>
+            <p className="text-[12px] text-[#456655]" aria-live="polite">
+              {syncing
+                ? isEn
+                  ? 'Syncing now…'
+                  : 'جارية المزامنة الآن…'
+                : syncState.phase === 'error' && syncState.error
+                  ? syncState.error
+                  : lastSync
+                    ? `${lastSync}${
+                        syncState.syncedCount != null
+                          ? isEn
+                            ? ` · ${syncState.syncedCount} records in your account`
+                            : ` · ${syncState.syncedCount} سجل في حسابك`
+                          : ''
+                      }`
+                    : isEn
+                      ? 'Not synced yet. Sync before deleting or updating the app.'
+                      : 'لم تتم المزامنة بعد. زامِن قبل حذف التطبيق أو تحديثه.'}
+            </p>
+            {!syncing && localOnlyCount > 0 && (
+              <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#9a6206]">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                {isEn
+                  ? `${localOnlyCount} records are only on this device and have not reached your account yet.`
+                  : `${localOnlyCount} سجل على هذا الجهاز فقط ولم يصل حسابك بعد.`}
+              </p>
+            )}
+            {!syncing && syncState.phase === 'success' && localOnlyCount === 0 && (
+              <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#198754]">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {isEn
+                  ? 'Everything is in your account. Safe to update or reinstall.'
+                  : 'كل بياناتك في حسابك. آمن تحدّث التطبيق أو تعيد تثبيته.'}
+              </p>
+            )}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onSyncNow}
+          disabled={syncing}
+          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#198754] px-4 text-[13px] font-extrabold text-white transition hover:bg-[#146c43] disabled:cursor-wait disabled:opacity-70"
+        >
+          {syncing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <RefreshCw className="h-4 w-4" />
+          )}
+          {syncing ? (isEn ? 'Syncing…' : 'جارية المزامنة…') : isEn ? 'Sync now' : 'مزامنة الآن'}
+        </button>
+      </div>
+    </section>
+  );
+}

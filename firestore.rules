@@ -156,7 +156,11 @@ service cloud.firestore {
         || resource.data.get('verificationStatus', '') == 'verified';
     }
     function coreUnchanged(field) {
-      return data().get(field, null) == resource.data.get(field, null);
+      // A core field may be filled in once when the cloud copy does not
+      // have it yet (e.g. receiptMeta added after the first sync);
+      // changing a value that is already stored stays locked.
+      return resource.data.get(field, null) == null
+        || data().get(field, null) == resource.data.get(field, null);
     }
     function lockedCoreUnchanged() {
       return coreUnchanged('product')
