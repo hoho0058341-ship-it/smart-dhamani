@@ -36,12 +36,13 @@ export function BottomNav({
           type="button"
           onClick={() => onNavigate('dashboard')}
           aria-current={isDashboard ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
-            isDashboard ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
+            isDashboard ? 'text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
           }`}
         >
+          {isDashboard && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <LayoutDashboard
-            className={`h-[21px] w-[21px] ${isDashboard ? 'text-[#198754]' : ''}`}
+            className={`h-[21px] w-[21px] ${isDashboard ? 'text-[#10B981]' : ''}`}
             strokeWidth={isDashboard ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'لوحة التحكم' : 'Home'}</span>
@@ -51,12 +52,13 @@ export function BottomNav({
           type="button"
           onClick={() => onNavigate('warranties')}
           aria-current={isWarranties ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
-            isWarranties ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
+            isWarranties ? 'text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
           }`}
         >
+          {isWarranties && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <ShieldCheck
-            className={`h-[21px] w-[21px] ${isWarranties ? 'text-[#198754]' : ''}`}
+            className={`h-[21px] w-[21px] ${isWarranties ? 'text-[#10B981]' : ''}`}
             strokeWidth={isWarranties ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'ضماناتي' : 'Warranties'}</span>
@@ -67,12 +69,13 @@ export function BottomNav({
           onClick={() => onNavigate('scan')}
           aria-label={t.nav.scan}
           aria-current={isScan ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-colors min-[400px]:text-[11px] ${
-            isScan ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-colors min-[400px]:text-[11px] ${
+            isScan ? 'text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
           }`}
         >
+          {isScan && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <ScanLine
-            className={`h-[21px] w-[21px] ${isScan ? 'text-[#198754]' : ''}`}
+            className={`h-[21px] w-[21px] ${isScan ? 'text-[#10B981]' : ''}`}
             strokeWidth={isScan ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'المسح' : 'Scan'}</span>
@@ -83,12 +86,13 @@ export function BottomNav({
           onClick={() => onNavigate('claims')}
           aria-current={isClaims ? 'page' : undefined}
           className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
-            isClaims ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+            isClaims ? 'text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
           }`}
         >
+          {isClaims && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <span className="relative">
             <FileText
-              className={`h-[21px] w-[21px] ${isClaims ? 'text-[#198754]' : ''}`}
+              className={`h-[21px] w-[21px] ${isClaims ? 'text-[#10B981]' : ''}`}
               strokeWidth={isClaims ? 2.3 : 1.9}
             />
             {openClaimsCount > 0 && (
@@ -102,12 +106,13 @@ export function BottomNav({
           type="button"
           onClick={() => onNavigate('rights')}
           aria-current={isRights ? 'page' : undefined}
-          className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
-            isRights ? 'text-[#0f5132]' : 'text-[#6c8276] hover:text-[#0f5132]'
+          className={`relative flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-xl text-[10px] min-[400px]:text-[11px] font-bold transition-colors ${
+            isRights ? 'text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
           }`}
         >
+          {isRights && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <Scale
-            className={`h-[21px] w-[21px] ${isRights ? 'text-[#198754]' : ''}`}
+            className={`h-[21px] w-[21px] ${isRights ? 'text-[#10B981]' : ''}`}
             strokeWidth={isRights ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'اعرف حقك' : 'Rights'}</span>

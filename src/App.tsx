@@ -2254,6 +2254,7 @@ export default function App() {
         />
 
         <div className="no-print flex min-h-screen flex-col lg:ms-[262px]">
+          <div className={activeView === 'dashboard' ? 'hidden lg:block' : undefined}>
           <Topbar
             activeView={activeView}
             isEditing={Boolean(editingWarrantyId)}
@@ -2266,6 +2267,7 @@ export default function App() {
             onGoHome={() => handleNavigate('dashboard')}
             onOpenPortal={() => handleOpenPortal('consumer')}
           />
+          </div>
 
           <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-[96px] pt-4 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">
           {activeView === 'dashboard' && (
@@ -2302,6 +2304,14 @@ export default function App() {
               onOpenOffers={() => setActiveView('offers')}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
               syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} onSyncNow={() => void handleSyncNow()} />}
+              userName={portalSession?.fullName || profile.name}
+              alertsCount={unreadAlertsCount}
+              onOpenNotifications={() => setNotificationsOpen(true)}
+              onOpenRedeemTransfer={() => {
+                setRedeemInitialCode('');
+                setRedeemTransferOpen(true);
+              }}
+              onOpenSettings={() => setActiveView('settings')}
             />
           )}
 

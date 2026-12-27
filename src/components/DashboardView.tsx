@@ -3,17 +3,18 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
-  CheckCircle2,
+  Bell,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   FileText,
   LogIn,
   Megaphone,
   QrCode,
   ScanBarcode,
-  ScanLine,
+  Settings,
   ShieldCheck,
   Store,
-  XCircle,
 } from 'lucide-react';
 import type {
   Claim,
@@ -52,6 +53,11 @@ interface DashboardViewProps {
   onOpenOffers?: () => void;
   onOpenConsumerQR?: () => void;
   syncCard?: React.ReactNode;
+  userName?: string;
+  alertsCount?: number;
+  onOpenNotifications?: () => void;
+  onOpenRedeemTransfer?: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function DashboardView({
@@ -78,6 +84,11 @@ export function DashboardView({
   onOpenOffers,
   onOpenConsumerQR,
   syncCard,
+  userName,
+  alertsCount = 0,
+  onOpenNotifications,
+  onOpenRedeemTransfer,
+  onOpenSettings,
 }: DashboardViewProps) {
   const {
     t,
@@ -93,51 +104,229 @@ export function DashboardView({
 
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
-  const kpis = [
+  const firstName = (userName || '').trim().split(/\s+/)[0];
+  const greetingName = firstName || (lang === 'ar' ? 'بك' : 'there');
+  const ChevronIcon = isRTL ? ChevronLeft : ChevronRight;
+
+  const statCards = [
     {
-      label: t.dashboard.totalWarranties,
+      label: lang === 'ar' ? 'كل الضمانات' : 'All warranties',
       value: stats.total,
-      sub: formatSAR(stats.totalPortfolioValue),
-      icon: ShieldCheck,
-      iconBg: 'bg-[#e8f5ee]',
-      iconColor: 'text-[#0f5132]',
-      valueColor: 'text-[#0f5132]',
       onClick: onViewAllWarranties,
+      cardClass: 'border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9]',
+      valueClass: 'text-[#0D5C34]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
+          <path d="M14 6h16l8 8v28H14z" fill="#fff" stroke="#0D5C34" strokeLinejoin="round" />
+          <path d="M30 6v8h8" stroke="#0D5C34" strokeLinejoin="round" />
+          <path d="M19 20h12M19 26h12M19 32h7" stroke="#10B981" strokeLinecap="round" />
+          <circle cx="34" cy="36" r="7" fill="#10B981" stroke="#fff" />
+          <path d="m31 36 2.2 2.2L37.5 34" stroke="#fff" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
     {
-      label: t.dashboard.activeCount,
+      label: lang === 'ar' ? 'سارية' : 'Active',
       value: stats.active,
-      sub: formatSAR(stats.totalProtectedValue),
-      icon: CheckCircle2,
-      iconBg: 'bg-[#e8f5ee]',
-      iconColor: 'text-[#198754]',
-      valueColor: 'text-[#198754]',
       onClick: () => onFilterByStatus('active'),
+      cardClass: 'border-[#bfe9d8] bg-gradient-to-b from-[#e9fbf3] to-[#d9f5e8]',
+      valueClass: 'text-[#0a7a55]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
+          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#10B981" stroke="#0D5C34" strokeLinejoin="round" />
+          <path d="m16.5 24 5.5 5.5L32.5 18" stroke="#fff" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
     {
-      label: t.dashboard.warningCount,
+      label: lang === 'ar' ? 'ينتهي قريباً' : 'Expiring soon',
       value: stats.warning,
-      sub: lang === 'ar' ? `خلال ${warningThresholdDays} يوماً` : `Within ${warningThresholdDays} days`,
-      icon: AlertTriangle,
-      iconBg: 'bg-[#fff4e6]',
-      iconColor: 'text-[#e88b32]',
-      valueColor: 'text-[#c96f18]',
       onClick: () => onFilterByStatus('warning'),
+      cardClass: 'border-[#f3ddba] bg-gradient-to-b from-[#fff8ec] to-[#fdf0d7]',
+      valueClass: 'text-[#d97706]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-11 w-11" fill="none" strokeWidth={2} aria-hidden="true">
+          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#fbbf24" stroke="#b45309" strokeLinejoin="round" />
+          <circle cx="24" cy="23" r="9" fill="#fffbeb" stroke="#b45309" />
+          <path d="M24 17v6l4.5 3" stroke="#b45309" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
+  ];
+
+  const menuItems = [
+    {
+      title: lang === 'ar' ? 'ضماناتي' : 'My warranties',
+      desc: lang === 'ar' ? 'عرض ومتابعة كافة الضمانات' : 'View and track all warranties',
+      onClick: onViewAllWarranties,
+      iconBg: 'bg-[#e8f5ee]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" strokeWidth={2} aria-hidden="true">
+          <path d="M24 4 40 10v13c0 10-6.8 17.4-16 21C14.8 40.4 8 33 8 23V10z" fill="#0D5C34" stroke="#d4a017" strokeLinejoin="round" />
+          <path d="m16.5 24 5.5 5.5L32.5 18" stroke="#fbbf24" strokeWidth={3.4} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
     },
     {
-      label: t.dashboard.expiredCount,
-      value: stats.expired,
-      sub: stats.expired > 0 ? (lang === 'ar' ? 'تحتاج مراجعة' : 'Needs review') : lang === 'ar' ? 'لا يوجد' : 'None',
-      icon: XCircle,
-      iconBg: 'bg-[#fceeee]',
-      iconColor: 'text-[#c84b4b]',
-      valueColor: 'text-[#c84b4b]',
-      onClick: () => onFilterByStatus('expired'),
+      title: lang === 'ar' ? 'التنبيهات' : 'Notifications',
+      desc: lang === 'ar' ? 'مواعيد انتهاء الصلاحية والمستندات' : 'Expiry dates and documents',
+      onClick: onOpenNotifications,
+      iconBg: 'bg-[#e6f7f0]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" strokeWidth={2} aria-hidden="true">
+          <path d="M24 6a4 4 0 0 1 4 4c6 1.6 9 6 9 12v7l3 6H8l3-6v-7c0-6 3-10.4 9-12a4 4 0 0 1 4-4z" fill="#10B981" stroke="#0D5C34" strokeLinejoin="round" />
+          <path d="M20 40a4.5 4.5 0 0 0 8 0" stroke="#0D5C34" strokeLinecap="round" />
+          <circle cx="37" cy="11" r="4" fill="#f59e0b" stroke="#fff" />
+        </svg>
+      ),
+    },
+    {
+      title: lang === 'ar' ? 'استلام ضمان منقول' : 'Receive transferred warranty',
+      desc: lang === 'ar' ? 'إضافة ضمان محول من مستخدم آخر' : 'Add a warranty transferred from another user',
+      onClick: onOpenRedeemTransfer,
+      iconBg: 'bg-[#e8f5ee]',
+      icon: (
+        <svg viewBox="0 0 48 48" className="h-9 w-9" fill="none" stroke="#0D5C34" strokeWidth={2.4} aria-hidden="true">
+          <path d="M10 17h24m0 0-6-6m6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M38 33H14m0 0 6-6m-6 6 6 6" stroke="#10B981" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
+    {
+      title: lang === 'ar' ? 'الإعدادات' : 'Settings',
+      desc: lang === 'ar' ? 'الحساب، التنبيهات والأمان' : 'Account, notifications and security',
+      onClick: onOpenSettings,
+      iconBg: 'bg-[#eef3f0]',
+      icon: <Settings className="h-9 w-9 text-[#0D5C34]" strokeWidth={1.9} />,
     },
   ];
 
   return (
     <div className="space-y-5">
+      {/* Header + greeting (approved design) */}
+      <section className="px-0.5 pt-1">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-1 shadow-sm">
+              <img
+                src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                alt={lang === 'ar' ? 'ضماني الذكي' : 'Smart Dhamani'}
+                className="h-full w-full object-contain"
+              />
+            </span>
+            <span className="truncate text-[21px] font-extrabold tracking-tight text-[#0D5C34] sm:text-[23px]">
+              {lang === 'ar' ? 'ضماني الذكي' : 'Smart Dhamani'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenNotifications}
+            aria-label={lang === 'ar' ? 'التنبيهات' : 'Notifications'}
+            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
+          >
+            <Bell className="h-6 w-6" strokeWidth={2} />
+            {alertsCount > 0 && (
+              <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
+            )}
+          </button>
+        </div>
+
+        <h2 className="mt-5 text-[30px] font-extrabold leading-tight tracking-tight text-[#0D5C34] sm:text-[34px]">
+          {lang === 'ar' ? `أهلاً بك، ${greetingName} 👋` : `Welcome, ${greetingName} 👋`}
+        </h2>
+        <p className="mt-1.5 text-[15px] font-medium text-[#456655]">
+          {lang === 'ar' ? 'ضماناتك محفوظة ومرتبة' : 'Your warranties are saved and organized'}
+        </p>
+        <p className="mt-0.5 text-[13px] text-[#6c8276]">
+          {lang === 'ar' ? 'آخر تحديث: اليوم' : 'Last updated: today'}
+        </p>
+      </section>
+
+      {/* Stat cards */}
+      <section className="grid grid-cols-3 gap-2.5 sm:gap-4" aria-label={lang === 'ar' ? 'إحصائيات الضمانات' : 'Warranty statistics'}>
+        {statCards.map((card) => (
+          <button
+            key={card.label}
+            type="button"
+            onClick={card.onClick}
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 sm:py-5 ${card.cardClass}`}
+          >
+            {card.icon}
+            <span className={`text-[30px] font-extrabold leading-none tabular-nums sm:text-[34px] ${card.valueClass}`}>
+              {card.value}
+            </span>
+            <span className="max-w-full truncate text-[12.5px] font-bold text-[#33523f] sm:text-[13.5px]">
+              {card.label}
+            </span>
+          </button>
+        ))}
+      </section>
+
+      {/* Main menu list */}
+      <nav
+        aria-label={lang === 'ar' ? 'القائمة الرئيسية' : 'Main menu'}
+        className="overflow-hidden rounded-2xl border border-[#e3efe8] bg-white shadow-sm"
+      >
+        {menuItems.map((item, index) => (
+          <button
+            key={item.title}
+            type="button"
+            onClick={item.onClick}
+            className={`flex w-full items-center gap-3.5 px-4 py-4 text-start transition-colors hover:bg-[#f4faf6] sm:px-5 ${
+              index > 0 ? 'border-t border-[#edf4ef]' : ''
+            }`}
+          >
+            <span className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl ${item.iconBg}`}>
+              {item.icon}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[16.5px] font-extrabold text-[#123526] sm:text-[17.5px]">
+                {item.title}
+              </span>
+              <span className="mt-0.5 block truncate text-[13px] text-[#5d786a] sm:text-[13.5px]">
+                {item.desc}
+              </span>
+            </span>
+            <ChevronIcon className="h-5 w-5 shrink-0 text-[#8aa998]" strokeWidth={2.2} />
+          </button>
+        ))}
+      </nav>
+
+      {/* Primary scan action */}
+      <div className="space-y-2.5">
+        <button
+          type="button"
+          onClick={onOpenScanner}
+          className="flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition-opacity hover:opacity-95"
+        >
+          <svg viewBox="0 0 48 48" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true">
+            <path d="M8 18V10a2 2 0 0 1 2-2h8M30 8h8a2 2 0 0 1 2 2v8M40 30v8a2 2 0 0 1-2 2h-8M18 40h-8a2 2 0 0 1-2-2v-8" strokeLinecap="round" />
+            <path d="M17 17v14M23 17v14M29 17v14M34 17v14" strokeLinecap="round" />
+          </svg>
+          <span>{lang === 'ar' ? 'مسح فاتورة' : 'Scan invoice'}</span>
+        </button>
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={onAddNew}
+            className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[#c8dfd1] bg-white px-4 text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
+          >
+            <ScanBarcode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
+            <span>{t.nav.add}</span>
+          </button>
+          {onOpenConsumerQR && (
+            <button
+              type="button"
+              onClick={onOpenConsumerQR}
+              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[#c8dfd1] bg-white px-4 text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
+            >
+              <QrCode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
+              <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {syncCard}
       {/* Guest Portal Banner */}
       {onOpenPortal && (!portalSession || portalSession.isGuest) && (
@@ -241,90 +430,6 @@ export function DashboardView({
           </div>
         </section>
       )}
-
-      {/* KPI cards */}
-      <section className="grid grid-cols-2 gap-3.5 sm:gap-4 xl:grid-cols-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <button
-              key={kpi.label}
-              type="button"
-              onClick={kpi.onClick}
-              className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-start transition-all hover:-translate-y-0.5 hover:border-[#b7d6c4] sm:p-5"
-            >
-              <div className="flex w-full items-start justify-between gap-2">
-                <span className="text-[12px] font-medium text-[#5d786a] sm:text-[13px]">
-                  {kpi.label}
-                </span>
-                <span
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-[12px] ${kpi.iconBg} ${kpi.iconColor}`}
-                >
-                  <Icon className="h-5 w-5" strokeWidth={2} />
-                </span>
-              </div>
-              <div>
-                <span
-                  className={`block text-[28px] font-extrabold leading-none tabular-nums sm:text-[32px] ${kpi.valueColor}`}
-                >
-                  {kpi.value}
-                </span>
-                <span className="mt-1.5 block text-[11px] font-medium tabular-nums text-[#6c8276] sm:text-[12px]">
-                  {kpi.sub}
-                </span>
-              </div>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Smart Scanner Card */}
-      <section className="dhamani-card border border-[#e3efe8] bg-white p-5 sm:p-6">
-        <div className="flex items-start gap-3.5">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] bg-[#e8f5ee] text-[#198754]">
-            <ScanLine className="h-6 w-6" strokeWidth={2.1} />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[15.5px] font-extrabold leading-snug text-[#0f5132] [overflow-wrap:anywhere] sm:text-[19px]">
-              {t.scanner.title}
-            </h2>
-            <p className="mt-0.5 text-[13px] leading-relaxed text-[#5d786a]">
-              {t.scanner.subtitle}
-            </p>
-          </div>
-        </div>
-
-        <div className="mt-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onClick={onOpenScanner}
-            className="inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-2.5 rounded-[14px] bg-[#198754] px-4 py-2.5 text-center text-[13px] font-bold leading-snug text-white shadow-[0_4px_12px_rgba(25,135,84,0.24)] hover:bg-[#146c43] sm:px-5 sm:text-[14px]"
-          >
-            <ScanLine className="h-5 w-5 shrink-0" strokeWidth={2.2} />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{t.scanner.title}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onAddNew}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] border border-[#c8dfd1] bg-[#f7fbf8] px-5 text-[14px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
-          >
-            <ScanBarcode className="h-5 w-5 text-[#198754]" strokeWidth={2} />
-            <span>{t.nav.add}</span>
-          </button>
-
-          {onOpenConsumerQR && (
-            <button
-              type="button"
-              onClick={onOpenConsumerQR}
-              className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[14px] bg-[#0f5132] px-5 text-[14px] font-bold text-white shadow-[0_4px_12px_rgba(15,81,50,0.2)] hover:bg-[#0b3e26]"
-            >
-              <QrCode className="h-5 w-5 text-[#a7f3d0]" strokeWidth={2} />
-              <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>
-            </button>
-          )}
-        </div>
-      </section>
 
       {/* Active Offers */}
       {onOpenOffers && activeOffersCount > 0 && (
