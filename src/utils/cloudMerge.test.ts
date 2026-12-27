@@ -49,3 +49,19 @@ test('only explicit tombstones delete records', () => {
   const merged = mergeWithTombstones([{ id: 'a' }], [{ id: 'a' }, { id: 'b' }], ['b']);
   assert.deepEqual(merged.map((r) => r.id), ['a']);
 });
+
+test('sender warranty restored from unclaimed transfer snapshot', async () => {
+  const { restoreMissingFromTransfers } = await import('./cloudMerge');
+  const snap = { id: 'w1', product: 'جوال' };
+  const transfers = [{ warrantyId: 'w1', claimed: false, warrantySnapshot: snap }];
+  assert.deepEqual(restoreMissingFromTransfers([], transfers, []), [snap]);
+  // already present: no duplicate
+  assert.equal(restoreMissingFromTransfers([snap], transfers, []).length, 1);
+  // claimed: ownership moved, never restored to sender
+  assert.equal(
+    restoreMissingFromTransfers([], [{ ...transfers[0], claimed: true }], []).length,
+    0
+  );
+  // explicit deletion wins
+  assert.equal(restoreMissingFromTransfers([], transfers, ['w1']).length, 0);
+});

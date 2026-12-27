@@ -51,3 +51,37 @@ export function mergeWithTombstones<T extends WithId>(
   const dead = new Set(deletedIds);
   return mergeById(local, cloud).filter((r) => !dead.has(r.id));
 }
+
+type TransferSnapshot<T extends WithId> = {
+  warrantyId: string;
+  claimed?: boolean;
+  warrantySnapshot?: T | null;
+};
+
+/**
+ * Sender-side recovery: creating/publishing a transfer code must never
+ * make the sender's warranty disappear. If the warranty is missing from
+ * both the device and the account copy (e.g. it was only ever local and
+ * the browser container changed), restore it from the unclaimed transfer
+ * snapshot stored under the sender's own account. A claimed transfer is
+ * never restored — ownership really moved — and explicit deletions
+ * (tombstones) always win.
+ */
+export function restoreMissingFromTransfers<T extends WithId>(
+  warranties: T[],
+  transfers: Array<TransferSnapshot<T>>,
+  deletedIds: Iterable<string>
+): T[] {
+  const dead = new Set(deletedIds);
+  const present = new Set(warranties.map((w) => w.id));
+  const restored: T[] = [];
+  for (const t of transfers) {
+    const snap = t.warrantySnapshot;
+    if (!snap || t.claimed) continue;
+    if (present.has(t.warrantyId) || present.has(snap.id)) continue;
+    if (dead.has(t.warrantyId) || dead.has(snap.id)) continue;
+    restored.push(snap);
+    present.add(snap.id);
+  }
+  return restored.length ? [...restored, ...warranties] : warranties;
+}

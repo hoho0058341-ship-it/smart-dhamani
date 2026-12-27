@@ -87,7 +87,7 @@ import {
   syncTransfers,
   syncUserData,
 } from './services/cloudSync';
-import { mergeWithTombstones } from './utils/cloudMerge';
+import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty } from './utils/transferClaim';
 import { initialSyncState, syncErrorMessage, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
@@ -376,7 +376,17 @@ export default function App() {
       const cloud = await loadUserData(user.uid);
       const allDeleted = [...new Set([...deletedIdsRef.current, ...cloud.deletedIds])];
       setDeletedIds(allDeleted);
-      const mergedWarranties = mergeWithTombstones(warrantiesRef.current, cloud.warranties, allDeleted);
+      let cloudTransfers: PendingTransferRecord[] = [];
+      try {
+        cloudTransfers = await loadTransfers(user.uid);
+      } catch {
+        /* sender recovery retried on next sync */
+      }
+      const mergedWarranties = restoreMissingFromTransfers(
+        mergeWithTombstones(warrantiesRef.current, cloud.warranties, allDeleted),
+        cloudTransfers,
+        allDeleted
+      );
       const mergedClaims = mergeWithTombstones(claimsRef.current, cloud.claims, allDeleted);
       setWarranties(mergedWarranties);
       setClaims(mergedClaims);
@@ -459,9 +469,18 @@ export default function App() {
             const allDeleted = [...new Set([...deletedIdsRef.current, ...cloud.deletedIds])];
             setDeletedIds(allDeleted);
             const hadLocal = warrantiesRef.current.length;
-            const mergedWarranties = mergeWithTombstones(
-              warrantiesRef.current,
-              cloud.warranties,
+            // Sender recovery: an unclaimed transfer snapshot under this
+            // account restores a warranty missing from device + cloud,
+            // so publishing a transfer code can never lose the original.
+            let cloudTransfers: PendingTransferRecord[] = [];
+            try {
+              cloudTransfers = await loadTransfers(user.uid);
+            } catch {
+              /* transfers stay local until next login */
+            }
+            const mergedWarranties = restoreMissingFromTransfers(
+              mergeWithTombstones(warrantiesRef.current, cloud.warranties, allDeleted),
+              cloudTransfers,
               allDeleted
             );
             const mergedClaims = mergeWithTombstones(
@@ -482,16 +501,11 @@ export default function App() {
             void syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted).catch(() => {
               /* stays local; retried on reconnect / next change */
             });
-            try {
-              const cloudTransfers = await loadTransfers(user.uid);
-              setPendingTransfers((prev) => {
-                const byCode = new Map(prev.map((r) => [r.code, r]));
-                for (const r of cloudTransfers) if (!byCode.has(r.code)) byCode.set(r.code, r);
-                return [...byCode.values()];
-              });
-            } catch {
-              /* transfers stay local until next login */
-            }
+            setPendingTransfers((prev) => {
+              const byCode = new Map(prev.map((r) => [r.code, r]));
+              for (const r of cloudTransfers) if (!byCode.has(r.code)) byCode.set(r.code, r);
+              return [...byCode.values()];
+            });
             void registerPushNotifications(user.uid, (title, body) =>
               showToast(body ? `${title}: ${body}` : title)
             );
