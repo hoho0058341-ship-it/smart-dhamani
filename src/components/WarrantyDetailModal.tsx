@@ -586,7 +586,7 @@ export function WarrantyDetailModal({
                       {t.serviceHistory.dateLabel}
                     </label>
                     <input
-                      type="date"
+                      type="date" lang="en"
                       value={serviceDate}
                       onChange={(e) => setServiceDate(e.target.value)}
                       className="w-full rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2.5 py-2 text-[12.5px] text-[#0f2e20]"

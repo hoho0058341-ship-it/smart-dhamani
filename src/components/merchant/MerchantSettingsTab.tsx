@@ -344,7 +344,7 @@ export function MerchantSettingsTab({
                 </label>
                 <input
                   id="set-return"
-                  type="number"
+                  type="number" lang="en"
                   min="0"
                   max="90"
                   value={autoReturnWindowDays}
@@ -358,7 +358,7 @@ export function MerchantSettingsTab({
                 </label>
                 <input
                   id="set-warn"
-                  type="number"
+                  type="number" lang="en"
                   min="1"
                   max="120"
                   value={autoNotifyExpiringDays}

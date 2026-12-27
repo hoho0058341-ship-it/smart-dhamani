@@ -1287,7 +1287,7 @@ export function ScanInvoiceView({
                 {t.scanner.priceField}
               </label>
               <input
-                type="number"
+                type="number" lang="en"
                 dir="ltr"
                 inputMode="decimal"
                 min={0}
@@ -1304,7 +1304,7 @@ export function ScanInvoiceView({
                 {lang === 'ar' ? 'قيمة الضريبة (ر.س)' : 'VAT amount (SAR)'}
               </label>
               <input
-                type="number"
+                type="number" lang="en"
                 dir="ltr"
                 inputMode="decimal"
                 min={0}
@@ -1321,7 +1321,7 @@ export function ScanInvoiceView({
                 {t.scanner.purchaseField}
               </label>
               <input
-                type="date"
+                type="date" lang="en"
                 value={draft.purchase}
                 onChange={(e) => setDraft({ ...draft, purchase: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
@@ -1340,7 +1340,7 @@ export function ScanInvoiceView({
               </label>
               <input
                 ref={monthsInputRef}
-                type="number"
+                type="number" lang="en"
                 min={1}
                 max={240}
                 value={draft.months}

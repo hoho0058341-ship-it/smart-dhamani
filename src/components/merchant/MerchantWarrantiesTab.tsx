@@ -575,7 +575,7 @@ export function MerchantWarrantiesTab({
               </label>
               <input
                 id="issue-price"
-                type="number"
+                type="number" lang="en"
                 min="0"
                 step="0.01"
                 value={issuePrice}
@@ -595,7 +595,7 @@ export function MerchantWarrantiesTab({
               <div className="flex items-center gap-2">
                 <input
                   id="issue-duration"
-                  type="number"
+                  type="number" lang="en"
                   min="1"
                   max={durationUnit === 'years' ? 10 : 120}
                   value={durationValue}

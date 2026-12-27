@@ -300,7 +300,7 @@ export function MerchantOffersTab({
                 </label>
                 <input
                   id="offer-valid"
-                  type="date"
+                  type="date" lang="en"
                   min={getTodayISODate()}
                   value={validUntil}
                   onChange={(e) => setValidUntil(e.target.value)}

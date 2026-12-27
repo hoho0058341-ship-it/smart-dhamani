@@ -400,7 +400,7 @@ export function WarrantyFormView({
             <input
               id="purchaseDate"
               disabled={locked}
-              type="date"
+              type="date" lang="en"
               value={values.purchase}
               onChange={(e) => setField('purchase', e.target.value)}
               className={`${inputBase} tabular-nums ${errors.purchase ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
@@ -414,7 +414,7 @@ export function WarrantyFormView({
             <input
               id="warrantyMonths"
               disabled={locked}
-              type="number"
+              type="number" lang="en"
               min={1}
               max={240}
               value={values.months}
@@ -447,7 +447,7 @@ export function WarrantyFormView({
             <input
               id="purchasePrice"
               disabled={locked}
-              type="number"
+              type="number" lang="en"
               min={0}
               step="0.01"
               value={values.price}
