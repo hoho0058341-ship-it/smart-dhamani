@@ -83,6 +83,7 @@ import {
   registerPushNotifications,
   claimSharedTransfer,
   loadTransfers,
+  publishTransferCode,
   saveUserProfile,
   syncTransfers,
   syncUserData,
@@ -255,6 +256,7 @@ export default function App() {
   const [transferModalRecord, setTransferModalRecord] = useState<PendingTransferRecord | null>(
     null
   );
+  const [transferPublishing, setTransferPublishing] = useState(false);
   const [redeemTransferOpen, setRedeemTransferOpen] = useState(false);
   const [redeemInitialCode, setRedeemInitialCode] = useState('');
   const [consumerQROpen, setConsumerQROpen] = useState(false);
@@ -354,6 +356,8 @@ export default function App() {
   warrantiesRef.current = warranties;
   const claimsRef = useRef(claims);
   claimsRef.current = claims;
+  const pendingTransfersRef = useRef(pendingTransfers);
+  pendingTransfersRef.current = pendingTransfers;
 
   /**
    * «مزامنة الآن»: pull the account copy, merge (upload-only protections
@@ -391,6 +395,14 @@ export default function App() {
       setWarranties(mergedWarranties);
       setClaims(mergedClaims);
       cloudLoadedForRef.current = user.uid;
+      // Publish any unclaimed transfer codes too, and let a failure
+      // surface here instead of the recipient discovering "not found".
+      const mergedTransfers = [...pendingTransfersRef.current];
+      for (const r of cloudTransfers) {
+        if (!mergedTransfers.some((x) => x.code === r.code)) mergedTransfers.push(r);
+      }
+      setPendingTransfers(mergedTransfers);
+      await syncTransfers(user.uid, mergedTransfers);
       const result = await syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted);
       const total = mergedWarranties.length + mergedClaims.length;
       if (result.failed > 0) {
@@ -501,10 +513,16 @@ export default function App() {
             void syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted).catch(() => {
               /* stays local; retried on reconnect / next change */
             });
-            setPendingTransfers((prev) => {
-              const byCode = new Map(prev.map((r) => [r.code, r]));
+            const mergedPending = (() => {
+              const byCode = new Map(pendingTransfersRef.current.map((r) => [r.code, r]));
               for (const r of cloudTransfers) if (!byCode.has(r.code)) byCode.set(r.code, r);
               return [...byCode.values()];
+            })();
+            setPendingTransfers(mergedPending);
+            // Republish unclaimed codes (e.g. created on an old cached
+            // version) so they exist in the shared collection.
+            void syncTransfers(user.uid, mergedPending).catch(() => {
+              /* explicit publish on opening the transfer modal surfaces it */
             });
             void registerPushNotifications(user.uid, (title, body) =>
               showToast(body ? `${title}: ${body}` : title)
@@ -665,7 +683,8 @@ export default function App() {
     [lang, showToast]
   );
 
-  const createPendingTransferForWarranty = useCallback(
+  /** Build a transfer record locally; nothing is shown or saved yet. */
+  const buildPendingTransfer = useCallback(
     (warranty: Warranty): PendingTransferRecord => {
       const code = `DHM-TR-${new Date().getFullYear()}-${Math.random()
         .toString(36)
@@ -680,7 +699,7 @@ export default function App() {
           invoice: warranty.invoice,
           purchase: warranty.purchase,
         });
-      const rec: PendingTransferRecord = {
+      return {
         code,
         warrantyId: warranty.id,
         warrantySnapshot: warranty,
@@ -690,17 +709,79 @@ export default function App() {
         expiresAt,
         claimed: false,
       };
-      setPendingTransfers((prev) => [rec, ...prev.filter((r) => r.warrantyId !== warranty.id)]);
-      setWarranties((prev) =>
-        prev.map((w) => (w.id === warranty.id ? { ...w, transferCode: code, invoiceFingerprint: fp } : w))
-      );
-      return rec;
     },
     [profile.name, lang]
   );
 
+  const transferPublishError = useCallback(
+    (error: unknown): string => {
+      const code = (error as { code?: string })?.code ?? '';
+      if (lang !== 'ar') {
+        if (code === 'auth/no-session') return 'Sign in first: a transfer code can only be published from your account.';
+        if (code.includes('permission-denied')) return 'The cloud refused to publish the transfer code (permission denied). Sign in with the warranty owner account and try again.';
+        if (code.includes('unavailable') || code.includes('network')) return 'No internet connection, so the transfer code was not published. Reconnect and try again.';
+        if (code === 'transfer/claimed') return 'This code was already used. Generate a new one.';
+        if (code === 'transfer/expired') return 'This code has expired. Generate a new one.';
+        return `Could not publish the transfer code${code ? ` (${code})` : ''}. It was not shown because it would not work for the recipient.`;
+      }
+      if (code === 'auth/no-session')
+        return 'سجّل دخولك أولاً: كود النقل لا يُنشر إلا من حسابك، وبدون نشره لن يعمل عند المستلم.';
+      if (code.includes('permission-denied'))
+        return 'رفضت السحابة نشر كود النقل (لا توجد صلاحية). سجّل دخولك بحساب مالك الضمان وحاول مرة أخرى.';
+      if (code.includes('unavailable') || code.includes('network'))
+        return 'لا يوجد اتصال بالإنترنت، فلم يُنشر كود النقل. اتصل بالإنترنت وحاول مرة أخرى.';
+      if (code === 'transfer/claimed') return 'هذا الكود استُخدم مسبقاً. أنشئ كوداً جديداً.';
+      if (code === 'transfer/expired') return 'انتهت صلاحية هذا الكود. أنشئ كوداً جديداً.';
+      return `تعذّر نشر كود النقل${code ? ` (${code})` : ''}. لم يُعرض الكود لأنه لن يعمل عند المستلم.`;
+    },
+    [lang]
+  );
+
+  /**
+   * Publish first, show second: the code/QR appear only after the shared
+   * doc is confirmed in transfers/{code}. On failure nothing is saved
+   * locally and the sender sees the real reason — never a phantom code.
+   */
+  const publishAndShowTransfer = useCallback(
+    async (rec: PendingTransferRecord, warranty: Warranty): Promise<boolean> => {
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        showToast(transferPublishError(Object.assign(new Error('no-session'), { code: 'auth/no-session' })), 'error');
+        return false;
+      }
+      setTransferPublishing(true);
+      showToast(lang === 'ar' ? 'جارٍ نشر كود النقل في حسابك…' : 'Publishing the transfer code…');
+      try {
+        await publishTransferCode(uid, rec);
+      } catch (error) {
+        setTransferPublishing(false);
+        showToast(transferPublishError(error), 'error');
+        return false;
+      }
+      setTransferPublishing(false);
+      setPendingTransfers((prev) => [rec, ...prev.filter((r) => r.warrantyId !== warranty.id)]);
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === warranty.id
+            ? { ...w, transferCode: rec.code, invoiceFingerprint: rec.originalInvoiceFingerprint }
+            : w
+        )
+      );
+      setTransferModalWarrantyId(warranty.id);
+      setTransferModalRecord(rec);
+      showToast(
+        lang === 'ar'
+          ? 'نُشر كود النقل بنجاح، وهو جاهز الآن للاستلام.'
+          : 'Transfer code published and ready to redeem.'
+      );
+      return true;
+    },
+    [lang, showToast, transferPublishError]
+  );
+
   const handleOpenTransferModal = useCallback(
     (warranty: Warranty) => {
+      if (transferPublishing) return;
       setSelectedWarrantyId(null);
       const existing = pendingTransfers.find(
         (r) =>
@@ -708,20 +789,19 @@ export default function App() {
           !r.claimed &&
           new Date(r.expiresAt).getTime() > Date.now()
       );
-      const rec = existing ?? createPendingTransferForWarranty(warranty);
-      setTransferModalWarrantyId(warranty.id);
-      setTransferModalRecord(rec);
+      // Even an existing (possibly pre-update) code is republished and
+      // confirmed before it is shown again.
+      void publishAndShowTransfer(existing ?? buildPendingTransfer(warranty), warranty);
     },
-    [pendingTransfers, createPendingTransferForWarranty]
+    [pendingTransfers, buildPendingTransfer, publishAndShowTransfer, transferPublishing]
   );
 
   const handleRegenerateTransfer = useCallback(
     (warranty: Warranty) => {
-      const rec = createPendingTransferForWarranty(warranty);
-      setTransferModalRecord(rec);
-      showToast(lang === 'ar' ? 'تم توليد كود نقل جديد' : 'New transfer code generated');
+      if (transferPublishing) return;
+      void publishAndShowTransfer(buildPendingTransfer(warranty), warranty);
     },
-    [createPendingTransferForWarranty, lang, showToast]
+    [buildPendingTransfer, publishAndShowTransfer, transferPublishing]
   );
 
   const handleRedeemTransfer = useCallback(

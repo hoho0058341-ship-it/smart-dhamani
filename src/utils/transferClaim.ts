@@ -55,3 +55,36 @@ export function buildTransferredWarranty(
     notes: snapshot.notes ? snapshot.notes : note,
   } as Warranty;
 }
+
+/**
+ * Build exactly the document firestore.rules allows on transfers/{code}:
+ * only the listed keys, claimed=false, fromUid = sender, and a snapshot
+ * without the inline receipt photo or data-URL image. Any extra key or
+ * a missing claimed/fromUid makes the rules refuse the publish — which
+ * is why this shape is unit-tested against the rules' key list.
+ */
+export function buildSharedTransferDoc(
+  record: PendingTransferRecord,
+  uid: string
+): Record<string, unknown> {
+  const snapshot = { ...(record.warrantySnapshot as unknown as Record<string, unknown>) };
+  delete snapshot.receipt;
+  if (typeof snapshot.imageUrl === 'string' && snapshot.imageUrl.startsWith('data:')) {
+    delete snapshot.imageUrl;
+  }
+  for (const key of Object.keys(snapshot)) {
+    if (snapshot[key] === undefined || snapshot[key] === null) delete snapshot[key];
+  }
+  return {
+    code: record.code,
+    id: record.code,
+    warrantyId: record.warrantyId,
+    warrantySnapshot: snapshot,
+    fromOwner: String(record.fromOwner ?? '').slice(0, 200),
+    fromUid: uid,
+    originalInvoiceFingerprint: String(record.originalInvoiceFingerprint ?? '').slice(0, 300),
+    createdAt: record.createdAt,
+    expiresAt: record.expiresAt,
+    claimed: false,
+  };
+}

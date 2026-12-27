@@ -12,7 +12,11 @@ import {
 import { httpsCallable } from 'firebase/functions';
 import { auth, db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
 import { sanitizeVatNumber } from '../utils/cloudMerge';
-import { transferClaimStatus, type SharedTransferRecord } from '../utils/transferClaim';
+import {
+  buildSharedTransferDoc,
+  transferClaimStatus,
+  type SharedTransferRecord,
+} from '../utils/transferClaim';
 import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
 
 const STRING_CAPS: Record<string, number> = {
@@ -223,30 +227,83 @@ function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {
  * the code can redeem it. Owner-only rules made cross-account redeem
  * impossible before. An existing shared doc is never overwritten, so a
  * sender re-sync can never resurrect a code the recipient claimed.
+ *
+ * Root cause of the 2026-12-27 failure: the code was shown to the sender
+ * immediately from local state, while publishing happened later in a
+ * background effect that swallowed every error — so a code that never
+ * reached transfers/{code} looked valid and the recipient got
+ * "not found". Publishing is now explicit and confirmed (below) before
+ * any code/QR is displayed.
  */
+
+function codedError(code: string): Error & { code: string } {
+  const err = new Error(code) as Error & { code: string };
+  err.code = code;
+  return err;
+}
+
+/**
+ * Publish one transfer code and confirm it is really in the shared
+ * collection before returning. Throws coded errors the UI translates:
+ * auth/no-session | transfer/expired | transfer/claimed |
+ * transfer/code-taken | transfer/publish-unconfirmed, plus raw
+ * Firestore errors (permission-denied, unavailable, ...). The sender's
+ * warranty itself is never touched here, so it stays put until the
+ * recipient actually claims.
+ */
+export async function publishTransferCode(
+  uid: string,
+  record: PendingTransferRecord
+): Promise<void> {
+  assertOwner(uid);
+  if (record.claimed) throw codedError('transfer/claimed');
+  if (new Date(record.expiresAt).getTime() <= Date.now()) {
+    throw codedError('transfer/expired');
+  }
+  const sharedRef = doc(db, 'transfers', record.code);
+  const existing = await getDoc(sharedRef);
+  if (existing.exists()) {
+    const data = existing.data();
+    if (data?.claimed) throw codedError('transfer/claimed');
+    if (data?.fromUid && data.fromUid !== uid) throw codedError('transfer/code-taken');
+  } else {
+    await setDoc(sharedRef, buildSharedTransferDoc(record, uid));
+  }
+  // Owner copy (sender recovery + claim tracking). After the shared
+  // publish, so a refused owner copy can never block redemption.
+  await setDoc(doc(db, 'users', uid, 'transfers', record.code), cleanTransfer(record), {
+    merge: true,
+  });
+  // Read back: only a confirmed shared doc may be shown as a valid code.
+  const confirmed = await getDoc(sharedRef);
+  if (
+    !confirmed.exists() ||
+    confirmed.data()?.claimed ||
+    confirmed.data()?.fromUid !== uid
+  ) {
+    throw codedError('transfer/publish-unconfirmed');
+  }
+}
+
 export async function syncTransfers(uid: string, transfers: PendingTransferRecord[]): Promise<void> {
   assertOwner(uid);
-  const colRef = collection(db, 'users', uid, 'transfers');
-  const batch = writeBatch(db);
+  let firstError: unknown = null;
   for (const record of transfers) {
-    batch.set(doc(colRef, record.code), cleanTransfer(record), { merge: true });
-  }
-  await batch.commit();
-  for (const record of transfers) {
-    if (record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) continue;
     try {
-      const sharedRef = doc(db, 'transfers', record.code);
-      const existing = await getDoc(sharedRef);
-      if (!existing.exists()) {
-        const { claimedBy, claimedAt, ...rest } = cleanTransfer(record);
-        void claimedBy;
-        void claimedAt;
-        await setDoc(sharedRef, { ...rest, fromUid: uid, claimed: false });
+      if (record.claimed || new Date(record.expiresAt).getTime() <= Date.now()) {
+        await setDoc(doc(db, 'users', uid, 'transfers', record.code), cleanTransfer(record), {
+          merge: true,
+        });
+      } else {
+        await publishTransferCode(uid, record);
       }
-    } catch {
-      /* shared publish retried on next sync; owner copy already saved */
+    } catch (error) {
+      // Already redeemed is a finished state, not a sync failure.
+      if ((error as { code?: string })?.code === 'transfer/claimed') continue;
+      firstError ??= error;
     }
   }
+  if (firstError) throw firstError;
 }
 
 /**

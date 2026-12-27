@@ -49,3 +49,21 @@ test('recipient copy is locked as transferred with history, without receipt phot
   assert.equal(copy.transferHistory?.[0].toOwner, 'حسن الحربي');
   assert.equal((copy as { receipt?: unknown }).receipt, undefined);
 });
+
+test('shared doc matches firestore.rules key list exactly', async () => {
+  const { buildSharedTransferDoc } = await import('./transferClaim');
+  const doc = buildSharedTransferDoc(
+    { ...record, claimedBy: 'x', claimedAt: '2026-12-27T01:00:00Z' },
+    'uid-sender'
+  );
+  assert.deepEqual(Object.keys(doc).sort(), [
+    'claimed', 'code', 'createdAt', 'expiresAt', 'fromOwner', 'fromUid',
+    'id', 'originalInvoiceFingerprint', 'warrantyId', 'warrantySnapshot',
+  ]);
+  assert.equal(doc.claimed, false);
+  assert.equal(doc.fromUid, 'uid-sender');
+  assert.equal(doc.code, record.code);
+  const snap = doc.warrantySnapshot as Record<string, unknown>;
+  assert.equal(snap.receipt, undefined);
+  assert.equal(snap.product, 'جوال هونر');
+});
