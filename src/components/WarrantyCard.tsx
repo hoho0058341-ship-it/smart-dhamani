@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { getReturnWindowStatus, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
+import { formatTransferDateTime } from '../utils/transferTime';
 import { ProductThumbnail } from './CategoryIcon';
 import { useLanguage } from '../i18n';
 
@@ -233,11 +234,9 @@ export function WarrantyCard({
             )}
             {warranty.transferredOutAt && (
               <p>
-                {lang === 'ar' ? 'تاريخ النقل: ' : 'Transferred: '}
-                <span className="tabular-nums">{formatDate(warranty.transferredOutAt.slice(0, 10))}</span>
-                {warranty.transferredOutAt.length > 10 && (
-                  <span className="tabular-nums"> · {warranty.transferredOutAt.slice(11, 16)}</span>
-                )}
+                {lang === 'ar' ? 'تاريخ ووقت النقل: ' : 'Transferred: '}
+                <span className="tabular-nums">{formatTransferDateTime(warranty.transferredOutAt, lang)}</span>
+                {lang === 'ar' ? ' بتوقيت الرياض' : ' (Riyadh)'}
               </p>
             )}
             {warranty.transferReference && (

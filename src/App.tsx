@@ -93,6 +93,7 @@ import {
 } from './services/cloudSync';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty } from './utils/transferClaim';
+import { formatTransferDateTime } from './utils/transferTime';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
 import { appendAudit, applyLockedEdit, isWarrantyLocked } from './utils/warrantyLock';
@@ -811,10 +812,13 @@ export default function App() {
   /** Build a transfer record locally; nothing is shown or saved yet. */
   const buildPendingTransfer = useCallback(
     (warranty: Warranty): PendingTransferRecord => {
-      const code = `DHM-TR-${new Date().getFullYear()}-${Math.random()
-        .toString(36)
-        .slice(2, 10)
-        .toUpperCase()}`;
+      // Cryptographic randomness: the code is the only secret guarding
+      // the shared transfer doc, so Math.random() is not enough.
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const bytes = new Uint8Array(10);
+      crypto.getRandomValues(bytes);
+      const suffix = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
+      const code = `DHM-TR-${new Date().getFullYear()}-${suffix}`;
       const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
       const fp =
         warranty.invoiceFingerprint ||
@@ -976,9 +980,9 @@ export default function App() {
         const copy = buildTransferredWarranty(
           record,
           ownerLabel,
-          getTodayISODate(),
+          nowIso,
           `w-tr-${Date.now().toString(36)}`,
-          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`
+          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${formatTransferDateTime(nowIso, lang)}`
         );
         setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
         setPendingTransfers((prev) => [
@@ -1030,7 +1034,7 @@ export default function App() {
                       transferCode: record.code,
                       fromOwner: record.fromOwner,
                       toOwner: ownerLabel,
-                      transferredAt: getTodayISODate(),
+                      transferredAt: nowIso,
                       originalInvoiceFingerprint: record.originalInvoiceFingerprint,
                     },
                     ...(w.transferHistory ?? []),
@@ -1042,9 +1046,9 @@ export default function App() {
         const copy = buildTransferredWarranty(
           record,
           ownerLabel,
-          getTodayISODate(),
+          nowIso,
           `w-tr-${Date.now().toString(36)}`,
-          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${nowIso.slice(0, 10)}`
+          `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${formatTransferDateTime(nowIso, lang)}`
         );
         return [copy, ...prev];
       });
@@ -1141,8 +1145,8 @@ export default function App() {
             ? `Warranty ${warranty.product} transferred successfully to ${buyer}`
             : `تم نقل ضمان ${warranty.product} بنجاح إلى ${buyer}`,
           subtitle: isEn
-            ? `Reference ${warranty.transferReference ?? '—'} · kept in the Transferred tab as your archive copy`
-            : `الرقم المرجعي ${warranty.transferReference ?? '—'} · محفوظ في تبويب «منقولة» كإثبات أرشيفي`,
+            ? `Reference ${warranty.transferReference ?? '—'} · ${formatTransferDateTime(warranty.transferredOutAt, 'en')} (Riyadh) · kept in the Transferred tab as your archive copy`
+            : `الرقم المرجعي ${warranty.transferReference ?? '—'} · ${formatTransferDateTime(warranty.transferredOutAt, 'ar')} بتوقيت الرياض · محفوظ في تبويب «منقولة» كإثبات أرشيفي`,
           warrantyId: warranty.id,
           isRead: Boolean(st.read),
           isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
@@ -1158,8 +1162,8 @@ export default function App() {
             ? `You received a transferred warranty from ${h.fromOwner}`
             : `وصلك ضمان منقول من ${h.fromOwner}`,
           subtitle: isEn
-            ? `${warranty.product} was added to your account with its original invoice record`
-            : `أُضيف ${warranty.product} إلى حسابك بسجل فاتورته الأصلي`,
+            ? `${warranty.product} was added to your account · ${formatTransferDateTime(h.transferredAt, 'en')} (Riyadh)`
+            : `أُضيف ${warranty.product} إلى حسابك · ${formatTransferDateTime(h.transferredAt, 'ar')} بتوقيت الرياض`,
           warrantyId: warranty.id,
           isRead: Boolean(st.read),
           isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),

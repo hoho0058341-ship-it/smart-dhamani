@@ -233,7 +233,7 @@ service cloud.firestore {
       allow read, delete: if isOwner(uid)
         && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile', 'transfers']);
       allow create, update: if isOwner(uid)
-        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile'])
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile', 'transfers'])
         && data().size() <= 80;
     }
 
@@ -262,6 +262,10 @@ service cloud.firestore {
         && data().warrantySnapshot is map
         && data().warrantySnapshot.size() <= 80;
       allow update: if signedIn()
+        && request.auth.uid != resource.data.fromUid
+        && (resource.data.expiresAt is timestamp
+            ? request.time < resource.data.expiresAt
+            : true)
         && resource.data.claimed == false
         && data().claimed == true
         && data().claimedByUid == request.auth.uid

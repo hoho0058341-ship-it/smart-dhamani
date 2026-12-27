@@ -28,6 +28,7 @@ import type {
   WarrantyStatusInfo,
 } from '../types/warranty';
 import { formatFileSize, getReturnWindowStatus, getTodayISODate, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
+import { formatTransferDateTime } from '../utils/transferTime';
 import { getReceiptFromDB } from '../utils/receiptDb';
 import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
 import { ProductThumbnail } from './CategoryIcon';
@@ -696,7 +697,7 @@ export function WarrantyDetailModal({
                   <p>{lang === 'ar' ? 'المشتري: ' : 'Buyer: '}<span dir="auto">{warranty.transferredToPhone ? maskPhone(warranty.transferredToPhone) : warranty.transferredToName}</span></p>
                 )}
                 {warranty.transferredOutAt && (
-                  <p>{lang === 'ar' ? 'تاريخ ووقت النقل: ' : 'Transferred at: '}<span className="tabular-nums">{warranty.transferredOutAt.slice(0, 10)}{warranty.transferredOutAt.length > 10 ? ` · ${warranty.transferredOutAt.slice(11, 16)}` : ''}</span></p>
+                  <p>{lang === 'ar' ? 'تاريخ ووقت النقل: ' : 'Transferred at: '}<span className="tabular-nums">{formatTransferDateTime(warranty.transferredOutAt, lang)}</span>{lang === 'ar' ? ' بتوقيت الرياض' : ' (Riyadh)'}</p>
                 )}
                 {warranty.transferReference && (
                   <p>{lang === 'ar' ? 'الرقم المرجعي: ' : 'Reference: '}<span className="font-mono" dir="ltr">{warranty.transferReference}</span></p>
@@ -719,6 +720,7 @@ export function WarrantyDetailModal({
                     <span className="mx-1.5">→</span>
                     <span className="font-bold text-[#0f5132]">{h.toOwner}</span>
                     <span className="ms-2 font-mono text-[10.5px] text-[#5d786a]">({h.transferCode})</span>
+                    <span className="ms-2 tabular-nums text-[10.5px] text-[#5d786a]">{formatTransferDateTime(h.transferredAt, lang)}{lang === 'ar' ? ' بتوقيت الرياض' : ' (Riyadh)'}</span>
                   </div>
                 ))}
               </div>

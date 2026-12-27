@@ -7,6 +7,7 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  Timestamp,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, FCM_VAPID_KEY, firebaseApp } from '../firebase';
@@ -267,7 +268,12 @@ export async function publishTransferCode(
     if (data?.claimed) throw codedError('transfer/claimed');
     if (data?.fromUid && data.fromUid !== uid) throw codedError('transfer/code-taken');
   } else {
-    await setDoc(sharedRef, buildSharedTransferDoc(record, uid));
+    const sharedDoc = buildSharedTransferDoc(record, uid);
+    // Timestamp (not a string) so firestore.rules can enforce the
+    // 24h expiry server-side with request.time; optDateLike already
+    // accepts timestamps, so this works with the published rules.
+    sharedDoc.expiresAt = Timestamp.fromDate(new Date(record.expiresAt));
+    await setDoc(sharedRef, sharedDoc);
   }
   // Owner copy (sender recovery + claim tracking). After the shared
   // publish, so a refused owner copy can never block redemption.
@@ -325,8 +331,16 @@ export async function claimSharedTransfer(
   const ref = doc(db, 'transfers', code);
   return runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
-    const record = snap.exists()
-      ? { ...(snap.data() as SharedTransferRecord), code: snap.id }
+    const raw = snap.exists() ? snap.data() : null;
+    const record = raw
+      ? {
+          ...(raw as SharedTransferRecord),
+          code: snap.id,
+          expiresAt:
+            raw.expiresAt && typeof raw.expiresAt.toDate === 'function'
+              ? raw.expiresAt.toDate().toISOString()
+              : raw.expiresAt,
+        }
       : null;
     const status = transferClaimStatus(record, uid);
     if (status !== 'ok' || !record) {

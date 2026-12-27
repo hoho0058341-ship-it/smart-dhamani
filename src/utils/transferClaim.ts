@@ -1,5 +1,24 @@
 import type { PendingTransferRecord, Warranty } from '../types/warranty';
 
+/** Millis from an ISO string or a Firestore Timestamp-like value. */
+export function toMillis(value: unknown): number | null {
+  if (typeof value === 'string' || typeof value === 'number') {
+    const ms = new Date(value).getTime();
+    return Number.isNaN(ms) ? null : ms;
+  }
+  if (value && typeof value === 'object') {
+    const v = value as { toDate?: unknown; seconds?: unknown };
+    if (typeof v.toDate === 'function') {
+      try {
+        const ms = (v.toDate as () => Date)().getTime();
+        return Number.isNaN(ms) ? null : ms;
+      } catch { return null; }
+    }
+    if (typeof v.seconds === 'number') return v.seconds * 1000;
+  }
+  return null;
+}
+
 export type TransferClaimStatus = 'ok' | 'not-found' | 'claimed' | 'expired' | 'own-code';
 
 export interface SharedTransferRecord extends PendingTransferRecord {
@@ -15,7 +34,8 @@ export function transferClaimStatus(
 ): TransferClaimStatus {
   if (!record) return 'not-found';
   if (record.claimed || (record as { status?: string }).status === 'claimed') return 'claimed';
-  if (new Date(record.expiresAt).getTime() <= nowMs) return 'expired';
+  const expiresMs = toMillis(record.expiresAt);
+  if (expiresMs === null || expiresMs <= nowMs) return 'expired';
   if (record.fromUid && record.fromUid === uid) return 'own-code';
   return 'ok';
 }
@@ -28,7 +48,7 @@ export function transferClaimStatus(
 export function buildTransferredWarranty(
   record: SharedTransferRecord,
   ownerLabel: string,
-  todayISO: string,
+  transferredAtIso: string,
   newId: string,
   note: string
 ): Warranty {
@@ -47,7 +67,7 @@ export function buildTransferredWarranty(
         transferCode: record.code,
         fromOwner: record.fromOwner,
         toOwner: ownerLabel,
-        transferredAt: todayISO,
+        transferredAt: transferredAtIso,
         originalInvoiceFingerprint: record.originalInvoiceFingerprint,
       },
       ...(snapshot.transferHistory ?? []),
@@ -57,7 +77,7 @@ export function buildTransferredWarranty(
       {
         id: `audit-${newId}`,
         action: 'transfer_claimed',
-        at: todayISO,
+        at: transferredAtIso,
         details: record.code,
       },
       ...(((snapshot as Warranty).auditLog as unknown[]) ?? []),
@@ -78,6 +98,13 @@ export function buildSharedTransferDoc(
 ): Record<string, unknown> {
   const snapshot = { ...(record.warrantySnapshot as unknown as Record<string, unknown>) };
   delete snapshot.receipt;
+  // Anyone who knows the code can read this doc: never carry phone
+  // numbers or pending-code fields the recipient does not need.
+  delete snapshot.consumerPhone;
+  delete snapshot.transferredToPhone;
+  delete snapshot.transferredToName;
+  delete snapshot.pendingTransferCode;
+  delete snapshot.pendingTransferExpiresAt;
   if (typeof snapshot.imageUrl === 'string' && snapshot.imageUrl.startsWith('data:')) {
     delete snapshot.imageUrl;
   }
