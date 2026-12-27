@@ -224,7 +224,7 @@ export function DashboardView({
             aria-label={lang === 'ar' ? 'التنبيهات' : 'Notifications'}
             className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
           >
-            <Bell className="h-6 w-6" strokeWidth={2} />
+            <Bell className="icon-bell h-6 w-6" strokeWidth={2} />
             {alertsCount > 0 && (
               <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
             )}
@@ -249,9 +249,9 @@ export function DashboardView({
             key={card.label}
             type="button"
             onClick={card.onClick}
-            className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 sm:py-5 ${card.cardClass}`}
+            className={`group flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5 ${card.cardClass}`}
           >
-            {card.icon}
+            <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1">{card.icon}</span>
             <span className={`text-[30px] font-extrabold leading-none tabular-nums sm:text-[34px] ${card.valueClass}`}>
               {card.value}
             </span>
@@ -276,7 +276,7 @@ export function DashboardView({
               index > 0 ? 'border-t border-[#edf4ef]' : ''
             }`}
           >
-            <span className={`grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl ${item.iconBg}`}>
+            <span className={`icon-3d grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-white/70 to-transparent ${item.iconBg}`}>
               {item.icon}
             </span>
             <span className="min-w-0 flex-1">
@@ -297,7 +297,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={onOpenScanner}
-          className="flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition-opacity hover:opacity-95"
+          className="flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition hover:opacity-95 active:scale-[.99]"
         >
           <svg viewBox="0 0 48 48" className="h-7 w-7" fill="none" stroke="currentColor" strokeWidth={2.6} aria-hidden="true">
             <path d="M8 18V10a2 2 0 0 1 2-2h8M30 8h8a2 2 0 0 1 2 2v8M40 30v8a2 2 0 0 1-2 2h-8M18 40h-8a2 2 0 0 1-2-2v-8" strokeLinecap="round" />

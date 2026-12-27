@@ -1,8 +1,6 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import { getStorage } from 'firebase/storage';
-import { getFunctions } from 'firebase/functions';
 
 // Firebase web config is a public client identifier (not a server secret).
 // Access is controlled by Firebase Auth + Firestore/Storage security rules.
@@ -23,5 +21,4 @@ export const FCM_VAPID_KEY =
 export const firebaseApp = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 export const auth = getAuth(firebaseApp);
 export const db = getFirestore(firebaseApp);
-export const storage = getStorage(firebaseApp);
-export const functions = getFunctions(firebaseApp);
+// Storage/Functions load on demand (OCR only) so they stay out of first paint.

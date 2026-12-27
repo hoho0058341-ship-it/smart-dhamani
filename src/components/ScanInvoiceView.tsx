@@ -80,15 +80,15 @@ function loadJsQR(): Promise<JsQRFunction> {
 const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   video: {
     facingMode: { ideal: 'environment' },
-    width: { ideal: 1280, max: 1920 },
-    height: { ideal: 720, max: 1080 },
+    width: { ideal: 1280, max: 1280 },
+    height: { ideal: 720, max: 720 },
     frameRate: { ideal: 30, max: 30 },
   },
   audio: false,
 };
 
 // Longest edge of the frame handed to the decoder.
-const DECODE_MAX_DIMENSION = 960;
+const DECODE_MAX_DIMENSION = 800;
 
 function drawVideoFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
   const scale = Math.min(1, DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight));
@@ -398,7 +398,7 @@ export function ScanInvoiceView({
     const schedule = () => {
       if (!cancelled) {
         // Native detection is hardware-accelerated; jsQR needs a slower cadence.
-        timer = window.setTimeout(() => void tick(), detector ? 120 : 250);
+        timer = window.setTimeout(() => void tick(), detector ? 90 : 200);
       }
     };
 
@@ -412,8 +412,7 @@ export function ScanInvoiceView({
         !canvas ||
         video.readyState < 2 ||
         !video.videoWidth ||
-        !video.videoHeight ||
-        !drawVideoFrame(video, canvas)
+        !video.videoHeight
       ) {
         schedule();
         return;
@@ -421,8 +420,11 @@ export function ScanInvoiceView({
 
       try {
         if (detector) {
-          const results = await detector.detect(canvas);
+          // Detect straight from the video element: copying every frame to a
+          // canvas first was the main per-tick cost on the phone.
+          const results = await detector.detect(video);
           if (!cancelled && results.length > 0 && results[0].rawValue) {
+            drawVideoFrame(video, canvas);
             const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
             handleDecodedPayload(results[0].rawValue, {
               name: `scan-${Date.now()}.jpg`,
@@ -433,6 +435,10 @@ export function ScanInvoiceView({
             return;
           }
         } else {
+          if (!drawVideoFrame(video, canvas)) {
+            schedule();
+            return;
+          }
           const jsQR = await loadJsQR();
           if (cancelled || detectedLockRef.current) return;
           const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -745,12 +751,12 @@ export function ScanInvoiceView({
             <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#198754]" />
             <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#198754]" />
             <div className="absolute inset-x-2 inset-y-2 overflow-hidden">
-              <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-l from-transparent via-[#34d399] to-transparent shadow-[0_0_16px_3px_rgba(25,135,84,0.85)]" />
+              <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-l from-transparent via-[#34d399] to-transparent shadow-[0_0_8px_1px_rgba(25,135,84,0.7)]" />
             </div>
           </div>
 
           {(scanningStatus === 'verifying' || scanningStatus === 'detected') && (
-            <div className="absolute inset-x-4 bottom-3.5 z-20 mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white backdrop-blur-xs">
+            <div className="absolute inset-x-4 bottom-3.5 z-20 mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white ">
               {scanningStatus === 'verifying' ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4ade80]" />
               ) : (

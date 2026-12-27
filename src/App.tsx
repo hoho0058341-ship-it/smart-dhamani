@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type {
   Claim,
@@ -105,28 +105,28 @@ import { useLanguage } from './i18n';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardView } from './components/DashboardView';
-import { ScanInvoiceView } from './components/ScanInvoiceView';
-import { WarrantiesView } from './components/WarrantiesView';
-import { WarrantyFormView } from './components/WarrantyFormView';
-import { ClaimsView } from './components/ClaimsView';
-import { OffersView } from './components/OffersView';
-import { ConsumerRightsView } from './components/ConsumerRightsView';
-import { PromoVideoView } from './components/PromoVideoView';
-import { SettingsView } from './components/SettingsView';
-import { WarrantyDetailModal } from './components/WarrantyDetailModal';
-import { ClaimFormModal } from './components/ClaimFormModal';
-import { NotificationsModal } from './components/NotificationsModal';
+
+
+
+
+
+
+
+
+
+
+
 import { ConfirmModal } from './components/ConfirmModal';
-import { PrintSheet, type PrintPayload } from './components/PrintSheet';
+import type { PrintPayload } from './components/PrintSheet';
 import { SplashScreen } from './components/SplashScreen';
 import { BottomNav } from './components/BottomNav';
-import { AuthPortalScreen } from './components/AuthPortalScreen';
-import { PortalAuthModal } from './components/PortalAuthModal';
-import { MerchantPortalView } from './components/MerchantPortalView';
-import { MinistryReportModal } from './components/MinistryReportModal';
-import { GenerateTransferModal, RedeemTransferModal } from './components/TransferWarrantyModal';
-import { ConsumerQRModal } from './components/ConsumerQRModal';
-import { IncomingWarrantyModal } from './components/IncomingWarrantyModal';
+
+
+
+
+
+
+
 import {
   acceptIncomingWarranty,
   claimIssuedWarrantyByQROrCode,
@@ -135,6 +135,38 @@ import {
   rejectIncomingWarranty,
   syncPendingWarrantiesForConsumer,
 } from './services/warrantyTransferService';
+
+
+// Heavy screens/modals load on demand so first paint (login/dashboard) does
+// not wait for the scanner, merchant portal, QR generators and print sheet.
+const AuthPortalScreen = lazy(() => import('./components/AuthPortalScreen').then((m) => ({ default: m.AuthPortalScreen })));
+const ScanInvoiceView = lazy(() => import('./components/ScanInvoiceView').then((m) => ({ default: m.ScanInvoiceView })));
+const WarrantiesView = lazy(() => import('./components/WarrantiesView').then((m) => ({ default: m.WarrantiesView })));
+const WarrantyFormView = lazy(() => import('./components/WarrantyFormView').then((m) => ({ default: m.WarrantyFormView })));
+const ClaimsView = lazy(() => import('./components/ClaimsView').then((m) => ({ default: m.ClaimsView })));
+const OffersView = lazy(() => import('./components/OffersView').then((m) => ({ default: m.OffersView })));
+const ConsumerRightsView = lazy(() => import('./components/ConsumerRightsView').then((m) => ({ default: m.ConsumerRightsView })));
+const PromoVideoView = lazy(() => import('./components/PromoVideoView').then((m) => ({ default: m.PromoVideoView })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const MerchantPortalView = lazy(() => import('./components/MerchantPortalView').then((m) => ({ default: m.MerchantPortalView })));
+const WarrantyDetailModal = lazy(() => import('./components/WarrantyDetailModal').then((m) => ({ default: m.WarrantyDetailModal })));
+const ClaimFormModal = lazy(() => import('./components/ClaimFormModal').then((m) => ({ default: m.ClaimFormModal })));
+const NotificationsModal = lazy(() => import('./components/NotificationsModal').then((m) => ({ default: m.NotificationsModal })));
+const MinistryReportModal = lazy(() => import('./components/MinistryReportModal').then((m) => ({ default: m.MinistryReportModal })));
+const ConsumerQRModal = lazy(() => import('./components/ConsumerQRModal').then((m) => ({ default: m.ConsumerQRModal })));
+const IncomingWarrantyModal = lazy(() => import('./components/IncomingWarrantyModal').then((m) => ({ default: m.IncomingWarrantyModal })));
+const PortalAuthModal = lazy(() => import('./components/PortalAuthModal').then((m) => ({ default: m.PortalAuthModal })));
+const GenerateTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.GenerateTransferModal })));
+const RedeemTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.RedeemTransferModal })));
+const PrintSheet = lazy(() => import('./components/PrintSheet').then((m) => ({ default: m.PrintSheet })));
+
+function ViewLoading() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-label="جاري التحميل">
+      <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#dcebe2] border-t-[#198754]" />
+    </div>
+  );
+}
 
 function emptyFormValues(): WarrantyFormValues {
   return {
@@ -212,6 +244,23 @@ export default function App() {
   const [pendingTransfers, setPendingTransfers] = useState<PendingTransferRecord[]>(() =>
     loadPendingTransfers()
   );
+
+
+  // Warm the two most-used lazy screens while the phone is idle so tapping
+  // «المسح» or «ضماناتي» does not wait on a download first.
+  useEffect(() => {
+    const warm = () => {
+      void import('./components/ScanInvoiceView');
+      void import('./components/WarrantiesView');
+    };
+    const ric = (window as unknown as { requestIdleCallback?: (cb: () => void) => number }).requestIdleCallback;
+    if (ric) {
+      const id = ric(warm);
+      return () => (window as unknown as { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(id);
+    }
+    const timer = window.setTimeout(warm, 2500);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const [portalSession, setPortalSession] = useState<PortalSession | null>(() =>
     loadPortalSession()
@@ -2213,6 +2262,7 @@ export default function App() {
             onLogout={handleLogoutPortal}
             onNotify={showToast}
           />
+          {portalAuthOpen && (
           <PortalAuthModal
             open={portalAuthOpen}
             initialRole={portalAuthInitialRole}
@@ -2224,6 +2274,7 @@ export default function App() {
             onOpenFullAuth={handleOpenFullAuth}
             onLogout={handleLogoutPortal}
           />
+          )}
           <ConfirmModal
             open={Boolean(confirmDialogConfig)}
             title={confirmDialogConfig?.title ?? ''}
@@ -2474,6 +2525,7 @@ export default function App() {
       />
 
       {/* Modals */}
+      {selectedItem && (
       <WarrantyDetailModal
         warranty={selectedItem?.warranty ?? null}
         status={selectedItem?.status ?? null}
@@ -2491,7 +2543,9 @@ export default function App() {
           void handleShareOrPrintWarranty(warranty, status, receipt)
         }
       />
+      )}
 
+      {ministryReportContext && (
       <MinistryReportModal
         isOpen={Boolean(ministryReportContext)}
         context={ministryReportContext}
@@ -2500,7 +2554,9 @@ export default function App() {
         onClose={() => setMinistryReportContext(null)}
         onCopied={() => showToast(t.ministry.copiedReport)}
       />
+      )}
 
+      {transferModalWarrantyId && (
       <GenerateTransferModal
         isOpen={Boolean(transferModalWarrantyId)}
         warranty={warranties.find((w) => w.id === transferModalWarrantyId) ?? null}
@@ -2512,7 +2568,9 @@ export default function App() {
         }}
         onCopied={() => showToast(t.transfer.codeCopied)}
       />
+      )}
 
+      {redeemTransferOpen && (
       <RedeemTransferModal
         isOpen={redeemTransferOpen}
         initialCode={redeemInitialCode}
@@ -2522,7 +2580,9 @@ export default function App() {
           setRedeemInitialCode('');
         }}
       />
+      )}
 
+      {claimModalState.open && (
       <ClaimFormModal
         open={claimModalState.open}
         warranties={warranties}
@@ -2531,7 +2591,9 @@ export default function App() {
         onClose={() => setClaimModalState({ open: false })}
         onSubmit={handleCreateClaim}
       />
+      )}
 
+      {notificationsOpen && (
       <NotificationsModal
         open={notificationsOpen}
         items={notificationItems}
@@ -2553,6 +2615,7 @@ export default function App() {
         onMarkRead={handleMarkNotificationRead}
         onMarkAllRead={handleMarkAllNotificationsRead}
       />
+      )}
 
       <ConfirmModal
         open={Boolean(confirmDialogConfig)}
@@ -2564,6 +2627,7 @@ export default function App() {
         onCancel={() => setConfirmAction(null)}
       />
 
+      {consumerQROpen && (
       <ConsumerQRModal
         isOpen={consumerQROpen}
         fullName={portalSession?.fullName || profile.name}
@@ -2580,7 +2644,9 @@ export default function App() {
         onClose={() => setConsumerQROpen(false)}
         onNotify={(msg: string) => showToast(msg)}
       />
+      )}
 
+      {incomingModalState.open && (
       <IncomingWarrantyModal
         open={incomingModalState.open}
         warranties={incomingPendingWarranties}
@@ -2592,7 +2658,9 @@ export default function App() {
         onReturnToMerchant={handleReturnToMerchant}
         onClose={() => setIncomingModalState({ open: false, initialId: null })}
       />
+      )}
 
+      {portalAuthOpen && (
       <PortalAuthModal
         open={portalAuthOpen}
         initialRole={portalAuthInitialRole}
@@ -2604,9 +2672,10 @@ export default function App() {
         onOpenFullAuth={handleOpenFullAuth}
         onLogout={handleLogoutPortal}
       />
+      )}
 
       {/* Print-only official document */}
-      <PrintSheet payload={printPayload} profile={profile} />
+      {printPayload && <PrintSheet payload={printPayload} profile={profile} />}
     </div>
     );
   };
@@ -2614,7 +2683,7 @@ export default function App() {
   return (
     <>
       <SplashScreen />
-      {renderAppContent()}
+      <Suspense fallback={<ViewLoading />}>{renderAppContent()}</Suspense>
       {toast && (
         <div
           role="status"

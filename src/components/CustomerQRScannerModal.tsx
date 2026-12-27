@@ -144,7 +144,7 @@ export function CustomerQRScannerModal({
       detectorRef.current = createQrDetector();
     }
     const now = performance.now();
-    const interval = detectorRef.current ? 120 : 250;
+    const interval = detectorRef.current ? 90 : 200;
     if (decodingRef.current || now - lastDecodeRef.current < interval) {
       rafRef.current = requestAnimationFrame(scanFrame);
       return;
@@ -152,21 +152,21 @@ export function CustomerQRScannerModal({
     lastDecodeRef.current = now;
     decodingRef.current = true;
 
-    const scale = Math.min(
-      1,
-      DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight)
-    );
-    const width = Math.max(1, Math.round(video.videoWidth * scale));
-    const height = Math.max(1, Math.round(video.videoHeight * scale));
-    // Resizing a canvas resets it, so only touch the size when it changes.
-    if (canvas.width !== width) canvas.width = width;
-    if (canvas.height !== height) canvas.height = height;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    if (!ctx) {
-      decodingRef.current = false;
-      return;
-    }
-    ctx.drawImage(video, 0, 0, width, height);
+    // Native detector reads the video directly; the canvas copy is only
+    // needed for the jsQR fallback, so build it lazily there.
+    const drawFrame = (): CanvasRenderingContext2D | null => {
+      const scale = Math.min(
+        1,
+        DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight)
+      );
+      const width = Math.max(1, Math.round(video.videoWidth * scale));
+      const height = Math.max(1, Math.round(video.videoHeight * scale));
+      if (canvas.width !== width) canvas.width = width;
+      if (canvas.height !== height) canvas.height = height;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      if (ctx) ctx.drawImage(video, 0, 0, width, height);
+      return ctx;
+    };
 
     const finish = (raw: string | null) => {
       decodingRef.current = false;
@@ -178,7 +178,7 @@ export function CustomerQRScannerModal({
 
     if (detectorRef.current) {
       detectorRef.current
-        .detect(canvas)
+        .detect(video)
         .then((results) => finish(results[0]?.rawValue ?? null))
         .catch(() => {
           // Native detector failed on this device: fall back to jsQR.
@@ -188,7 +188,9 @@ export function CustomerQRScannerModal({
     } else {
       loadJsQR()
         .then((jsQR) => {
-          const img = ctx.getImageData(0, 0, width, height);
+          const ctx = drawFrame();
+          if (!ctx) return finish(null);
+          const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
           const code = jsQR(img.data, img.width, img.height, {
             inversionAttempts: 'dontInvert',
           });
@@ -214,8 +216,8 @@ export function CustomerQRScannerModal({
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: 'environment' },
-          width: { ideal: 1280, max: 1920 },
-          height: { ideal: 720, max: 1080 },
+          width: { ideal: 1280, max: 1280 },
+          height: { ideal: 720, max: 720 },
           frameRate: { ideal: 30, max: 30 },
         },
         audio: false,

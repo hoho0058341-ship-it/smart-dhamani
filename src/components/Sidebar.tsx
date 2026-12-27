@@ -131,7 +131,7 @@ export function Sidebar({
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
                   <Icon
-                    className={`h-[18px] w-[18px] shrink-0 ${
+                    className={`nav-icon-3d h-[18px] w-[18px] shrink-0 ${
                       isActive ? 'text-[#198754]' : ''
                     }`}
                   />

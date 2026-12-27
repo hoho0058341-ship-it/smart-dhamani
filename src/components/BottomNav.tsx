@@ -29,7 +29,7 @@ export function BottomNav({
   return (
     <nav
       aria-label={t.nav.mainMenu}
-      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#dcebe2] bg-white/98 pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_22px_rgba(15,81,50,0.08)] backdrop-blur-xs lg:hidden"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#dcebe2] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_22px_rgba(15,81,50,0.08)] lg:hidden"
     >
       <div className="mx-auto grid h-[68px] max-w-lg grid-cols-5 items-center gap-0.5 px-1.5">
         <button
@@ -42,7 +42,7 @@ export function BottomNav({
         >
           {isDashboard && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <LayoutDashboard
-            className={`h-[21px] w-[21px] ${isDashboard ? 'text-[#10B981]' : ''}`}
+            className={`nav-icon-3d h-[21px] w-[21px] ${isDashboard ? 'text-[#10B981]' : ''}`}
             strokeWidth={isDashboard ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'لوحة التحكم' : 'Home'}</span>
@@ -58,7 +58,7 @@ export function BottomNav({
         >
           {isWarranties && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <ShieldCheck
-            className={`h-[21px] w-[21px] ${isWarranties ? 'text-[#10B981]' : ''}`}
+            className={`nav-icon-3d h-[21px] w-[21px] ${isWarranties ? 'text-[#10B981]' : ''}`}
             strokeWidth={isWarranties ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'ضماناتي' : 'Warranties'}</span>
@@ -75,7 +75,7 @@ export function BottomNav({
         >
           {isScan && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <ScanLine
-            className={`h-[21px] w-[21px] ${isScan ? 'text-[#10B981]' : ''}`}
+            className={`nav-icon-3d h-[21px] w-[21px] ${isScan ? 'text-[#10B981]' : ''}`}
             strokeWidth={isScan ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'المسح' : 'Scan'}</span>
@@ -92,7 +92,7 @@ export function BottomNav({
           {isClaims && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <span className="relative">
             <FileText
-              className={`h-[21px] w-[21px] ${isClaims ? 'text-[#10B981]' : ''}`}
+              className={`nav-icon-3d h-[21px] w-[21px] ${isClaims ? 'text-[#10B981]' : ''}`}
               strokeWidth={isClaims ? 2.3 : 1.9}
             />
             {openClaimsCount > 0 && (
@@ -112,7 +112,7 @@ export function BottomNav({
         >
           {isRights && <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />}
           <Scale
-            className={`h-[21px] w-[21px] ${isRights ? 'text-[#10B981]' : ''}`}
+            className={`nav-icon-3d h-[21px] w-[21px] ${isRights ? 'text-[#10B981]' : ''}`}
             strokeWidth={isRights ? 2.3 : 1.9}
           />
           <span className="whitespace-nowrap">{lang === 'ar' ? 'اعرف حقك' : 'Rights'}</span>

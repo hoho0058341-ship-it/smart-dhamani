@@ -19,8 +19,8 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    const holdMs = prefersReduced ? 350 : 950;
-    const fadeMs = prefersReduced ? 120 : 380;
+    const holdMs = prefersReduced ? 150 : 320;
+    const fadeMs = prefersReduced ? 80 : 200;
 
     const fadeTimer = window.setTimeout(() => setPhase('fading'), holdMs);
     const doneTimer = window.setTimeout(() => {
@@ -41,7 +41,7 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
       role="status"
       aria-live="polite"
       aria-label={isEn ? 'Loading Damani Smart' : 'جاري تحميل تطبيق ضماني الذكي'}
-      className={`no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white transition-opacity duration-[380ms] ease-out ${
+      className={`no-print fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white transition-opacity duration-200 ease-out ${
         phase === 'fading' ? 'pointer-events-none opacity-0' : 'opacity-100'
       }`}
     >

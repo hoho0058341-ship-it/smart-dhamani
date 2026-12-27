@@ -9,8 +9,7 @@ import {
   setDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { httpsCallable } from 'firebase/functions';
-import { auth, db, functions, FCM_VAPID_KEY, firebaseApp } from '../firebase';
+import { auth, db, FCM_VAPID_KEY, firebaseApp } from '../firebase';
 import { sanitizeVatNumber } from '../utils/cloudMerge';
 import {
   buildSharedTransferDoc,
@@ -461,8 +460,9 @@ export interface OcrInvoiceResult {
 
 /** OCR runs in a Cloud Function; no OCR/API key ever ships in the client. */
 export async function ocrInvoice(imageBase64: string, mimeType: string): Promise<OcrInvoiceResult> {
+  const { httpsCallable, getFunctions } = await import('firebase/functions');
   const callable = httpsCallable<{ imageBase64: string; mimeType: string }, OcrInvoiceResult>(
-    functions,
+    getFunctions(firebaseApp),
     'ocrInvoice'
   );
   if (!auth.currentUser) {
