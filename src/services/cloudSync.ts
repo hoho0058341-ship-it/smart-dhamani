@@ -10,7 +10,9 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, FCM_VAPID_KEY, firebaseApp } from '../firebase';
-import { sanitizeVatNumber } from '../utils/cloudMerge';
+import { cleanRecordForCloud } from '../utils/cloudRecord';
+
+export { cleanRecordForCloud };
 import {
   buildSharedTransferDoc,
   transferClaimStatus,
@@ -18,69 +20,11 @@ import {
 } from '../utils/transferClaim';
 import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
 
-const STRING_CAPS: Record<string, number> = {
-  product: 300, brand: 200, store: 300, branch: 200, invoice: 200,
-  serialNumber: 200, storePhone: 40, category: 100, notes: 5000,
-  receiptUrl: 2048, receiptPath: 1024, vatAmount: 64, consumerPhone: 40,
-  merchantCR: 32, transferCode: 100, invoiceFingerprint: 300,
-  verificationStatus: 40, refNumber: 100, warrantyId: 200,
-  warrantyProduct: 300, warrantyBrand: 200, issueDescription: 5000,
-  contactPhone: 40, name: 200, fullName: 200, email: 320, phone: 40,
-  city: 100, avatarUrl: 2048, role: 40, merchantName: 300,
-};
-const LIST_CAPS: Record<string, number> = {
-  auditLog: 200, serviceHistory: 200, transferHistory: 100,
-};
-
-/**
- * Remove undefined / heavy inline receipt data and shape every field to
- * what firestore.rules accepts, so one over-long field can never make the
- * whole sync fail with permission-denied. Local data is never altered.
- */
-export function cleanRecordForCloud<T extends Record<string, unknown>>(
-  record: T
+function cleanRecord<T extends Record<string, unknown>>(
+  record: T,
+  collection?: string
 ): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [key, value] of Object.entries(record)) {
-    if (value === undefined || value === null || key === 'receipt') continue;
-    if (key === 'imageUrl') {
-      // Inline data URLs and over-long URLs are rejected by the rules;
-      // the photo itself stays on-device until Storage (Blaze) is on.
-      if (typeof value === 'string' && !value.startsWith('data:') && value.length <= 2048) {
-        out[key] = value;
-      }
-      continue;
-    }
-    if (key === 'vatNumber') {
-      const vat = sanitizeVatNumber(value);
-      if (vat) out[key] = vat;
-      continue;
-    }
-    if (key === 'months') {
-      const months = Number(value);
-      if (Number.isFinite(months)) out[key] = Math.min(1200, Math.max(0, months));
-      continue;
-    }
-    if (key === 'price') {
-      if (typeof value === 'number' && Number.isFinite(value)) out[key] = String(value);
-      else if (typeof value === 'string' && value.length <= 64) out[key] = value;
-      continue;
-    }
-    if (key in LIST_CAPS) {
-      if (Array.isArray(value)) out[key] = value.slice(-LIST_CAPS[key]);
-      continue;
-    }
-    if (typeof value === 'string' && key in STRING_CAPS) {
-      out[key] = value.slice(0, STRING_CAPS[key]);
-      continue;
-    }
-    out[key] = value;
-  }
-  return out;
-}
-
-function cleanRecord<T extends Record<string, unknown>>(record: T): Record<string, unknown> {
-  return cleanRecordForCloud(record);
+  return cleanRecordForCloud(record, collection);
 }
 
 /** Fields a locked (verified/transferred) warranty may still change. */
@@ -95,6 +39,8 @@ const LOCKED_MUTABLE_FIELDS = [
 export interface SyncResult {
   synced: number;
   failed: number;
+  /** Ids the cloud refused; they stay on this device only. */
+  failedIds: string[];
 }
 
 /** Cloud paths are owner-only: never write/read without a matching session. */
@@ -147,12 +93,13 @@ async function syncCollection(
   const colRef = collection(db, 'users', uid, name);
   let synced = 0;
   let failed = 0;
+  const failedIds: string[] = [];
   let firstError: unknown = null;
   // Per-record writes, not one atomic batch: a single record the rules
   // refuse (e.g. a locked warranty whose core differs from the cloud copy)
   // must not block every other invoice from reaching the account.
   for (const record of records) {
-    const cleaned = cleanRecord(record as unknown as Record<string, unknown>);
+    const cleaned = cleanRecord(record as unknown as Record<string, unknown>, name);
     try {
       await setDoc(doc(colRef, record.id), cleaned, { merge: true });
       synced += 1;
@@ -177,6 +124,7 @@ async function syncCollection(
         firstError ??= error;
       }
       failed += 1;
+      failedIds.push(record.id);
     }
   }
   for (const id of deletedIds) {
@@ -187,8 +135,8 @@ async function syncCollection(
       failed += 1;
     }
   }
-  if (failed > 0 && synced === 0 && firstError) throw firstError;
-  return { synced, failed };
+  if (failed > 0 && synced === 0 && records.length > 0 && firstError) throw firstError;
+  return { synced, failed, failedIds };
 }
 
 export async function syncUserData(
@@ -200,14 +148,25 @@ export async function syncUserData(
   assertOwner(uid);
   const w = await syncCollection(uid, 'warranties', warranties, deletedIds);
   const c = await syncCollection(uid, 'claims', claims, deletedIds);
+  let tombstoneFailed = 0;
   if (deletedIds.length > 0) {
-    await setDoc(
-      doc(db, 'users', uid, 'meta', 'tombstones'),
-      { deletedIds: [...new Set(deletedIds)], updatedAt: serverTimestamp() },
-      { merge: true }
-    );
+    try {
+      await setDoc(
+        doc(db, 'users', uid, 'meta', 'tombstones'),
+        { deletedIds: [...new Set(deletedIds)], updatedAt: serverTimestamp() },
+        { merge: true }
+      );
+    } catch {
+      // Records already synced stay synced; the tombstone list retries
+      // on the next sync instead of failing the whole run.
+      tombstoneFailed = 1;
+    }
   }
-  return { synced: w.synced + c.synced, failed: w.failed + c.failed };
+  return {
+    synced: w.synced + c.synced,
+    failed: w.failed + c.failed + tombstoneFailed,
+    failedIds: [...w.failedIds, ...c.failedIds],
+  };
 }
 
 function cleanTransfer(record: PendingTransferRecord): Record<string, unknown> {

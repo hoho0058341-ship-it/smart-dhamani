@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatLastSync, initialSyncState, syncErrorMessage } from './syncStatus';
+import { formatLastSync, initialSyncState, syncCardVerdict, syncErrorMessage, type SyncState } from './syncStatus';
 
 test('no session tells the user to sign in first', () => {
   const err = Object.assign(new Error('no-session'), { code: 'auth/no-session' });
@@ -34,4 +34,14 @@ test('last-sync label is null before any successful sync', () => {
 test('last-sync label formats a real timestamp', () => {
   assert.match(formatLastSync('2026-12-27T03:15:00+03:00', false) ?? '', /آخر مزامنة:/);
   assert.match(formatLastSync('2026-12-27T03:15:00+03:00', true) ?? '', /Last sync:/);
+});
+
+test('card never claims all-in-account on error or 0-record success with local records', () => {
+  const error: SyncState = { phase: 'error', lastSyncAt: '2026-12-27T08:59:00Z', syncedCount: 0, error: 'x' };
+  assert.match(syncCardVerdict(error, 3, 3, false) ?? '', /لا تحذف التطبيق/);
+  const zero: SyncState = { phase: 'success', lastSyncAt: '2026-12-27T08:59:00Z', syncedCount: 0, error: null };
+  assert.doesNotMatch(syncCardVerdict(zero, 3, 0, false) ?? '', /كل بياناتك في حسابك/);
+  assert.match(syncCardVerdict(zero, 0, 0, false) ?? '', /لا سجلات بعد/);
+  const ok: SyncState = { phase: 'success', lastSyncAt: '2026-12-27T08:59:00Z', syncedCount: 3, error: null };
+  assert.match(syncCardVerdict(ok, 3, 0, false) ?? '', /كل بياناتك في حسابك/);
 });

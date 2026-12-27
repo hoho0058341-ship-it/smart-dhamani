@@ -59,3 +59,40 @@ export function formatLastSync(lastSyncAt: string | null, isEn: boolean): string
   }).format(date);
   return isEn ? `Last sync: ${formatted}` : `آخر مزامنة: ${formatted}`;
 }
+
+/**
+ * Honest card verdict: "everything is in your account" only when the
+ * last sync succeeded, nothing is device-only, and the account count
+ * covers the device count. A 0-record success beside local records,
+ * or any error phase, must never read as safe-to-delete.
+ */
+export function syncCardVerdict(
+  state: SyncState,
+  localCount: number,
+  localOnlyCount: number,
+  isEn: boolean
+): string | null {
+  if (state.phase === 'syncing') return null;
+  if (state.phase === 'error') {
+    return isEn
+      ? `${localCount} records on this device; not all of them are in your account yet. Do not delete the app.`
+      : `${localCount} سجل على هذا الجهاز، ولم يصل كلها إلى حسابك بعد. لا تحذف التطبيق.`;
+  }
+  if (localOnlyCount > 0) return null; // device-only warning line covers it
+  if (state.phase === 'success') {
+    if (localCount === 0) {
+      return isEn
+        ? 'No records yet on this device or in your account.'
+        : 'لا سجلات بعد على هذا الجهاز ولا في حسابك.';
+    }
+    if (state.syncedCount != null && state.syncedCount >= localCount) {
+      return isEn
+        ? 'Everything is in your account. Safe to update or reinstall.'
+        : 'كل بياناتك في حسابك. آمن تحدّث التطبيق أو تعيد تثبيته.';
+    }
+    return isEn
+      ? `${localCount} records on this device; sync again to confirm they are all in your account.`
+      : `${localCount} سجل على هذا الجهاز؛ زامِن مرة أخرى للتأكد أن كلها في حسابك.`;
+  }
+  return null;
+}

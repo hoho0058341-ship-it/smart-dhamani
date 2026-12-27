@@ -1,0 +1,160 @@
+/**
+ * Shape a local record into exactly what firestore.rules accepts.
+ *
+ * Root cause of the 2026-12-27 permission-denied sync refusal: the old
+ * shaper only truncated known string fields when they already were
+ * strings. A known field holding another type (invoice number stored
+ * as a number, a date as epoch millis, a boolean as "true", a claim
+ * status outside the rules' enum) was sent as-is, and the rules'
+ * optString/optBool/optDateLike/enum checks refused the whole record
+ * with permission-denied even though the user was signed in as owner.
+ *
+ * Every known field is now coerced to the type the rules require or
+ * dropped when it cannot be; nested undefined/null values (which
+ * Firestore also rejects) are stripped recursively. Local data is
+ * never altered — this only shapes the cloud copy.
+ */
+import { sanitizeVatNumber } from './cloudMerge';
+
+const STRING_CAPS: Record<string, number> = {
+  product: 300, brand: 200, store: 300, branch: 200, invoice: 200,
+  serialNumber: 200, storePhone: 40, category: 100, notes: 5000,
+  receiptUrl: 2048, receiptPath: 1024, vatAmount: 64, consumerPhone: 40,
+  merchantCR: 32, transferCode: 100, invoiceFingerprint: 300,
+  verificationStatus: 40, refNumber: 100, warrantyId: 200,
+  warrantyProduct: 300, warrantyBrand: 200, issueDescription: 5000,
+  contactPhone: 40, name: 200, fullName: 200, email: 320, phone: 40,
+  city: 100, avatarUrl: 2048, role: 40, merchantName: 300,
+  code: 100, fromOwner: 200, originalInvoiceFingerprint: 300,
+  platform: 40, userAgent: 512, token: 4096,
+  deliveryStatus: 40, claimCode: 100, issuedToAccountId: 200,
+  consumerAcceptanceStatus: 40, consumerRejectionReason: 500,
+  invoiceStatus: 40, pendingTransferCode: 100,
+};
+
+const BOOL_FIELDS = new Set([
+  'returnReminderEnabled', 'verifiedStore', 'issuedByMerchant',
+  'transferred', 'claimed', 'notificationsEnabled', 'zatcaSignaturePresent',
+]);
+
+const DATE_FIELDS = new Set([
+  'purchase', 'createdAt', 'updatedAt', 'invoiceTime', 'expiresAt',
+  'claimedAt', 'pendingTransferExpiresAt', 'claimExpiresAt',
+  'consumerDecisionAt',
+]);
+
+const LIST_CAPS: Record<string, number> = {
+  auditLog: 200, serviceHistory: 200, transferHistory: 100,
+  verificationIssues: 50,
+};
+
+const ENUM_FIELDS: Record<string, string[]> = {
+  type: ['repair', 'replacement', 'refund'],
+  status: ['under_review', 'approved', 'rejected', 'completed'],
+};
+
+/** Recursively strip undefined/null so Firestore never sees them nested. */
+function stripEmpty(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .filter((v) => v !== undefined && v !== null)
+      .map((v) => stripEmpty(v));
+  }
+  if (value && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+      if (v === undefined || v === null) continue;
+      out[k] = stripEmpty(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+function coerceBool(value: unknown): boolean | undefined {
+  if (typeof value === 'boolean') return value;
+  if (value === 'true' || value === 1) return true;
+  if (value === 'false' || value === 0) return false;
+  return undefined;
+}
+
+function coerceDateLike(value: unknown): string | undefined {
+  if (typeof value === 'string') return value.slice(0, 64);
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  }
+  // Firestore Timestamp / serverTimestamp sentinel objects pass through.
+  if (value && typeof value === 'object') return value as unknown as string;
+  return undefined;
+}
+
+export function cleanRecordForCloud<T extends Record<string, unknown>>(
+  record: T,
+  collection?: string
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(record)) {
+    if (value === undefined || value === null || key === 'receipt') continue;
+    if (key === 'imageUrl') {
+      // Inline data URLs and over-long URLs are rejected by the rules;
+      // the photo itself stays on-device until Storage (Blaze) is on.
+      if (typeof value === 'string' && !value.startsWith('data:') && value.length <= 2048) {
+        out[key] = value;
+      }
+      continue;
+    }
+    if (key === 'vatNumber') {
+      const vat = sanitizeVatNumber(value);
+      if (vat) out[key] = vat;
+      continue;
+    }
+    if (key === 'months') {
+      const months = Number(value);
+      if (Number.isFinite(months)) out[key] = Math.min(1200, Math.max(0, months));
+      continue;
+    }
+    if (key === 'warningThresholdDays') {
+      const days = Number(value);
+      if (Number.isFinite(days)) out[key] = Math.min(3650, Math.max(0, days));
+      continue;
+    }
+    if (key === 'price') {
+      if (typeof value === 'number' && Number.isFinite(value)) out[key] = String(value);
+      else if (typeof value === 'string' && value.length <= 64) out[key] = value;
+      continue;
+    }
+    if (collection === 'claims' && key in ENUM_FIELDS) {
+      if (typeof value === 'string' && ENUM_FIELDS[key].includes(value)) out[key] = value;
+      continue;
+    }
+    if (BOOL_FIELDS.has(key)) {
+      const b = coerceBool(value);
+      if (b !== undefined) out[key] = b;
+      continue;
+    }
+    if (DATE_FIELDS.has(key)) {
+      const d = coerceDateLike(value);
+      if (d !== undefined) out[key] = d;
+      continue;
+    }
+    if (key in LIST_CAPS) {
+      if (Array.isArray(value)) {
+        out[key] = stripEmpty(value.slice(-LIST_CAPS[key]));
+      }
+      continue;
+    }
+    if (key in STRING_CAPS) {
+      if (typeof value === 'string') out[key] = value.slice(0, STRING_CAPS[key]);
+      else if (typeof value === 'number' && Number.isFinite(value)) {
+        out[key] = String(value).slice(0, STRING_CAPS[key]);
+      } else if (typeof value === 'boolean') {
+        out[key] = String(value).slice(0, STRING_CAPS[key]);
+      }
+      // Objects/arrays in a string field are dropped, never sent to be refused.
+      continue;
+    }
+    out[key] = stripEmpty(value);
+  }
+  return out;
+}

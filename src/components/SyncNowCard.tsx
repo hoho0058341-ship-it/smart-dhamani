@@ -1,12 +1,14 @@
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import { CloudSyncIcon } from './AppIcons';
 import { useLanguage } from '../i18n';
-import { formatLastSync, type SyncState } from '../utils/syncStatus';
+import { formatLastSync, syncCardVerdict, type SyncState } from '../utils/syncStatus';
 
 interface SyncNowCardProps {
   syncState: SyncState;
   /** Records on this device that have not reached the account yet. */
   localOnlyCount: number;
+  /** Total records on this device (warranties + claims). */
+  localCount: number;
   onSyncNow: () => void;
 }
 
@@ -15,11 +17,12 @@ interface SyncNowCardProps {
  * device copy (upload-only, never wipes the cloud), pushes the result back
  * and reports exactly what happened. Reassurance before deleting/updating.
  */
-export function SyncNowCard({ syncState, localOnlyCount, onSyncNow }: SyncNowCardProps) {
+export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }: SyncNowCardProps) {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
   const syncing = syncState.phase === 'syncing';
   const lastSync = formatLastSync(syncState.lastSyncAt, isEn);
+  const verdict = syncCardVerdict(syncState, localCount, localOnlyCount, isEn);
 
   return (
     <section className="dhamani-card border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:px-5">
@@ -57,12 +60,14 @@ export function SyncNowCard({ syncState, localOnlyCount, onSyncNow }: SyncNowCar
                   : `${localOnlyCount} سجل على هذا الجهاز فقط ولم يصل حسابك بعد.`}
               </p>
             )}
-            {!syncing && syncState.phase === 'success' && localOnlyCount === 0 && (
-              <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#198754]">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                {isEn
-                  ? 'Everything is in your account. Safe to update or reinstall.'
-                  : 'كل بياناتك في حسابك. آمن تحدّث التطبيق أو تعيد تثبيته.'}
+            {!syncing && verdict && (
+              <p className={`mt-0.5 flex items-center gap-1 text-[12px] font-bold ${syncState.phase === 'error' ? 'text-[#b42318]' : 'text-[#198754]'}`}>
+                {syncState.phase === 'error' ? (
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                ) : (
+                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                )}
+                {verdict}
               </p>
             )}
           </div>

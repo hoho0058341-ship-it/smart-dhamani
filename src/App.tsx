@@ -347,9 +347,19 @@ export default function App() {
     return [...warranties, ...claims].filter((r) => snap[r.id] !== recordHash(r)).length;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [warranties, claims, syncState.lastSyncAt]);
-  const markSynced = useCallback((ws: Warranty[], cs: Claim[], totalInAccount: number) => {
-    const snap: Record<string, string> = {};
-    for (const r of [...ws, ...cs]) snap[r.id] = recordHash(r);
+  const markSynced = useCallback((
+    ws: Warranty[],
+    cs: Claim[],
+    totalInAccount: number,
+    failedIds: string[] = []
+  ) => {
+    // Keep prior snapshot entries: an empty/stale sync must not erase
+    // the proof of records it did not touch, and refused records stay
+    // counted as device-only.
+    const snap: Record<string, string> = { ...syncedSnapshotRef.current };
+    for (const r of [...ws, ...cs]) {
+      if (!failedIds.includes(r.id)) snap[r.id] = recordHash(r);
+    }
     syncedSnapshotRef.current = snap;
     const now = new Date().toISOString();
     try {
@@ -451,13 +461,25 @@ export default function App() {
         if (!mergedTransfers.some((x) => x.code === r.code)) mergedTransfers.push(r);
       }
       setPendingTransfers(mergedTransfers);
-      await syncTransfers(user.uid, mergedTransfers);
+      let transferError: unknown = null;
+      try {
+        await syncTransfers(user.uid, mergedTransfers);
+      } catch (err) {
+        transferError = err;
+      }
       const result = await syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted);
+      if (transferError && result.failed === 0) {
+        const message = syncErrorMessage(transferError, isEn);
+        setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+        showToast(message, 'error');
+        return;
+      }
       const total = mergedWarranties.length + mergedClaims.length;
       if (result.failed > 0) {
         const message = isEn
           ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
           : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.`;
+        markSynced(mergedWarranties, mergedClaims, result.synced, result.failedIds);
         setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
         showToast(message, 'error');
         return;
@@ -599,6 +621,16 @@ export default function App() {
         .then((result) => {
           if (result.failed === 0) {
             markSynced(warranties, claims, warranties.length + claims.length);
+          } else {
+            markSynced(warranties, claims, result.synced, result.failedIds);
+            const message = isEn
+              ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
+              : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.`;
+            setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
+            if (!cloudPermissionWarnedRef.current) {
+              cloudPermissionWarnedRef.current = true;
+              showToast(message, 'error');
+            }
           }
         })
         .catch((error: unknown) => {
@@ -2354,7 +2386,7 @@ export default function App() {
               onReturnToMerchant={handleReturnToMerchant}
               onOpenOffers={() => setActiveView('offers')}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
-              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} onSyncNow={() => void handleSyncNow()} />}
+              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} localCount={warranties.length + claims.length} onSyncNow={() => void handleSyncNow()} />}
               userName={portalSession?.fullName || profile.name}
               alertsCount={unreadAlertsCount}
               onOpenNotifications={() => setNotificationsOpen(true)}
@@ -2510,7 +2542,7 @@ export default function App() {
               onImportJSON={handleImportJSON}
               onRequestClearAllData={() => setConfirmAction({ kind: 'clear_all' })}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
-              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} onSyncNow={() => void handleSyncNow()} />}
+              syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} localCount={warranties.length + claims.length} onSyncNow={() => void handleSyncNow()} />}
               onNotify={showToast}
             />
           )}
