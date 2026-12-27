@@ -154,7 +154,124 @@ export function cleanRecordForCloud<T extends Record<string, unknown>>(
       // Objects/arrays in a string field are dropped, never sent to be refused.
       continue;
     }
-    out[key] = stripEmpty(value);
+    if (key === 'receiptMeta') {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const m = value as Record<string, unknown>;
+        const meta: Record<string, unknown> = {};
+        if (typeof m.name === 'string') meta.name = m.name.slice(0, 200);
+        if (typeof m.mimeType === 'string') meta.mimeType = m.mimeType.slice(0, 100);
+        if (typeof m.sizeBytes === 'number' && Number.isFinite(m.sizeBytes)) {
+          meta.sizeBytes = Math.max(0, Math.floor(m.sizeBytes));
+        }
+        if (Object.keys(meta).length > 0) out[key] = meta;
+      }
+      continue;
+    }
+    // Unknown fields: never let a legacy/extra field refuse the record.
+    // Inline data URLs and over-long strings are dropped/truncated;
+    // nested maps/lists are size-capped recursively.
+    const shapedUnknown = shapeUnknown(value);
+    if (shapedUnknown !== undefined) out[key] = shapedUnknown;
+  }
+  // Rules cap document field count (80 warranties / 60 claims).
+  const cap = collection === 'claims' ? 60 : 80;
+  const keys = Object.keys(out);
+  if (keys.length > cap) {
+    for (const k of keys.slice(cap)) delete out[k];
   }
   return out;
+}
+
+function shapeUnknown(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') {
+    if (value.startsWith('data:')) return undefined;
+    return value.slice(0, 5000);
+  }
+  if (Array.isArray(value)) {
+    if (depth > 3) return [];
+    return value.slice(0, 200)
+      .map((v) => shapeUnknown(v, depth + 1))
+      .filter((v) => v !== undefined && v !== null);
+  }
+  if (value && typeof value === 'object') {
+    if (depth > 3) return {};
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value as Record<string, unknown>).slice(0, 40)) {
+      if (v === undefined || v === null) continue;
+      const shaped = shapeUnknown(v, depth + 1);
+      if (shaped !== undefined) out[k] = shaped;
+    }
+    return out;
+  }
+  return value;
+}
+
+/** Core fields locked by the rules on a verified/transferred warranty. */
+export const LOCKED_CORE_FIELDS = [
+  'product','brand','store','branch','invoice','vatNumber','vatAmount',
+  'invoiceTime','serialNumber','purchase','months','price','category',
+  'receiptMeta','imageUrl','verifiedStore','verificationStatus','transferred',
+] as const;
+
+const RULE_STRING_CAPS: Record<string, number> = {
+  ...STRING_CAPS, imageUrl: 2048, vatNumber: 32,
+};
+
+/**
+ * Mirror of firestore.rules validWarranty/validClaim + locked-core check.
+ * Returns NAMES of fields that would make the rules refuse the merged
+ * document (cloud copy merged with the shaped local record) — never
+ * values, so it is safe to show on screen / in a screenshot.
+ */
+export function diagnoseCloudRefusal(
+  shaped: Record<string, unknown>,
+  collection: string,
+  cloud: Record<string, unknown> | null
+): string[] {
+  const merged: Record<string, unknown> = { ...(cloud ?? {}), ...shaped };
+  const bad: string[] = [];
+  const cap = collection === 'claims' ? 60 : 80;
+  if (Object.keys(merged).length > cap) bad.push('عدد الحقول');
+  for (const [k, max] of Object.entries(RULE_STRING_CAPS)) {
+    const v = merged[k];
+    if (v !== undefined && (typeof v !== 'string' || v.length > max)) bad.push(k);
+  }
+  for (const k of BOOL_FIELDS) {
+    if (merged[k] !== undefined && typeof merged[k] !== 'boolean') bad.push(k);
+  }
+  for (const k of DATE_FIELDS) {
+    const v = merged[k];
+    if (v !== undefined && !(typeof v === 'string' && v.length <= 64) &&
+        !(v && typeof v === 'object')) bad.push(k);
+  }
+  for (const [k, max] of Object.entries(LIST_CAPS)) {
+    const v = merged[k];
+    if (v !== undefined && (!Array.isArray(v) || v.length > max)) bad.push(k);
+  }
+  if (merged.months !== undefined &&
+      !(typeof merged.months === 'number' && merged.months >= 0 && merged.months <= 1200)) {
+    bad.push('months');
+  }
+  if (merged.price !== undefined &&
+      !(typeof merged.price === 'number' ||
+        (typeof merged.price === 'string' && merged.price.length <= 64))) {
+    bad.push('price');
+  }
+  if (collection === 'claims') {
+    for (const [k, allowed] of Object.entries(ENUM_FIELDS)) {
+      if (merged[k] !== undefined && !allowed.includes(String(merged[k]))) bad.push(k);
+    }
+  }
+  // Locked core: cloud value exists and shaped local value differs.
+  if (cloud && collection === 'warranties' &&
+      (cloud.verifiedStore === true || cloud.transferred === true ||
+       cloud.verificationStatus === 'verified')) {
+    for (const k of LOCKED_CORE_FIELDS) {
+      if (k in shaped && cloud[k] !== undefined && cloud[k] !== null &&
+          JSON.stringify(shaped[k] ?? null) !== JSON.stringify(cloud[k])) {
+        bad.push(k);
+      }
+    }
+  }
+  return [...new Set(bad)];
 }

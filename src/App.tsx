@@ -481,7 +481,7 @@ export default function App() {
       if (result.failed > 0) {
         const message = isEn
           ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
-          : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.`;
+          : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.${result.failedFields.length ? ` الحقول المرفوضة: ${result.failedFields.join('، ')}.` : ''}`;
         markSynced(mergedWarranties, mergedClaims, result.synced, result.failedIds);
         setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
         showToast(message, 'error');
@@ -628,7 +628,7 @@ export default function App() {
             markSynced(warranties, claims, result.synced, result.failedIds);
             const message = isEn
               ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
-              : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.`;
+              : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.${result.failedFields.length ? ` الحقول المرفوضة: ${result.failedFields.join('، ')}.` : ''}`;
             setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
             if (!cloudPermissionWarnedRef.current) {
               cloudPermissionWarnedRef.current = true;

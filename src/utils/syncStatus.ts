@@ -46,9 +46,13 @@ export function syncErrorMessage(
         ? 'The cloud refused reading your account copy (permission denied). Your data is safe on this device.'
         : 'رفضت السحابة قراءة نسخة حسابك (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز.';
     }
-    return isEn
+    const fields = (error as { failedFields?: string[] })?.failedFields ?? [];
+    const fieldNote = fields.length > 0
+      ? (isEn ? ` Refused fields: ${fields.join(', ')}.` : ` الحقول المرفوضة: ${fields.join('، ')}.`)
+      : '';
+    return (isEn
       ? 'The cloud refused saving your warranties/claims (permission denied). Your data is safe on this device; sign in with the same account and try again.'
-      : 'رفضت السحابة حفظ ضماناتك/مطالباتك (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز؛ سجّل دخولك بنفس الحساب وحاول مرة أخرى.';
+      : 'رفضت السحابة حفظ ضماناتك/مطالباتك (لا توجد صلاحية). بياناتك محفوظة على هذا الجهاز؛ سجّل دخولك بنفس الحساب وحاول مرة أخرى.') + fieldNote;
   }
   if (
     code.includes('unavailable') ||

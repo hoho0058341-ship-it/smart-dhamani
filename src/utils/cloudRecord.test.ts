@@ -53,3 +53,33 @@ test('over-long strings are truncated to rule caps', () => {
   assert.equal(String(out.notes).length, 5000);
   assert.equal(String(out.product).length, 300);
 });
+
+import { diagnoseCloudRefusal } from './cloudRecord';
+
+test('every rule limit is shaped: unknown data-url/huge fields, receiptMeta, field count', () => {
+  const rec: Record<string, unknown> = {
+    id: 'w1', product: 'x'.repeat(400), notes: 'y'.repeat(9000),
+    imageUrl: 'data:image/png;base64,' + 'a'.repeat(5000),
+    receiptUrl: 'data:application/pdf;base64,' + 'b'.repeat(5000),
+    unknownHuge: 'z'.repeat(9000), unknownData: 'data:text/plain;base64,AAAA',
+    receiptMeta: { name: 'n'.repeat(300), mimeType: 'image/png', sizeBytes: 12.7, dataUrl: 'data:x' },
+    auditLog: Array.from({ length: 300 }, (_, i) => ({ id: String(i) })),
+    months: 99999, price: 'p'.repeat(100), verifiedStore: 'yes',
+  };
+  for (let i = 0; i < 90; i++) rec['extra' + i] = i;
+  const out = cleanRecordForCloud(rec);
+  assert.deepEqual(diagnoseCloudRefusal(out, 'warranties', null), []);
+  assert.equal('unknownData' in out, false);
+  assert.equal((out.receiptMeta as Record<string, unknown>).dataUrl, undefined);
+});
+
+test('diagnosis names legacy cloud fields and locked core diffs, values never shown', () => {
+  const cloud = { verifiedStore: true, product: 'تلفزيون', imageUrl: 'data:image/png;base64,' + 'a'.repeat(3000), notes: 'x'.repeat(6000) };
+  const shaped = cleanRecordForCloud({ product: 'سماعات', notes: 'ok' });
+  const bad = diagnoseCloudRefusal(shaped, 'warranties', cloud);
+  assert.ok(bad.includes('imageUrl'));
+  assert.ok(bad.includes('product'));
+  assert.ok(!bad.includes('notes')); // shaped notes replace cloud notes in merge
+  const cloudBad = diagnoseCloudRefusal({}, 'warranties', cloud);
+  assert.ok(cloudBad.includes('imageUrl') && cloudBad.includes('notes'));
+});

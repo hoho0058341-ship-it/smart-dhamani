@@ -159,8 +159,8 @@ service cloud.firestore {
       // A core field may be filled in once when the cloud copy does not
       // have it yet (e.g. receiptMeta added after the first sync);
       // changing a value that is already stored stays locked.
-      return resource.data.get(field, null) == null
-        || data().get(field, null) == resource.data.get(field, null);
+      return !(field in resource.data)
+        || (field in data() && data()[field] == resource.data[field]);
     }
     function lockedCoreUnchanged() {
       return coreUnchanged('product')

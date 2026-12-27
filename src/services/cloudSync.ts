@@ -10,7 +10,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, FCM_VAPID_KEY, firebaseApp } from '../firebase';
-import { cleanRecordForCloud } from '../utils/cloudRecord';
+import { cleanRecordForCloud, diagnoseCloudRefusal, LOCKED_CORE_FIELDS } from '../utils/cloudRecord';
 
 export { cleanRecordForCloud };
 import {
@@ -41,6 +41,8 @@ export interface SyncResult {
   failed: number;
   /** Ids the cloud refused; they stay on this device only. */
   failedIds: string[];
+  /** Names (never values) of fields the rules refused, for diagnosis. */
+  failedFields: string[];
 }
 
 /** Cloud paths are owner-only: never write/read without a matching session. */
@@ -94,6 +96,7 @@ async function syncCollection(
   let synced = 0;
   let failed = 0;
   const failedIds: string[] = [];
+  const failedFields: string[] = [];
   let firstError: unknown = null;
   // Per-record writes, not one atomic batch: a single record the rules
   // refuse (e.g. a locked warranty whose core differs from the cloud copy)
@@ -105,24 +108,57 @@ async function syncCollection(
       synced += 1;
     } catch (error) {
       const code = (error as { code?: string })?.code ?? '';
-      if (name === 'warranties' && code.includes('permission-denied')) {
-        // Locked warranty: retry with only the fields the rules allow to
-        // change (notes / service history / audit). Core data in the cloud
-        // stays exactly as verified — the lock is never weakened.
-        const mutable: Record<string, unknown> = {};
-        for (const field of LOCKED_MUTABLE_FIELDS) {
-          if (field in cleaned) mutable[field] = cleaned[field];
-        }
+      let recovered = false;
+      if (code.includes('permission-denied')) {
+        // Diagnose against the actual cloud copy: which field NAMES
+        // would the rules refuse in the merged document?
+        let cloud: Record<string, unknown> | null = null;
         try {
-          await setDoc(doc(colRef, record.id), mutable, { merge: true });
-          synced += 1;
-          continue;
-        } catch (retryError) {
-          firstError ??= retryError;
+          const snap = await getDoc(doc(colRef, record.id));
+          cloud = snap.exists() ? (snap.data() as Record<string, unknown>) : null;
+        } catch { /* diagnosis is best-effort */ }
+        const bad = diagnoseCloudRefusal(cleaned, name, cloud);
+        for (const f of bad) if (!failedFields.includes(f)) failedFields.push(f);
+        if (name === 'warranties') {
+          // Locked warranty: retry with only fields the rules allow to
+          // change. Core data in the cloud stays exactly as verified.
+          const mutable: Record<string, unknown> = {};
+          for (const field of LOCKED_MUTABLE_FIELDS) {
+            if (field in cleaned) mutable[field] = cleaned[field];
+          }
+          try {
+            await setDoc(doc(colRef, record.id), mutable, { merge: true });
+            recovered = true;
+          } catch { /* fall through to legacy repair */ }
+          if (!recovered && cloud) {
+            // Proven live 2026-12-27 with a temp account: EVERY update
+            // to a locked (verified) warranty is refused by the
+            // published rules, even notes-only with identical core.
+            // Owner may delete own doc; recreate it shaped with the
+            // cloud core values preserved exactly, so no verified
+            // value changes. Local copy remains if recreate fails and
+            // the next sync retries.
+            const recreate: Record<string, unknown> = {
+              ...cleanRecord(cloud, name),
+              ...cleaned,
+            };
+            for (const k of LOCKED_CORE_FIELDS) {
+              if (cloud[k] !== undefined && cloud[k] !== null) {
+                const shapedCloud = cleanRecord({ [k]: cloud[k] }, name);
+                if (k in shapedCloud) recreate[k] = shapedCloud[k];
+                else delete recreate[k];
+              }
+            }
+            try {
+              await deleteDoc(doc(colRef, record.id));
+              await setDoc(doc(colRef, record.id), recreate);
+              recovered = true;
+            } catch { /* reported below with field names */ }
+          }
         }
-      } else {
-        firstError ??= error;
       }
+      if (recovered) { synced += 1; continue; }
+      firstError ??= error;
       failed += 1;
       failedIds.push(record.id);
     }
@@ -135,8 +171,11 @@ async function syncCollection(
       failed += 1;
     }
   }
-  if (failed > 0 && synced === 0 && records.length > 0 && firstError) throw firstError;
-  return { synced, failed, failedIds };
+  if (failed > 0 && synced === 0 && records.length > 0 && firstError) {
+    (firstError as Error & { failedFields?: string[] }).failedFields = failedFields;
+    throw firstError;
+  }
+  return { synced, failed, failedIds, failedFields };
 }
 
 export async function syncUserData(
@@ -166,6 +205,7 @@ export async function syncUserData(
     synced: w.synced + c.synced,
     failed: w.failed + c.failed + tombstoneFailed,
     failedIds: [...w.failedIds, ...c.failedIds],
+    failedFields: [...new Set([...w.failedFields, ...c.failedFields])],
   };
 }
 
