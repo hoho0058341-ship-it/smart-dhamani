@@ -207,15 +207,20 @@ export function ScanInvoiceView({
     return findDuplicateSerial(existingWarranties, draft.serialNumber);
   }, [draft?.serialNumber, existingWarranties]);
 
-  // On-device OCR (free, no Blaze): runs only when the user presses the
-  // read button, fills empty fields only, and never replaces verified
+  // On-device OCR (free, no Blaze): runs automatically on the captured
+  // invoice photo right after scanning/uploading, and again from the
+  // manual button. Fills empty fields only, never replaces verified
   // ZATCA QR data or invents a value. The photo stays on the phone.
-  const runOcr = useCallback(async () => {
-    if (!receipt || !receipt.mimeType.startsWith('image/')) return;
+  const ocrRunForRef = useRef<string>('');
+  const runOcr = useCallback(async (imageDataUrl?: string) => {
+    const dataUrl = imageDataUrl || (receipt?.mimeType.startsWith('image/') ? receipt.dataUrl : '');
+    if (!dataUrl) return;
+    if (ocrRunForRef.current === dataUrl) return;
+    ocrRunForRef.current = dataUrl;
     setOcrState('preparing');
     setOcrFilledCount(0);
     try {
-      const { fields, textLength } = await runOnDeviceOcr(receipt.dataUrl, (stage) => {
+      const { fields, textLength } = await runOnDeviceOcr(dataUrl, (stage) => {
         if (mountedRef.current) setOcrState(stage);
       });
       if (!mountedRef.current) return;
@@ -223,7 +228,7 @@ export function ScanInvoiceView({
       setDraft((prev) => {
         if (!prev) return prev;
         const next = { ...prev };
-        const fill = (key: 'store' | 'product' | 'invoice' | 'months' | 'price' | 'vatAmount' | 'purchase', value?: string) => {
+        const fill = (key: 'store' | 'product' | 'brand' | 'serialNumber' | 'invoice' | 'months' | 'price' | 'vatAmount' | 'purchase', value?: string) => {
           if (!next[key] && value) {
             next[key] = value;
             filled += 1;
@@ -231,6 +236,8 @@ export function ScanInvoiceView({
         };
         fill('store', fields.store);
         fill('product', fields.product);
+        fill('brand', fields.brand);
+        fill('serialNumber', fields.serialNumber);
         fill('invoice', fields.invoice);
         fill('months', fields.months);
         fill('price', fields.totalAmount);
@@ -325,9 +332,13 @@ export function ScanInvoiceView({
           });
         }
 
-        // OCR is manual (button below) so its first-use download never
-        // surprises the user or slows scanning.
+        // Read the invoice text automatically from the same photo so
+        // product/brand/invoice-number/warranty fields fill themselves;
+        // QR-verified values are never replaced. Manual button re-reads.
         setOcrState('idle');
+        if (capturedReceipt?.mimeType.startsWith('image/')) {
+          void runOcr(capturedReceipt.dataUrl);
+        }
         window.setTimeout(() => {
           previewRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
           // Land the user on the first field still needing their input.
@@ -336,7 +347,7 @@ export function ScanInvoiceView({
         }, 120);
       }
     },
-    [existingWarranties, lang, onLogSecurityAlert, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
+    [existingWarranties, lang, onLogSecurityAlert, runOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
   const startCamera = useCallback(async () => {
@@ -1076,7 +1087,7 @@ export function ScanInvoiceView({
           )}
           <button
             type="button"
-            onClick={() => void runOcr()}
+            onClick={() => { ocrRunForRef.current = ''; void runOcr(); }}
             disabled={!receipt?.mimeType.startsWith('image/') || ocrState === 'preparing' || ocrState === 'reading'}
             className="mb-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#d8efe1] disabled:cursor-not-allowed disabled:opacity-60"
           >

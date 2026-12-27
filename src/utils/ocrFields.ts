@@ -6,6 +6,8 @@
 export interface OcrExtractedFields {
   invoice?: string;
   product?: string;
+  brand?: string;
+  serialNumber?: string;
   months?: string;
   store?: string;
   vatNumber?: string;
@@ -54,10 +56,19 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       const m = line.match(/(?:اسم\s*المتجر|المتجر|البائع|store|seller)\s*[:：]\s*(.+)$/i);
       if (m && cleanValue(m[1]).length >= 2) out.store = cleanValue(m[1]);
     }
+    if (!out.brand) {
+      const m = line.match(/(?:العلامة\s*التجارية|الماركة|brand)\s*[:：]\s*(.+)$/i);
+      if (m && cleanValue(m[1]).length >= 2) out.brand = cleanValue(m[1]);
+    }
+    if (!out.serialNumber) {
+      const m = line.match(/(?:الرقم\s*التسلسلي|رقم\s*تسلسلي|serial(?:\s*(?:no\.?|number))?|s\s*\/\s*n|imei)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-]{5,})/i);
+      if (m && !/^\d{15}$/.test(m[1]) || (m && /imei/i.test(line))) out.serialNumber = m[1];
+    }
     if (!out.months) {
       const years = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,2})\s*(?:سنوات|سنة|سنين|years?|yrs?)/i);
       const months = line.match(/(?:ضمان|warranty)[^\n]{0,30}?(\d{1,3})\s*(?:شهراً|شهرا|شهر|أشهر|اشهر|months?)/i);
       if (/سنتين|سنتان/.test(line) && /ضمان/.test(line)) out.months = '24';
+      else if (/ضمان/.test(line) && /(?:سنة\s*واحدة|سنة(?!\s*\d))/.test(line) && !years) out.months = '12';
       else if (years) out.months = String(Number(years[1]) * 12);
       else if (months) out.months = String(Number(months[1]));
       if (out.months && (Number(out.months) < 1 || Number(out.months) > 240)) delete out.months;
@@ -91,6 +102,32 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
     if (!out.store && /(متجر|محل|شركة|مؤسسة)/.test(line) && !/(فاتورة|ضريبة|إجمالي)/.test(line) && line.length <= 60) {
       out.store = cleanValue(line.replace(/^.*?(متجر|محل|شركة|مؤسسة)/, '$1'));
     }
+  }
+  // Known brand names actually printed in the text (never guessed).
+  if (!out.brand) {
+    const brands: Array<[RegExp, string]> = [
+      [/samsung|سامسونج/i, 'Samsung'], [/\blg\b|إل\s*جي/i, 'LG'],
+      [/sony|سوني/i, 'Sony'], [/apple|آبل|ابل/i, 'Apple'],
+      [/huawei|هواوي/i, 'Huawei'], [/xiaomi|شاومي/i, 'Xiaomi'],
+      [/honor|هونر/i, 'HONOR'], [/\bhp\b/i, 'HP'], [/dell/i, 'Dell'],
+      [/lenovo|لينوفو/i, 'Lenovo'], [/bosch|بوش/i, 'Bosch'],
+      [/philips|فيليبس/i, 'Philips'], [/panasonic|باناسونيك/i, 'Panasonic'],
+      [/toshiba|توشيبا/i, 'Toshiba'], [/hitachi|هيتاشي/i, 'Hitachi'],
+      [/midea|ميديا/i, 'Midea'], [/gree|جري/i, 'Gree'],
+      [/carrier|كاريير/i, 'Carrier'], [/daikin|دايكن/i, 'Daikin'],
+      [/haier|هاير/i, 'Haier'], [/hisense|هايسنس/i, 'Hisense'],
+      [/tcl/i, 'TCL'], [/nikon|نيكون/i, 'Nikon'], [/canon|كانون/i, 'Canon'],
+      [/dyson|دايسون/i, 'Dyson'], [/whirlpool|ويرلبول/i, 'Whirlpool'],
+      [/electrolux|إلكترولوكس/i, 'Electrolux'], [/siemens|سيمنس/i, 'Siemens'],
+    ];
+    for (const [re, name] of brands) {
+      if (re.test(text)) { out.brand = name; break; }
+    }
+  }
+  // Standalone IMEI: 15 digits that is not a Saudi VAT number (3...3).
+  if (!out.serialNumber) {
+    const imei = text.match(/(?<!\d)(\d{15})(?!\d)/);
+    if (imei && !/^3\d{13}3$/.test(imei[1])) out.serialNumber = imei[1];
   }
   return out;
 }
