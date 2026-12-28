@@ -6,6 +6,9 @@ export interface SmartWarrantyData {
   warrantyMonths?: number; warrantyDays?: number; terms?: string; total?: string;
   sellerName: string; vatNumber?: string; phone?: string; issuedAt: string;
 }
+/** Default warranty terms (consumer-protection wording), prefilled and editable. */
+export const DEFAULT_WARRANTY_TERMS_AR='أي عطل خلال مدة الضمان يُصلح أو يُستبدل أو يُسترجع مجاناً وفق نظام حماية المستهلك.';
+export const DEFAULT_WARRANTY_TERMS_EN='Any defect during the warranty period is repaired, replaced or refunded free of charge under consumer protection law.';
 const s=(v:unknown,n:number)=>typeof v==='string'?v.trim().slice(0,n):'';
 const num=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:undefined;};
 export function encodeSmartWarrantyQr(d:SmartWarrantyData):string{

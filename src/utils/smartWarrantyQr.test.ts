@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { encodeSmartWarrantyQr, decodeSmartWarrantyQr, buildDraftFromSmartQr } from './smartWarrantyQr';
+import { encodeSmartWarrantyQr, decodeSmartWarrantyQr, buildDraftFromSmartQr, DEFAULT_WARRANTY_TERMS_AR } from './smartWarrantyQr';
 import { decodeZatcaTLV, encodeZatcaTLV } from './zatcaDecoder';
 
 test('SD1 round-trip fills all fields compactly', () => {
@@ -19,4 +19,11 @@ test('SD1 rejects garbage and ZATCA still decodes', () => {
   const z = encodeZatcaTLV([{tag:1,value:'Store'},{tag:2,value:'310122393500003'},{tag:3,value:'2026-12-29T00:58:00Z'},{tag:4,value:'1150.00'},{tag:5,value:'150.00'}]);
   assert.equal(decodeSmartWarrantyQr(z), null);
   assert.equal(decodeZatcaTLV(z)?.sellerName,'Store');
+});
+
+test('default terms fit SD1 and state free repair/replace/refund', () => {
+  assert.ok(DEFAULT_WARRANTY_TERMS_AR.length <= 160);
+  assert.ok(DEFAULT_WARRANTY_TERMS_AR.includes('مجاناً'));
+  const d = decodeSmartWarrantyQr(encodeSmartWarrantyQr({invoiceNo:'123456',productName:'بطارية',brand:'امارون',warrantyMonths:24,terms:DEFAULT_WARRANTY_TERMS_AR,total:'250',sellerName:'فكرة',issuedAt:'2026-12-29T01:31:00.000Z'}));
+  assert.equal(d?.terms, DEFAULT_WARRANTY_TERMS_AR);
 });

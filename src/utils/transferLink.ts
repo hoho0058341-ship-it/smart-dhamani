@@ -37,18 +37,44 @@ export function parseIssuedCodeFromUrl(search: string): string | null {
   }
 }
 
-/** WhatsApp message for a store-issued invoice link (24h, one use). */
-export function buildWhatsAppIssuedUrl(
+/** Shared message text for a store-issued invoice link (24h, one use). */
+export function issuedLinkMessage(
   store: string,
   product: string,
   acceptUrl: string,
   lang: 'ar' | 'en' = 'ar'
 ): string {
-  const text =
-    lang === 'ar'
-      ? `فاتورة صادرة من ${store} عبر ضماني الذكي.\nالمنتج: ${product}\nافتح الرابط وسجّل دخولك بحسابك الفرد لقبول الفاتورة وحفظ الضمان أو رفضه:\n${acceptUrl}\nالرابط مؤقت صالح 24 ساعة ويُستخدم مرة واحدة.`
-      : `An invoice issued by ${store} via Smart Dhamani.\nProduct: ${product}\nOpen the link and sign in with your individual account to accept the invoice and save the warranty, or reject it:\n${acceptUrl}\nThe link is temporary, valid for 24 hours, and can be used once.`;
-  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+  return lang === 'ar'
+    ? `فاتورة صادرة من ${store} عبر ضماني الذكي.\nالمنتج: ${product}\nافتح الرابط وسجّل دخولك بحسابك الفرد لقبول الفاتورة وحفظ الضمان أو رفضه:\n${acceptUrl}\nالرابط مؤقت صالح 24 ساعة ويُستخدم مرة واحدة.`
+    : `An invoice issued by ${store} via Smart Dhamani.\nProduct: ${product}\nOpen the link and sign in with your individual account to accept the invoice and save the warranty, or reject it:\n${acceptUrl}\nThe link is temporary, valid for 24 hours, and can be used once.`;
+}
+
+/** WhatsApp message for a store-issued invoice link (24h, one use).
+ *  With a customer phone (+9665…) it opens that customer's chat. */
+export function buildWhatsAppIssuedUrl(
+  store: string,
+  product: string,
+  acceptUrl: string,
+  lang: 'ar' | 'en' = 'ar',
+  customerPhone?: string
+): string {
+  const text = issuedLinkMessage(store, product, acceptUrl, lang);
+  const digits = (customerPhone || '').replace(/\D/g, '');
+  return digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
+/** SMS to the customer with the same one-time 24h accept link. */
+export function buildSmsIssuedUrl(
+  store: string,
+  product: string,
+  acceptUrl: string,
+  customerPhone: string,
+  lang: 'ar' | 'en' = 'ar'
+): string {
+  const text = issuedLinkMessage(store, product, acceptUrl, lang);
+  return `sms:${customerPhone}?&body=${encodeURIComponent(text)}`;
 }
 
 export function parseIssuedClaimFromUrl(search: string): string | null {

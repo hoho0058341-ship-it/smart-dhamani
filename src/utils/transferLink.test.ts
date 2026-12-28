@@ -8,6 +8,7 @@ import {
   parseIssuedClaimFromUrl,
   parseIssuedCodeFromUrl,
   buildWhatsAppIssuedUrl,
+  buildSmsIssuedUrl,
 } from './transferLink';
 
 test('builds accept url with code param', () => {
@@ -46,4 +47,15 @@ test('issued whatsapp message names the store, 24h, one use', () => {
   assert.ok(text.includes('24 ساعة'));
   assert.ok(text.includes('مرة واحدة'));
   assert.ok(text.includes('?i=DHM-ISS-2026-ABCD2345'));
+});
+
+test('issued whatsapp/sms target the customer with the same one-time link', () => {
+  const link = buildIssuedAcceptUrl('DHM-ISS-2026-ABCD2345');
+  const wa = buildWhatsAppIssuedUrl('فكرة', 'بطارية', link, 'ar', '+966512345678');
+  assert.ok(wa.startsWith('https://wa.me/966512345678?text='));
+  assert.ok(decodeURIComponent(wa).includes('?i=DHM-ISS-2026-ABCD2345'));
+  const sms = buildSmsIssuedUrl('فكرة', 'بطارية', link, '+966512345678');
+  assert.ok(sms.startsWith('sms:+966512345678?&body='));
+  assert.ok(decodeURIComponent(sms).includes('24 ساعة'));
+  assert.ok(decodeURIComponent(sms).includes('?i=DHM-ISS-2026-ABCD2345'));
 });
