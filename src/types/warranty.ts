@@ -195,6 +195,7 @@ export interface Warranty {
   /** Part / item number printed on the paper invoice (optional). */
   partNumber?: string;
   storePhone?: string;
+  warrantyTerms?: string;
   purchase: string; // YYYY-MM-DD
   months: number;
   /** Short warranty in days (7/30) chosen in scan preview; takes precedence over months for expiry. */

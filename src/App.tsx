@@ -1631,17 +1631,20 @@ export default function App() {
       serialNumber: payload.draft.serialNumber.trim() || undefined,
       partNumber: payload.draft.partNumber?.trim() || undefined,
       storePhone: payload.draft.storePhone?.trim() || undefined,
+      warrantyTerms: payload.draft.terms?.trim() || undefined,
       purchase: purchaseDate,
       months: Math.max(1, Number(payload.draft.months) || 1),
       warrantyDays: payload.draft.warrantyDays && payload.draft.warrantyDays > 0 ? payload.draft.warrantyDays : undefined,
       price: cleanedPrice,
       category: payload.draft.category,
       notes:
-        payload.draft.source === 'zatca_qr'
-          ? lang === 'ar'
-            ? 'تمت الإضافة عبر مسح رمز ZATCA الإلكتروني'
-            : 'Added via ZATCA QR scan'
-          : '',
+        payload.draft.source === 'smart_qr'
+          ? (lang === 'ar' ? 'ضمان كامل من التاجر عبر باركود الضمان الذكي' : 'Full merchant warranty via Smart Warranty QR') + (payload.draft.terms ? ` — ${payload.draft.terms}` : '')
+          : payload.draft.source === 'zatca_qr'
+            ? lang === 'ar'
+              ? 'تمت الإضافة عبر مسح رمز ZATCA الإلكتروني'
+              : 'Added via ZATCA QR scan'
+            : '',
       receiptMeta,
       returnReminderEnabled: payload.returnReminderEnabled,
       verifiedStore: payload.draft.verifiedStore,

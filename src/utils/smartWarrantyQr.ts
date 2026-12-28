@@ -1,0 +1,31 @@
+import type { ExtractedWarrantyDraft } from './zatcaDecoder';
+import { formatAmountEn } from './ocrFields';
+
+export interface SmartWarrantyData {
+  invoiceNo: string; productName: string; partNumber?: string; brand?: string;
+  warrantyMonths?: number; warrantyDays?: number; terms?: string; total?: string;
+  sellerName: string; vatNumber?: string; phone?: string; issuedAt: string;
+}
+const s=(v:unknown,n:number)=>typeof v==='string'?v.trim().slice(0,n):'';
+const num=(v:unknown)=>{const n=Number(v);return Number.isFinite(n)&&n>0?n:undefined;};
+export function encodeSmartWarrantyQr(d:SmartWarrantyData):string{
+  const o:Record<string,string|number>={};
+  const put=(k:string,v:string|number|undefined)=>{if(v!==undefined&&v!=='')o[k]=v;};
+  put('inv',s(d.invoiceNo,60)); put('p',s(d.productName,120)); put('pn',s(d.partNumber,60));
+  put('b',s(d.brand,60)); put('m',num(d.warrantyMonths)); put('d',num(d.warrantyDays));
+  put('t',s(d.terms,160)); put('tot',s(d.total,20)); put('s',s(d.sellerName,120));
+  put('v',s(d.vatNumber,15)); put('ph',s(d.phone,20)); put('at',s(d.issuedAt,25));
+  return `SD1:${JSON.stringify(o)}`;
+}
+export function decodeSmartWarrantyQr(text:string):SmartWarrantyData|null{
+  const t=text.trim(); if(!t.startsWith('SD1:'))return null;
+  try{const o=JSON.parse(t.slice(4)); if(!o||typeof o!=='object')return null;
+    const d:SmartWarrantyData={invoiceNo:s(o.inv,60),productName:s(o.p,120),partNumber:s(o.pn,60)||undefined,brand:s(o.b,60)||undefined,warrantyMonths:num(o.m),warrantyDays:num(o.d),terms:s(o.t,160)||undefined,total:s(o.tot,20)||undefined,sellerName:s(o.s,120),vatNumber:s(o.v,15)||undefined,phone:s(o.ph,20)||undefined,issuedAt:s(o.at,25)};
+    return d.productName&&d.sellerName?d:null;
+  }catch{return null;}
+}
+export function buildDraftFromSmartQr(d:SmartWarrantyData):ExtractedWarrantyDraft{
+  const date=/^\d{4}-\d{2}-\d{2}/.exec(d.issuedAt)?.[0]||'';
+  const time=/T(\d{2}:\d{2})/.exec(d.issuedAt)?.[1];
+  return {store:d.sellerName,branch:'',product:d.productName,brand:d.brand||'',months:d.warrantyMonths?String(d.warrantyMonths):'',warrantyDays:d.warrantyDays,price:formatAmountEn(d.total),purchase:date,invoiceTime:time,invoice:d.invoiceNo,serialNumber:'',partNumber:d.partNumber||'',storePhone:d.phone||'',terms:d.terms||'',category:'أخرى',verifiedStore:false,source:'smart_qr',vatNumber:d.vatNumber,verificationStatus:'verified',verificationIssues:[]};
+}

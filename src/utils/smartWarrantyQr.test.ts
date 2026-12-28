@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { encodeSmartWarrantyQr, decodeSmartWarrantyQr, buildDraftFromSmartQr } from './smartWarrantyQr';
+import { decodeZatcaTLV, encodeZatcaTLV } from './zatcaDecoder';
+
+test('SD1 round-trip fills all fields compactly', () => {
+  const payload = encodeSmartWarrantyQr({invoiceNo:'1013992',productName:'بواجي وكالة',partNumber:'18843-10062HY',brand:'Toyota',warrantyMonths:24,terms:'ضمان سنتين',total:'1150.00',sellerName:'متجر التجربة',vatNumber:'310122393500003',phone:'0500000000',issuedAt:'2026-12-29T00:58:00.000Z'});
+  assert.ok(payload.startsWith('SD1:')); assert.ok(payload.length < 350, payload);
+  const d = decodeSmartWarrantyQr(payload); assert.ok(d);
+  const draft = buildDraftFromSmartQr(d);
+  assert.equal(draft.source,'smart_qr'); assert.equal(draft.product,'بواجي وكالة');
+  assert.equal(draft.partNumber,'18843-10062HY'); assert.equal(draft.months,'24');
+  assert.equal(draft.storePhone,'0500000000'); assert.equal(draft.terms,'ضمان سنتين');
+  assert.equal(draft.purchase,'2026-12-29');
+});
+test('SD1 rejects garbage and ZATCA still decodes', () => {
+  assert.equal(decodeSmartWarrantyQr('SD1:{bad'), null);
+  assert.equal(decodeSmartWarrantyQr('hello'), null);
+  const z = encodeZatcaTLV([{tag:1,value:'Store'},{tag:2,value:'310122393500003'},{tag:3,value:'2026-12-29T00:58:00Z'},{tag:4,value:'1150.00'},{tag:5,value:'150.00'}]);
+  assert.equal(decodeSmartWarrantyQr(z), null);
+  assert.equal(decodeZatcaTLV(z)?.sellerName,'Store');
+});

@@ -50,6 +50,7 @@ import { MerchantCustomersTab } from './merchant/MerchantCustomersTab';
 import { MerchantBranchesTab } from './merchant/MerchantBranchesTab';
 import { MerchantSettingsTab } from './merchant/MerchantSettingsTab';
 import { AppUpdateMenuItem } from './AppUpdateMenuItem';
+import { SmartWarrantyQrIssuer } from './SmartWarrantyQrIssuer';
 
 interface MerchantPortalViewProps {
   session: PortalSession;
@@ -629,6 +630,7 @@ export function MerchantPortalView({
                 </div>
               </section>
 
+              <SmartWarrantyQrIssuer sellerName={merchantName} vatNumber={settings.vatNumber} phone={settings.supportPhone || settings.whatsappNumber} isEn={isEn} onNotify={onNotify} />
               <div className="grid gap-5 lg:grid-cols-2">
                 {/* Recent issued warranties */}
                 <section className="dhamani-card border border-[#e3efe8] bg-white p-5">

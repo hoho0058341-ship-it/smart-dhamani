@@ -52,10 +52,11 @@ export interface ExtractedWarrantyDraft {
   serialNumber: string;
   partNumber: string;
   storePhone: string;
+  terms?: string;
   warrantyDays?: number;
   category: WarrantyCategory;
   verifiedStore: boolean;
-  source: 'zatca_qr' | 'barcode' | 'manual';
+  source: 'zatca_qr' | 'barcode' | 'manual' | 'smart_qr';
   vatNumber?: string;
   vatAmount?: string;
   zatcaSignaturePresent?: boolean;

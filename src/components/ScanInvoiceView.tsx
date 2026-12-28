@@ -48,6 +48,7 @@ import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
+import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -302,12 +303,15 @@ export function ScanInvoiceView({
         return;
       }
 
-      const zatca = rawValue ? decodeZatcaTLV(rawValue) : null;
-      const nextDraft = zatca
-        ? buildDraftFromZatca(zatca, undefined, lang)
-        : rawValue
-          ? buildDraftFromBarcode(rawValue, undefined, lang)
-          : buildEmptyInvoiceDraft(lang);
+      const smartQr = rawValue ? decodeSmartWarrantyQr(rawValue) : null;
+      const zatca = !smartQr && rawValue ? decodeZatcaTLV(rawValue) : null;
+      const nextDraft = smartQr
+        ? buildDraftFromSmartQr(smartQr)
+        : zatca
+          ? buildDraftFromZatca(zatca, undefined, lang)
+          : rawValue
+            ? buildDraftFromBarcode(rawValue, undefined, lang)
+            : buildEmptyInvoiceDraft(lang);
 
       if (capturedReceipt) {
         setReceipt(capturedReceipt);
@@ -348,7 +352,7 @@ export function ScanInvoiceView({
         // product/brand/invoice-number/warranty fields fill themselves;
         // QR-verified values are never replaced. Manual button re-reads.
         setOcrState('idle');
-        if (capturedReceipt?.mimeType.startsWith('image/')) {
+        if (nextDraft.source !== 'smart_qr' && capturedReceipt?.mimeType.startsWith('image/')) {
           void runOcr(capturedReceipt.dataUrl);
         }
         window.setTimeout(() => {
@@ -842,7 +846,9 @@ export function ScanInvoiceView({
               <span>
                 {scanningStatus === 'verifying'
                   ? t.scanner.processing
-                  : draft && draft.source !== 'zatca_qr'
+                  : draft?.source === 'smart_qr'
+                    ? lang === 'ar' ? 'ضمان كامل من التاجر — اضغط حفظ الضمان' : 'Full merchant warranty — press Save'
+                    : draft && draft.source !== 'zatca_qr'
                     ? lang === 'ar'
                       ? 'لم نجد رمز ZATCA صالحاً — عبّئ البيانات يدوياً'
                       : 'No valid ZATCA QR found — fill in the details manually'
@@ -1014,27 +1020,29 @@ export function ScanInvoiceView({
         <section
           ref={previewRef}
           className={`animate-modal-in rounded-2xl border-2 bg-white p-5 shadow-sm sm:p-6 ${
-            draft.source === 'zatca_qr' && liveVerification.status === 'verified' ? 'border-[#198754]/50' : 'border-[#e88b32]'
+            (draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified')) ? 'border-[#198754]/50' : 'border-[#e88b32]'
           }`}
         >
           {/* Prominent Verification Badge */}
           <div
             className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
-              draft.source === 'zatca_qr' && liveVerification.status === 'verified'
+              (draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified'))
                 ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
                 : 'border-[#f5c2c7] bg-[#fff4e6] text-[#a5560e]'
             }`}
           >
             <div className="flex items-center gap-2.5">
-              {draft.source === 'zatca_qr' && liveVerification.status === 'verified' ? (
+              {draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified') ? (
                 <ShieldCheck className="h-6 w-6 shrink-0 text-[#198754]" />
               ) : (
                 <ShieldAlert className="h-6 w-6 shrink-0 text-[#c84b4b]" />
               )}
               <div>
                 <p className="text-[14px] font-extrabold">
-                  {draft.source === 'zatca_qr' && liveVerification.status === 'verified'
-                    ? t.verification.verified
+                  {draft.source === 'smart_qr'
+                    ? (lang === 'ar' ? 'ضمان كامل من التاجر' : 'Full merchant warranty')
+                    : draft.source === 'zatca_qr' && liveVerification.status === 'verified'
+                      ? t.verification.verified
                     : draft.source === 'barcode'
                       ? lang === 'ar'
                         ? 'باركود منتج فقط — عبّئ بيانات الفاتورة يدوياً'
@@ -1045,7 +1053,7 @@ export function ScanInvoiceView({
                           : 'No valid ZATCA QR found — fill in the details manually'
                         : t.verification.warning}
                 </p>
-                {(draft.verificationIssues?.length || liveVerification.issues.length > 0) && (
+                {draft.source !== 'smart_qr' && (draft.verificationIssues?.length || liveVerification.issues.length > 0) && (
                   <p className="mt-0.5 text-[11.5px] font-medium text-[#7c2d2d]">
                     {(draft.source === 'zatca_qr'
                       ? liveVerification.issues
@@ -1056,7 +1064,7 @@ export function ScanInvoiceView({
               </div>
             </div>
 
-            {liveVerification.status === 'warning' && (
+            {draft.source !== 'smart_qr' && liveVerification.status === 'warning' && (
               <button
                 type="button"
                 onClick={() =>
