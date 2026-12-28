@@ -400,6 +400,18 @@ export function MerchantPortalView({
               >
                 <Menu className="h-5 w-5" />
               </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm min-[431px]:h-10 min-[431px]:w-10">
+                  <img
+                    src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                    alt={t.brandName}
+                    className="h-full w-full object-contain"
+                  />
+                </span>
+                <span className="hidden whitespace-nowrap text-[15px] font-extrabold leading-none tracking-tight text-white min-[560px]:block sm:text-[16px]">
+                  {t.brandName}
+                </span>
+              </div>
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="truncate text-[17px] font-extrabold sm:text-[20px]">

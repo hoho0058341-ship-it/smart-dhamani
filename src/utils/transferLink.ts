@@ -19,6 +19,24 @@ export function parseTransferCodeFromUrl(search: string): string | null {
   }
 }
 
+// Merchant-issued warranty accept link, same style as the individual
+// transfer link: carries the existing DHM-CLAIM backup payload (the same
+// self-contained snapshot the printed QR carries), so claiming after
+// sign-in goes through the existing claimIssuedWarrantyByQROrCode path.
+export function buildIssuedAcceptUrl(payload: string, base = TRANSFER_ACCEPT_BASE): string {
+  return `${base}?c=${encodeURIComponent(payload.trim())}`;
+}
+
+export function parseIssuedClaimFromUrl(search: string): string | null {
+  try {
+    const params = new URLSearchParams(search.startsWith('?') ? search : `?${search}`);
+    const payload = (params.get('c') || '').trim();
+    return payload.startsWith('DHM-CLAIM:') ? payload : null;
+  } catch {
+    return null;
+  }
+}
+
 export function buildWhatsAppTransferUrl(product: string, acceptUrl: string, lang: 'ar' | 'en' = 'ar'): string {
   const text =
     lang === 'ar'

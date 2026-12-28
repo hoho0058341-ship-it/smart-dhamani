@@ -3,11 +3,11 @@ import QRCode from 'qrcode';
 import {
   ArrowLeft,
   ArrowRight,
-  BadgeCheck,
   Check,
   CheckCircle2,
   Clock,
   Copy,
+  MessageCircle,
   QrCode,
   User,
   X,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { Warranty } from '../types/warranty';
 import { useLanguage } from '../i18n';
+import { buildIssuedAcceptUrl, buildWhatsAppTransferUrl } from '../utils/transferLink';
 
 interface IssuedWarrantyQRModalProps {
   isOpen: boolean;
@@ -33,11 +34,14 @@ export function IssuedWarrantyQRModal({
   onClose,
   onNotify,
 }: IssuedWarrantyQRModalProps) {
-  const { lang, dir, isRTL, formatDate, formatSAR } = useLanguage();
+  const { lang, dir, isRTL, formatDate, formatSAR, t } = useLanguage();
   const isEn = lang === 'en';
   const BackIcon = isRTL ? ArrowRight : ArrowLeft;
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState<'code' | 'qr' | null>(null);
+  const [waOpening, setWaOpening] = useState(false);
+
+  useEffect(() => { setWaOpening(false); }, [isOpen, warranty?.id]);
 
   useEffect(() => {
     if (!isOpen || !backupQRString) {
@@ -46,7 +50,7 @@ export function IssuedWarrantyQRModal({
       return;
     }
     let active = true;
-    QRCode.toDataURL(backupQRString, {
+    QRCode.toDataURL(buildIssuedAcceptUrl(backupQRString), {
       width: 240,
       margin: 2,
       color: { dark: '#0f5132', light: '#ffffff' },
@@ -113,14 +117,20 @@ export function IssuedWarrantyQRModal({
       >
         <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15">
-              <BadgeCheck className="h-5 w-5 text-[#8fe4b8]" />
+            <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
+              <img
+                src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                alt={t.brandName}
+                className="h-full w-full object-contain"
+              />
             </span>
             <div>
               <h3 className="text-[16px] font-extrabold">
                 {isEn ? 'Warranty Issued & Sent' : 'تم إصدار الضمان وإرساله'}
               </h3>
-              <p className="text-[11.5px] text-[#bfe3d0]">{warranty.product}</p>
+              <p className="text-[11.5px] text-[#bfe3d0]">
+                {t.brandName} • {warranty.product}
+              </p>
             </div>
           </div>
           <button
@@ -133,7 +143,7 @@ export function IssuedWarrantyQRModal({
           </button>
         </div>
 
-        <div className="space-y-4 p-5">
+        <div className="max-h-[calc(100dvh-7rem)] space-y-4 overflow-y-auto p-5">
           {/* Delivery & acceptance status banner */}
           <div
             className={`flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-[12.5px] font-bold ${
@@ -241,6 +251,25 @@ export function IssuedWarrantyQRModal({
               </span>
             </div>
           </div>
+
+          <button
+            type="button"
+            disabled={waOpening || !backupQRString}
+            onClick={() => {
+              if (waOpening) return;
+              setWaOpening(true);
+              window.open(
+                buildWhatsAppTransferUrl(warranty.product, buildIssuedAcceptUrl(backupQRString), lang),
+                '_blank',
+                'noopener,noreferrer',
+              );
+              setTimeout(() => setWaOpening(false), 3000);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'تحويل عبر واتساب + QR' : 'Transfer via WhatsApp + QR'}</span>
+          </button>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             {onSwitchToConsumer && (

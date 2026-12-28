@@ -25,6 +25,7 @@ import type {
   WarrantyCategory,
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES, formatFileSize } from '../utils/warrantyLogic';
+import { parseIssuedClaimFromUrl } from '../utils/transferLink';
 import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../utils/receiptDb';
 import {
   buildDraftFromBarcode,
@@ -272,11 +273,13 @@ export function ScanInvoiceView({
       setDetectedTransfer(null);
       setDetectedIssuedClaim(null);
 
-      // Check for merchant backup issued warranty QR code (`DHM-CLAIM:...`)
-      const issuedClaimQr = rawValue ? decodeIssuedWarrantyBackupQR(rawValue) : null;
+      // Check for merchant backup issued warranty QR code (`DHM-CLAIM:...`),
+      // raw or inside the accept link (?c=DHM-CLAIM:...) like individuals.
+      const issuedRaw = rawValue ? (parseIssuedClaimFromUrl(rawValue.split('?')[1] || '') || rawValue) : rawValue;
+      const issuedClaimQr = issuedRaw ? decodeIssuedWarrantyBackupQR(issuedRaw) : null;
       if (issuedClaimQr) {
         setDraft(null);
-        setDetectedIssuedClaim({ raw: rawValue, payload: issuedClaimQr });
+        setDetectedIssuedClaim({ raw: issuedRaw, payload: issuedClaimQr });
         setScanningStatus('detected');
         return;
       }

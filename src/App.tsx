@@ -79,7 +79,7 @@ import {
 } from './utils/receiptDb';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
-import { parseTransferCodeFromUrl } from './utils/transferLink';
+import { parseTransferCodeFromUrl, parseIssuedClaimFromUrl } from './utils/transferLink';
 import {
   DEMO_MERCHANT_NAME,
   loadDemoMerchantState,
@@ -329,6 +329,11 @@ export default function App() {
   // Accept link (?t=DHM-TR-...): open redeem prefilled after sign-in.
   const [pendingAcceptCode, setPendingAcceptCode] = useState<string | null>(() =>
     typeof window !== 'undefined' ? parseTransferCodeFromUrl(window.location.search) : null
+  );
+  // Merchant-issued accept link (?c=DHM-CLAIM:...): claim after sign-in,
+  // same style as the individual transfer accept link.
+  const [pendingIssuedClaim, setPendingIssuedClaim] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseIssuedClaimFromUrl(window.location.search) : null
   );
   useEffect(() => {
     if (!pendingAcceptCode) return;
@@ -2172,6 +2177,23 @@ export default function App() {
     },
     [portalSession?.phone, profile.phone, warranties, isEn, showToast]
   );
+
+  useEffect(() => {
+    if (!pendingIssuedClaim) return;
+    if (!portalSession?.accountId) {
+      setPortalAuthInitialRole('consumer');
+      setShowFullAuth(true);
+      return;
+    }
+    const payload = pendingIssuedClaim;
+    setPendingIssuedClaim(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('c');
+      window.history.replaceState({}, '', url.toString());
+    } catch { /* link cleanup is best-effort */ }
+    handleClaimIssuedWarranty(payload);
+  }, [pendingIssuedClaim, portalSession?.accountId, handleClaimIssuedWarranty]);
 
   const handleAcceptIncomingWarranty = useCallback(
     (warranty: Warranty) => {
