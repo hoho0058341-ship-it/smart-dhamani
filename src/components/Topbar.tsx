@@ -58,13 +58,13 @@ export function Topbar({
         aria-hidden="true"
       />
 
-      <div className="relative flex h-[74px] items-center justify-between gap-1.5 px-2.5 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
+      <div className="relative flex h-[64px] items-center justify-between gap-1 px-2 min-[431px]:h-[74px] sm:gap-3 sm:px-6 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label={t.nav.mainMenu}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20 lg:hidden"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20 min-[431px]:h-10 min-[431px]:w-10 lg:hidden"
           >
             <Menu className="h-5 w-5" />
           </button>
@@ -82,14 +82,14 @@ export function Topbar({
           aria-label={t.brandName}
           className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-0.5 py-1 transition-opacity hover:opacity-90 lg:hidden"
         >
-          <span className="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
+          <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 min-[431px]:h-8 min-[431px]:w-8 shadow-sm">
             <img
               src={`${import.meta.env.BASE_URL}logo-shield.png`}
               alt={t.brandName}
               className="h-full w-full object-contain"
             />
           </span>
-          <span className="whitespace-nowrap text-[14px] font-extrabold leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
+          <span className="whitespace-nowrap text-[13px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
         </button>
@@ -116,14 +116,14 @@ export function Topbar({
           </button>
 
           {/* Language Switcher in Topbar */}
-          <LanguageToggleButton variant="header" className="min-h-[40px] px-2.5 sm:px-3" />
+          <LanguageToggleButton variant="header" className="min-h-[40px] px-2.5 max-[430px]:hidden sm:px-3" />
 
           {/* Compact mobile login / business switch button */}
           <button
             type="button"
             onClick={onOpenPortal}
             aria-label={isGuest ? t.auth.submitLogin : t.header.roleMerchant}
-            className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 lg:hidden"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/20 bg-white/10 text-white transition-colors hover:bg-white/20 max-[430px]:hidden min-[431px]:h-10 min-[431px]:w-10 lg:hidden"
           >
             {isGuest ? (
               <LogIn className="h-[18px] w-[18px] text-[#a7f3d0]" />
@@ -170,7 +170,7 @@ export function Topbar({
               disabled={syncing}
               aria-label={lang === 'ar' ? 'تحديث' : 'Refresh'}
               title={syncLabel ?? (lang === 'ar' ? 'تحديث' : 'Refresh')}
-              className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2.5 text-[12px] font-extrabold text-white transition-colors hover:bg-white/20 disabled:cursor-wait disabled:opacity-70 lg:h-11"
+              className="flex h-9 w-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-2 min-[431px]:h-10 min-[431px]:w-auto min-[431px]:px-2.5 text-[12px] font-extrabold text-white transition-colors hover:bg-white/20 disabled:cursor-wait disabled:opacity-70 lg:h-11"
             >
               <RefreshCw className={`h-[18px] w-[18px] ${syncing ? 'animate-spin' : ''}`} />
               <span className="hidden min-[420px]:inline">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
@@ -180,7 +180,7 @@ export function Topbar({
             type="button"
             onClick={onOpenNotifications}
             aria-label={alertsCount > 0 ? `${t.header.notifications} (${alertsCount})` : t.header.notifications}
-            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/15 bg-white/10 text-white transition-colors hover:bg-white/20 lg:h-11 lg:w-11"
+            className="relative grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-white/15 min-[431px]:h-10 min-[431px]:w-10 bg-white/10 text-white transition-colors hover:bg-white/20 lg:h-11 lg:w-11"
           >
             <Bell className="h-[19px] w-[19px]" />
             {alertsCount > 0 && (

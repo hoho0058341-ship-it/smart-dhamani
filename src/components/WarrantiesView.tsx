@@ -90,7 +90,7 @@ export function WarrantiesView({
 
   return (
     <section className="rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
-      <div className="space-y-4 border-b border-[#dcebe2] p-4 sm:p-5">
+      <div className="space-y-3 border-b border-[#dcebe2] p-3 min-[431px]:space-y-4 sm:p-5">
         <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
           <div
             role="tablist"
@@ -105,7 +105,7 @@ export function WarrantiesView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => onStatusFilterChange(tab.id)}
-                  className={`flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[12px] font-semibold transition-colors ${
+                  className={`flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] min-[431px]:min-h-[40px] min-[431px]:gap-1.5 min-[431px]:px-3.5 min-[431px]:text-[12px] font-semibold transition-colors ${
                     active
                       ? 'bg-white text-[#0f5132] shadow-xs'
                       : 'text-[#3f5c4d] hover:text-[#0f5132]'
@@ -121,7 +121,7 @@ export function WarrantiesView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[200px] flex-1 sm:w-[235px] sm:flex-initial">
+            <div className="relative min-w-0 basis-full flex-1 sm:w-[235px] sm:basis-auto sm:flex-initial">
               <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
               <input
                 type="search"
@@ -142,11 +142,11 @@ export function WarrantiesView({
               )}
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 sm:flex-initial">
               <select
                 value={categoryFilter}
                 onChange={(e) => onCategoryFilterChange(e.target.value as WarrantyCategory | 'all')}
-                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
               >
                 <option value="all">{t.warranties.allCategories}</option>
                 {WARRANTY_CATEGORIES.map((cat) => (
@@ -158,11 +158,11 @@ export function WarrantiesView({
               <ChevronDown className="pointer-events-none absolute top-1/2 end-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
             </div>
 
-            <div className="relative">
+            <div className="relative min-w-0 flex-1 sm:flex-initial">
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as WarrantySortKey)}
-                className="min-h-[44px] appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
               >
                 <option value="expiry_asc">{t.warranties.sortExpiry}</option>
                 <option value="purchase_desc">{t.warranties.sortPurchase}</option>
@@ -202,7 +202,7 @@ export function WarrantiesView({
             <button
               type="button"
               onClick={onOpenRedeemTransfer}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d6eddf]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#198754]/40 sm:flex-initial bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d6eddf]"
             >
               <ArrowLeftRight className="h-4 w-4 text-[#198754]" />
               <span>{t.transfer.claimButton}</span>
@@ -211,7 +211,7 @@ export function WarrantiesView({
             <button
               type="button"
               onClick={onExportCSV}
-              className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 sm:flex-initial text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
             >
               <Download className="h-4 w-4 text-[#198754]" />
               <span>{t.warranties.exportCSV}</span>
@@ -308,12 +308,29 @@ export function WarrantiesView({
           ))}
         </div>
       ) : (
-        <WarrantyTable
-          items={items}
-          onOpenDetails={onOpenDetails}
-          onEdit={onEdit}
-          onStartClaim={onStartClaim}
-        />
+        <>
+          {/* Narrow/folded screens: stacked cards instead of a clipped table. */}
+          <div className="grid grid-cols-1 gap-3 p-3 sm:hidden">
+            {items.map(({ warranty, status }) => (
+              <WarrantyCard
+                key={warranty.id}
+                warranty={warranty}
+                status={status}
+                onOpenDetails={onOpenDetails}
+                onStartClaim={onStartClaim}
+                onReviewIncoming={onReviewIncoming ? (w) => onReviewIncoming(w) : undefined}
+              />
+            ))}
+          </div>
+          <div className="hidden sm:block">
+            <WarrantyTable
+              items={items}
+              onOpenDetails={onOpenDetails}
+              onEdit={onEdit}
+              onStartClaim={onStartClaim}
+            />
+          </div>
+        </>
       )}
     </section>
   );

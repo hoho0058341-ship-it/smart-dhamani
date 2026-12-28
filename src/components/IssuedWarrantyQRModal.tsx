@@ -194,10 +194,10 @@ export function IssuedWarrantyQRModal({
               <img
                 src={qrUrl}
                 alt={isEn ? 'Backup Warranty Claim QR' : 'باركود استلام الضمان الاحتياطي'}
-                className="mx-auto h-[185px] w-[185px] rounded-xl bg-white p-1.5 shadow-xs"
+                className="mx-auto h-[min(185px,58vw)] w-[min(185px,58vw)] rounded-xl bg-white p-1.5 shadow-xs"
               />
             ) : (
-              <div className="mx-auto grid h-[185px] w-[185px] place-items-center rounded-xl bg-white">
+              <div className="mx-auto grid h-[min(185px,58vw)] w-[min(185px,58vw)] place-items-center rounded-xl bg-white">
                 <QrCode className="h-9 w-9 text-[#97bfa9]" />
               </div>
             )}

@@ -806,7 +806,7 @@ export function ScanInvoiceView({
         </div>
 
         {/* Camera Controls */}
-        <div className="mt-5 flex items-center justify-center gap-6 sm:gap-10">
+        <div className="mt-5 flex items-center justify-center gap-3 min-[431px]:gap-6 sm:gap-10">
           <input
             ref={fileInputRef}
             type="file"
@@ -819,7 +819,7 @@ export function ScanInvoiceView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[48px] min-w-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+            className="flex min-h-[48px] min-w-0 flex-1 flex-col max-w-[110px] items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
           >
             <ImagePlus className="h-5 w-5 text-[#198754]" />
             <span>{lang === 'ar' ? 'من الاستوديو' : 'Upload'}</span>
@@ -829,7 +829,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={() => void handleCaptureNow()}
             aria-label={t.scanner.startCamera}
-            className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#198754] text-white shadow-lg transition-transform hover:bg-[#146c43] active:scale-95"
+            className="grid h-[64px] w-[64px] shrink-0 min-[431px]:h-[72px] min-[431px]:w-[72px] place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#198754] text-white shadow-lg transition-transform hover:bg-[#146c43] active:scale-95"
           >
             <ScanLine className="h-8 w-8" />
           </button>
@@ -838,7 +838,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={() => void handleToggleTorch()}
             aria-pressed={torchOn}
-            className={`flex min-h-[48px] min-w-[96px] flex-col items-center justify-center gap-1 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
+            className={`flex min-h-[48px] min-w-0 flex-1 flex-col max-w-[110px] items-center justify-center gap-1 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
               torchOn
                 ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
                 : 'border-[#dcebe2] bg-[#f7fbf8] text-[#3f5c4d] hover:bg-[#e8f5ee]'

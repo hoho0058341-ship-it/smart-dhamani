@@ -253,7 +253,7 @@ export function CropRegionEditor({
           type="button"
           disabled={busy}
           onClick={() => onConfirm(crop)}
-          className="flex min-h-[48px] flex-1 basis-[55%] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:opacity-60"
+          className="flex min-h-[48px] flex-1 basis-[55%] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crop className="h-4 w-4" />}
           <span>{ar ? 'قصّ وإعادة المحاولة' : 'Crop & retry'}</span>
@@ -262,7 +262,7 @@ export function CropRegionEditor({
           type="button"
           disabled={busy}
           onClick={onCancel}
-          className="flex min-h-[48px] items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] font-bold text-[#3f5c4d] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
+          className="flex min-h-[48px] items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] font-bold text-[#3f5c4d] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
         >
           <X className="h-4 w-4" />
           <span>{ar ? 'إلغاء' : 'Cancel'}</span>
@@ -271,7 +271,7 @@ export function CropRegionEditor({
           type="button"
           disabled={busy}
           onClick={onManual}
-          className="flex min-h-[48px] flex-1 basis-[35%] items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[14px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
+          className="flex min-h-[48px] flex-1 basis-[35%] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[14px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
         >
           <PencilLine className="h-4 w-4" />
           <span>{ar ? 'إدخال يدوي' : 'Manual entry'}</span>

@@ -244,19 +244,19 @@ export function DashboardView({
               disabled={syncing}
               aria-label={lang === 'ar' ? 'تحديث' : 'Refresh'}
               title={syncLabel ?? (lang === 'ar' ? 'تحديث' : 'Refresh')}
-              className="flex h-11 items-center gap-1.5 rounded-2xl border border-[#dcebe2] bg-white px-3 text-[12px] font-extrabold text-[#0D5C34] shadow-sm transition-colors hover:bg-[#e8f5ee] disabled:cursor-wait disabled:opacity-70"
+              className="flex h-10 items-center gap-1.5 rounded-2xl border border-[#dcebe2] bg-white px-2.5 min-[431px]:h-11 min-[431px]:px-3 text-[12px] font-extrabold text-[#0D5C34] shadow-sm transition-colors hover:bg-[#e8f5ee] disabled:cursor-wait disabled:opacity-70"
             >
               <RefreshCw className={`h-[18px] w-[18px] ${syncing ? 'animate-spin' : ''}`} />
-              {lang === 'ar' ? 'تحديث' : 'Refresh'}
+              <span className="max-[430px]:hidden">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
             </button>
           )}
           <button
             type="button"
             onClick={onOpenNotifications}
             aria-label={lang === 'ar' ? 'التنبيهات' : 'Notifications'}
-            className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
+            className="relative grid h-10 w-10 shrink-0 min-[431px]:h-11 min-[431px]:w-11 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
           >
-            <span className="icon-bell block"><NotificationsIcon className="h-9 w-9" /></span>
+            <span className="icon-bell block"><NotificationsIcon className="h-8 w-8 min-[431px]:h-9 min-[431px]:w-9" /></span>
             {alertsCount > 0 && (
               <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
             )}
@@ -279,19 +279,19 @@ export function DashboardView({
       </section>
 
       {/* Stat cards */}
-      <section className="grid grid-cols-6 gap-2.5 sm:gap-4" aria-label={lang === 'ar' ? 'إحصائيات الضمانات' : 'Warranty statistics'}>
+      <section className="grid grid-cols-6 gap-2 min-[431px]:gap-2.5 sm:gap-4" aria-label={lang === 'ar' ? 'إحصائيات الضمانات' : 'Warranty statistics'}>
         {statCards.map((card) => (
           <button
             key={card.label}
             type="button"
             onClick={card.onClick}
-            className={`group flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5 ${card.spanClass} ${card.cardClass}`}
+            className={`group flex min-w-0 flex-col items-center gap-0.5 rounded-2xl border px-1 py-3 min-[431px]:gap-1 min-[431px]:px-2 min-[431px]:py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5 ${card.spanClass} ${card.cardClass}`}
           >
             <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1">{card.icon}</span>
             <span className={`text-[30px] font-extrabold leading-none tabular-nums sm:text-[34px] ${card.valueClass}`}>
               {card.value}
             </span>
-            <span className="max-w-full truncate text-[12.5px] font-bold text-[#33523f] sm:text-[13.5px]">
+            <span className="max-w-full text-center text-[11px] font-bold leading-tight min-[431px]:truncate min-[431px]:text-[12.5px] text-[#33523f] sm:text-[13.5px]">
               {card.label}
             </span>
           </button>
@@ -308,11 +308,11 @@ export function DashboardView({
             key={item.title}
             type="button"
             onClick={item.onClick}
-            className={`flex w-full items-center gap-3.5 px-4 py-4 text-start transition-colors hover:bg-[#f4faf6] sm:px-5 ${
+            className={`flex w-full items-center gap-2.5 px-3 py-3 min-[431px]:gap-3.5 min-[431px]:px-4 min-[431px]:py-4 text-start transition-colors hover:bg-[#f4faf6] sm:px-5 ${
               index > 0 ? 'border-t border-[#edf4ef]' : ''
             }`}
           >
-            <span className={`icon-3d grid h-[52px] w-[52px] shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-white/70 to-transparent ${item.iconBg}`}>
+            <span className={`icon-3d grid h-[44px] w-[44px] shrink-0 min-[431px]:h-[52px] min-[431px]:w-[52px] place-items-center rounded-2xl bg-gradient-to-b from-white/70 to-transparent ${item.iconBg}`}>
               {item.icon}
             </span>
             <span className="min-w-0 flex-1">
@@ -333,7 +333,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={onOpenScanner}
-          className="flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition hover:opacity-95 active:scale-[.99]"
+          className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl min-[431px]:min-h-[60px] min-[431px]:gap-3 bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition hover:opacity-95 active:scale-[.99]"
         >
           <span className="icon-3d grid h-11 w-11 place-items-center rounded-xl bg-white/90 p-0.5"><ScanInvoiceIcon className="h-10 w-10" /></span>
           <span>{lang === 'ar' ? 'مسح فاتورة' : 'Scan invoice'}</span>
@@ -342,7 +342,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={onAddNew}
-            className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[#c8dfd1] bg-white px-4 text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
+            className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px]"
           >
             <ScanBarcode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
             <span>{t.nav.add}</span>
@@ -351,7 +351,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={onOpenConsumerQR}
-              className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-2xl border border-[#c8dfd1] bg-white px-4 text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
+              className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
             >
               <QrCode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
               <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>

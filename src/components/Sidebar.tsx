@@ -81,7 +81,7 @@ export function Sidebar({
 
       <aside
         aria-label={t.nav.mainMenu}
-        className={`no-print fixed inset-y-0 start-0 z-40 flex w-[262px] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 start-0 z-40 flex w-[min(262px,86vw)] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0 shadow-2xl' : closedTranslateClass
         }`}
       >

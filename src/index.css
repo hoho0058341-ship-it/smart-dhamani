@@ -179,3 +179,49 @@ button:hover .icon-bell { animation: bellWiggle .45s ease; transform-origin: 50%
     display: block !important;
   }
 }
+
+/* Foldable cover / very narrow phones (~360px and below): every screen and
+   modal stays inside the viewport without changing the wide unfolded layout. */
+@media (max-width: 430px) {
+  html, body { overflow-x: clip; }
+  body { min-width: 0; }
+  main { padding-inline: 10px !important; padding-top: 12px !important; }
+  main > *, section, article, nav, form { min-width: 0; max-width: 100%; }
+  img, video, canvas { max-width: 100%; }
+  input, select, textarea { max-width: 100%; min-width: 0; }
+  main .flex > *, [class~="fixed"][class~="inset-0"] .flex > * { min-width: 0; }
+  main .truncate, [class~="fixed"][class~="inset-0"] .truncate {
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+  }
+  main button, [class~="fixed"][class~="inset-0"] button { overflow-wrap: anywhere; }
+  main button[class~="whitespace-nowrap"]:not([role="tab"]),
+  [class~="fixed"][class~="inset-0"] button[class~="whitespace-nowrap"] { white-space: normal; }
+  [class~="grid-cols-2"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  [class~="grid-cols-3"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+  [class~="grid-cols-5"] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }
+  [class~="grid-cols-6"] { grid-template-columns: repeat(6, minmax(0, 1fr)) !important; }
+  [class~="p-4"] { padding: 12px !important; }
+  [class~="p-5"] { padding: 14px !important; }
+  [class~="px-4"] { padding-inline: 12px !important; }
+  [class~="px-5"] { padding-inline: 14px !important; }
+  [class~="py-4"] { padding-block: 12px !important; }
+  [class~="gap-4"] { gap: 10px !important; }
+  [class~="gap-5"] { gap: 12px !important; }
+  [class*="text-[30px]"], [class*="text-[34px]"] { font-size: 24px !important; }
+  [class*="text-[23px]"], [class*="text-[21px]"] { font-size: 18px !important; }
+  [class*="text-[18px]"] { font-size: 16px !important; }
+  [class*="text-[17"] { font-size: 15px !important; }
+  [class*="text-[16"] { font-size: 14.5px !important; }
+  [class*="text-[15px]"] { font-size: 14px !important; }
+  /* Modals: fit the cover screen, scroll inside instead of clipping. */
+  [class~="fixed"][class~="inset-0"] { padding: 10px !important; }
+  [class~="fixed"][class~="inset-0"] > div {
+    max-width: 100% !important; max-height: calc(100dvh - 20px); overflow-y: auto;
+  }
+  [class~="fixed"][class~="inset-0"] [class~="p-6"] { padding: 16px !important; }
+}
+@media (max-width: 380px) {
+  main { padding-inline: 8px !important; }
+  [class~="p-4"] { padding: 10px !important; }
+  [class~="px-4"] { padding-inline: 10px !important; }
+}

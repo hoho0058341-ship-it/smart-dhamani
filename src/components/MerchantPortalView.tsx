@@ -283,7 +283,7 @@ export function MerchantPortalView({
       {/* Business Portal Sidebar */}
       <aside
         aria-label={t.merchant.portalTitle}
-        className={`fixed inset-y-0 start-0 z-40 flex w-[264px] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`fixed inset-y-0 start-0 z-40 flex w-[min(264px,86vw)] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
           mobileMenuOpen ? 'translate-x-0 shadow-2xl' : closedTranslate
         }`}
       >
@@ -435,7 +435,7 @@ export function MerchantPortalView({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1260px] flex-1 space-y-5 px-4 py-5 pb-12 sm:px-6 lg:px-8 lg:py-6">
+        <main className="mx-auto w-full max-w-[1260px] flex-1 space-y-4 px-3 py-4 pb-12 min-[431px]:space-y-5 min-[431px]:px-4 min-[431px]:py-5 sm:px-6 lg:px-8 lg:py-6">
           {activeSection === 'overview' && (
             <div className="space-y-5">
               {/* Verified Merchant Badge Banner */}

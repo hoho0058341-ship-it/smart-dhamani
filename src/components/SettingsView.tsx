@@ -206,7 +206,7 @@ export function SettingsView({
                 setLang('ar');
                 onNotify('تم تغيير اللغة إلى العربية');
               }}
-              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold transition-all ${
+              className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] min-[431px]:min-h-[52px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-sm font-extrabold transition-all ${
                 lang === 'ar'
                   ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
                   : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'
@@ -222,7 +222,7 @@ export function SettingsView({
                 setLang('en');
                 onNotify('Language switched to English');
               }}
-              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 px-4 text-sm font-extrabold transition-all ${
+              className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] min-[431px]:min-h-[52px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-sm font-extrabold transition-all ${
                 lang === 'en'
                   ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
                   : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'

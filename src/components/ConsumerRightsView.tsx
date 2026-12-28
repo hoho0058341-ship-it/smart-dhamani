@@ -159,7 +159,7 @@ export function ConsumerRightsView({
             <h2 className="text-[19px] font-bold text-[#0f5132]">{t.rights.title}</h2>
             <p className="mt-1 text-[13px] text-[#3f5c4d]">{t.rights.subtitle}</p>
           </div>
-          <div className="relative w-full md:w-[290px]">
+          <div className="relative w-full min-w-0 md:w-[290px]">
             <Search className="pointer-events-none absolute top-1/2 start-3.5 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
             <input
               type="search"
@@ -189,7 +189,7 @@ export function ConsumerRightsView({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setOpenId(isOpen ? '' : item.id)}
-                className="flex min-h-[68px] w-full items-center justify-between gap-4 px-5 py-4 text-start transition-colors hover:bg-[#f7fbf8]"
+                className="flex min-h-[60px] w-full items-center justify-between gap-2.5 px-3.5 py-3.5 min-[431px]:min-h-[68px] min-[431px]:gap-4 min-[431px]:px-5 min-[431px]:py-4 text-start transition-colors hover:bg-[#f7fbf8]"
               >
                 <div className="flex items-start gap-3.5">
                   <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">

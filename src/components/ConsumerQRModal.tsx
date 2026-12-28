@@ -154,10 +154,10 @@ export function ConsumerQRModal({
               <img
                 src={qrUrl}
                 alt={isEn ? 'Personal Warranty QR Code' : 'رمز QR الشخصي للضمانات'}
-                className="h-[210px] w-[210px] rounded-xl bg-white p-1"
+                className="h-[min(210px,62vw)] w-[min(210px,62vw)] rounded-xl bg-white p-1"
               />
             ) : (
-              <div className="grid h-[210px] w-[210px] place-items-center rounded-xl bg-white text-[#5d786a]">
+              <div className="grid h-[min(210px,62vw)] w-[min(210px,62vw)] place-items-center rounded-xl bg-white text-[#5d786a]">
                 <QrCode className="h-10 w-10 opacity-40" />
               </div>
             )}

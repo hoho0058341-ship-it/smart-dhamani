@@ -28,7 +28,7 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
     <section className="dhamani-card border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:px-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <CloudSyncIcon className="h-12 w-12 shrink-0" />
+          <CloudSyncIcon className="h-10 w-10 shrink-0 min-[431px]:h-12 min-[431px]:w-12" />
           <div className="min-w-0">
             <h2 className="text-[14px] font-extrabold text-[#0f5132]">
               {isEn ? 'Cloud sync' : 'المزامنة السحابية'}
@@ -76,7 +76,7 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
           type="button"
           onClick={onSyncNow}
           disabled={syncing}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl bg-[#198754] px-4 text-[13px] font-extrabold text-white transition hover:bg-[#146c43] disabled:cursor-wait disabled:opacity-70"
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 min-[431px]:flex-initial text-[13px] font-extrabold text-white transition hover:bg-[#146c43] disabled:cursor-wait disabled:opacity-70"
         >
           {syncing ? (
             <Loader2 className="h-4 w-4 animate-spin" />

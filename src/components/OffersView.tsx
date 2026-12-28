@@ -65,7 +65,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
             </div>
           </div>
 
-          <div className="relative min-w-[220px]">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
             <input
               type="search"

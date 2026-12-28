@@ -485,7 +485,7 @@ export function WarrantyFormView({
           </div>
         </div>
 
-        <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-[#e8f2ec] pt-5">
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-2.5 border-t border-[#e8f2ec] pt-5">
           <button
             type="button"
             onClick={onCancel}

@@ -62,7 +62,7 @@ export function ClaimsView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setStatusFilter(tab.id)}
-                className={`flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[12px] font-semibold transition-colors ${
+                className={`flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] min-[431px]:min-h-[40px] min-[431px]:gap-1.5 min-[431px]:px-3.5 min-[431px]:text-[12px] font-semibold transition-colors ${
                   active
                     ? 'bg-white text-[#0f5132] shadow-xs'
                     : 'text-[#3f5c4d] hover:text-[#0f5132]'
@@ -78,7 +78,7 @@ export function ClaimsView({
         <button
           type="button"
           onClick={onCreateNewClaim}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-4 sm:w-auto text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
         >
           <FilePlus2 className="h-4 w-4" />
           <span>{t.claims.newClaim}</span>
@@ -186,7 +186,7 @@ export function ClaimsView({
                     type="button"
                     onClick={() => onCopyComplaintForClaim(claim)}
                     title={t.ministry.copyReport}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
                     <Copy className="h-3.5 w-3.5 text-[#198754]" />
                     <span>{isEn ? 'Report 1900' : 'شكوى 1900'}</span>
@@ -195,7 +195,7 @@ export function ClaimsView({
                   <button
                     type="button"
                     onClick={() => onShareOrPrintClaim(claim)}
-                    className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>{isEn ? 'Print / Share' : 'تصدير / طباعة'}</span>

@@ -519,7 +519,7 @@ export function AuthPortalScreen({
 
         {/* Auth Card */}
         <section className="relative z-20 -mt-8 px-4 pb-10 sm:px-6 lg:mt-0 lg:px-0 lg:pb-0">
-          <div className="mx-auto w-full max-w-[490px] rounded-[24px] border border-[#dcebe2] bg-white p-5 shadow-[0_14px_40px_rgba(15,81,50,0.08)] sm:p-7">
+          <div className="mx-auto w-full max-w-[490px] rounded-[24px] border border-[#dcebe2] bg-white p-4 min-[431px]:p-5 shadow-[0_14px_40px_rgba(15,81,50,0.08)] sm:p-7">
             <div className="mb-5">
               <h2 className="text-[20px] font-extrabold text-[#0f5132]">
                 {mode === 'login' ? t.auth.loginMode : t.auth.registerMode}

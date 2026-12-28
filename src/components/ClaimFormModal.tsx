@@ -141,13 +141,13 @@ export function ClaimFormModal({
                 <span className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
                   {isEn ? 'Claim Type' : 'نوع المطالبة'}
                 </span>
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-3 gap-1.5 min-[431px]:gap-2">
                   {(Object.keys(CLAIM_TYPE_LABELS) as ClaimTypeKey[]).map((key) => (
                     <button
                       key={key}
                       type="button"
                       onClick={() => setType(key)}
-                      className={`min-h-[44px] whitespace-nowrap rounded-xl border px-2 text-[12px] font-semibold transition-colors ${
+                      className={`min-h-[44px] rounded-xl border px-1 text-[11px] leading-tight min-[431px]:px-2 min-[431px]:text-[12px] font-semibold transition-colors ${
                         type === key
                           ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
                           : 'border-[#dcebe2] bg-white text-[#3f5c4d] hover:bg-[#f4faf6]'
