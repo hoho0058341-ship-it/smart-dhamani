@@ -25,6 +25,9 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
   const { t, formatDate, lang } = useLanguage();
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
+  const [waOpening, setWaOpening] = useState(false);
+
+  useEffect(() => { setWaOpening(false); }, [isOpen, transferRecord?.code]);
 
   useEffect(() => {
     if (!isOpen || !warranty || !transferRecord) {
@@ -99,10 +102,10 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
           </button>
         </div>
 
-        <div className="space-y-4 p-5 text-center">
+        <div className="max-h-[calc(100dvh-7rem)] space-y-3 overflow-y-auto p-4 text-center">
           <p className="text-xs leading-relaxed text-[#3f5c4d]">{t.transfer.modalSubtitle}</p>
 
-          <div className="mx-auto flex h-56 w-56 items-center justify-center rounded-2xl border-2 border-[#dcebe2] bg-[#f7fbf8] p-3">
+          <div className="mx-auto flex h-40 w-40 items-center justify-center rounded-2xl border-2 border-[#dcebe2] bg-[#f7fbf8] p-2">
             {qrDataUrl ? (
               <img src={qrDataUrl} alt={transferRecord.code} className="h-full w-full rounded-xl object-contain" />
             ) : (
@@ -113,7 +116,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
           <div className="rounded-2xl border border-[#dcebe2] bg-[#f4faf6] p-3">
             <span className="block text-[11px] font-bold text-[#5d786a]">{t.transfer.codeLabel}</span>
             <div className="mt-1 flex items-center justify-center gap-2">
-              <span dir="ltr" className="font-mono text-base font-extrabold tracking-wide text-[#0f5132]">
+              <span dir="ltr" className="whitespace-nowrap font-mono text-[13px] font-extrabold tracking-tight text-[#0f5132] sm:text-sm">
                 {transferRecord.code}
               </span>
               <button
@@ -130,27 +133,39 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             </p>
           </div>
 
-          <div className="flex items-start gap-2 rounded-xl border border-[#c2dccd] bg-[#e8f5ee]/60 p-3 text-start text-xs text-[#0f5132]">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
-            <div>
-              <span className="font-bold">{t.transfer.originalFp}: </span>
-              <span dir="ltr" className="break-all font-mono text-[11px]">
+          <details className="rounded-xl border border-[#c2dccd] bg-[#e8f5ee]/60 px-3 py-2 text-start text-xs text-[#0f5132]">
+            <summary className="flex cursor-pointer items-center gap-2 font-bold">
+              <ShieldCheck className="h-4 w-4 shrink-0" />
+              <span>{t.transfer.originalFp}</span>
+              <span dir="ltr" className="min-w-0 flex-1 truncate font-mono text-[11px] font-normal">
                 {transferRecord.originalInvoiceFingerprint || warranty.invoice}
               </span>
-            </div>
-          </div>
+            </summary>
+            <p dir="ltr" className="mt-1 break-all font-mono text-[11px]">
+              {transferRecord.originalInvoiceFingerprint || warranty.invoice}
+            </p>
+          </details>
 
           <p className="text-[11px] leading-relaxed text-[#5d786a]">{t.transfer.scanHint}</p>
 
-          <a
-            href={buildWhatsAppTransferUrl(warranty.product, buildTransferAcceptUrl(transferRecord.code), lang)}
-            target="_blank"
-            rel="noreferrer"
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95"
+          <button
+            type="button"
+            disabled={waOpening}
+            onClick={() => {
+              if (waOpening) return;
+              setWaOpening(true);
+              window.open(
+                buildWhatsAppTransferUrl(warranty.product, buildTransferAcceptUrl(transferRecord.code), lang),
+                '_blank',
+                'noopener,noreferrer',
+              );
+              setTimeout(() => setWaOpening(false), 3000);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
           >
             <MessageCircle className="h-4 w-4" />
             <span>{lang === 'ar' ? 'تحويل عبر واتساب + QR' : 'Transfer via WhatsApp + QR'}</span>
-          </a>
+          </button>
 
           <div className="flex items-center justify-center gap-2 pt-1">
             <button
