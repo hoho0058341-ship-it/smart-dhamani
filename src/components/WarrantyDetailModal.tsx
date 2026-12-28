@@ -821,7 +821,7 @@ export function WarrantyDetailModal({
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#dcebe2] bg-[#f7fbf8] px-5 py-3.5">
-          {!isWarrantyLocked(warranty) && (<button
+          {(<button
             type="button"
             onClick={() => onRequestDelete(warranty)}
             className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-semibold text-[#c84b4b] hover:border-[#f5d0d0] hover:bg-[#fceeee]"

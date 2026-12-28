@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
 
@@ -9,6 +9,8 @@ interface ConfirmModalProps {
   confirmLabel?: string;
   cancelLabel?: string;
   tone?: 'danger' | 'primary';
+  /** Strict confirmation: user must type this word to enable confirm. */
+  requireTypedWord?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -20,6 +22,7 @@ export function ConfirmModal({
   confirmLabel,
   cancelLabel,
   tone = 'danger',
+  requireTypedWord,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
@@ -27,6 +30,10 @@ export function ConfirmModal({
   const isEn = lang === 'en';
   const resolvedConfirm = confirmLabel ?? (isEn ? 'Confirm' : 'تأكيد الحذف');
   const resolvedCancel = cancelLabel ?? (isEn ? 'Cancel' : 'إلغاء');
+
+  const [typed, setTyped] = useState('');
+  useEffect(() => { if (open) setTyped(''); }, [open]);
+  const typedOk = !requireTypedWord || typed.trim() === requireTypedWord;
 
   useEffect(() => {
     if (!open) return;
@@ -86,6 +93,20 @@ export function ConfirmModal({
           </button>
         </div>
 
+        {requireTypedWord && (
+          <div className="px-5 pb-1">
+            <label className="block text-[12.5px] font-bold text-[#7a1f1f]">
+              {isEn ? `To confirm this permanent deletion, type ${requireTypedWord}:` : `لتأكيد هذا الحذف النهائي اكتب: ${requireTypedWord}`}
+              <input
+                type="text"
+                value={typed}
+                onChange={(e) => setTyped(e.target.value)}
+                autoComplete="off"
+                className="mt-1.5 min-h-[44px] w-full rounded-xl border border-[#e5b4b4] bg-[#fff7f7] px-3 text-[14px] font-bold text-[#7a1f1f] outline-none focus:border-[#c84b4b]"
+              />
+            </label>
+          </div>
+        )}
         <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#dcebe2] bg-[#f7fbf8] px-5 py-3.5">
           <button
             type="button"
@@ -96,8 +117,9 @@ export function ConfirmModal({
           </button>
           <button
             type="button"
+            disabled={!typedOk}
             onClick={onConfirm}
-            className={`min-h-[44px] rounded-xl px-5 text-[13px] font-semibold text-white transition-colors ${
+            className={`min-h-[44px] rounded-xl px-5 text-[13px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               tone === 'danger'
                 ? 'bg-[#c84b4b] hover:bg-[#a93b3b]'
                 : 'bg-[#198754] hover:bg-[#146c43]'

@@ -1958,12 +1958,11 @@ export default function App() {
     if (!confirmAction) return;
 
     if (confirmAction.kind === 'delete_warranty') {
-      const target = warranties.find((w) => w.id === confirmAction.id);
-      if (target && isWarrantyLocked(target)) {
-        showToast(isEn ? 'Verified/transferred warranty cannot be deleted.' : 'لا يمكن حذف الضمان الموثّق أو المنقول.', 'error');
-        setConfirmAction(null);
-        return;
-      }
+      // Owner may delete their own invoice/warranty even while active or
+      // locked (verified/transferred/store-issued), after the strict
+      // typed confirmation. Editing locked core data stays locked; only
+      // the account owner can delete, and Firestore rules already limit
+      // delete to the owner.
       setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
       void deleteReceiptFromDB(confirmAction.id);
       setWarranties((prev) => prev.filter((w) => w.id !== confirmAction.id));
@@ -1991,15 +1990,20 @@ export default function App() {
   const confirmDialogConfig = useMemo(() => {
     if (!confirmAction) return null;
     switch (confirmAction.kind) {
-      case 'delete_warranty':
+      case 'delete_warranty': {
+        const target = warranties.find((w) => w.id === confirmAction.id);
+        const locked = target ? isWarrantyLocked(target) : false;
+        const active = target ? getWarrantyStatus(target, profile.warningThresholdDays || 30).key !== 'expired' : false;
         return {
-          title: isEn ? 'Confirm Warranty Deletion' : 'تأكيد حذف الضمان',
+          title: isEn ? 'Delete invoice / warranty permanently?' : 'حذف الفاتورة / الضمان نهائياً؟',
           description: isEn
-            ? `Are you sure you want to permanently delete "${confirmAction.label}" and its attached receipt? This cannot be undone.`
-            : `هل أنت متأكد من حذف ضمان «${confirmAction.label}» والفاتورة المرفقة به نهائياً؟ لا يمكن التراجع عن هذا الإجراء.`,
-          confirmLabel: isEn ? 'Delete Warranty' : 'حذف الضمان',
+            ? `You are about to permanently delete "${confirmAction.label}"${active ? ' while it is still active' : ''}${locked ? ' (verified/transferred/store-issued and locked against editing)' : ''} and its attached receipt. This is final, cannot be undone, and will also delete it from your cloud account when you press sync. Only you, the account owner, can do this.`
+            : `ستحذف «${confirmAction.label}»${active ? ' وهو ما زال سارياً' : ''}${locked ? ' (موثّق/منقول/صادر من متجر ومقفل ضد التعديل)' : ''} والفاتورة المرفقة به نهائياً. الحذف نهائي ولا يمكن التراجع عنه، وسيُحذف من حسابك السحابي عند ضغطك المزامنة. الحذف بيدك أنت صاحب الحساب فقط.`,
+          confirmLabel: isEn ? 'Delete permanently' : 'حذف نهائي',
           tone: 'danger' as const,
+          requireTypedWord: isEn ? 'DELETE' : 'حذف',
         };
+      }
       case 'delete_claim':
         return {
           title: isEn ? 'Confirm Claim Deletion' : 'تأكيد حذف المطالبة',
@@ -2019,7 +2023,7 @@ export default function App() {
           tone: 'danger' as const,
         };
     }
-  }, [confirmAction, isEn]);
+  }, [confirmAction, isEn, warranties, profile.warningThresholdDays]);
 
   const handleFilterFromDashboard = (status: 'active' | 'warning' | 'expired' | 'transferred') => {
     setStatusFilter(status);
@@ -2658,6 +2662,7 @@ export default function App() {
             description={confirmDialogConfig?.description ?? ''}
             confirmLabel={confirmDialogConfig?.confirmLabel}
             tone={confirmDialogConfig?.tone}
+        requireTypedWord={confirmDialogConfig && 'requireTypedWord' in confirmDialogConfig ? confirmDialogConfig.requireTypedWord : undefined}
             onConfirm={executeConfirmedAction}
             onCancel={() => setConfirmAction(null)}
           />
@@ -3012,6 +3017,7 @@ export default function App() {
         description={confirmDialogConfig?.description ?? ''}
         confirmLabel={confirmDialogConfig?.confirmLabel}
         tone={confirmDialogConfig?.tone}
+        requireTypedWord={confirmDialogConfig && 'requireTypedWord' in confirmDialogConfig ? confirmDialogConfig.requireTypedWord : undefined}
         onConfirm={executeConfirmedAction}
         onCancel={() => setConfirmAction(null)}
       />

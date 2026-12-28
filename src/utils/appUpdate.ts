@@ -1,6 +1,6 @@
 // In-app update check. Bump APP_VERSION together with public/version.json
 // and the service-worker cache name on every release.
-export const APP_VERSION = 46;
+export const APP_VERSION = 47;
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
 export const APK_DOWNLOAD_URL =
