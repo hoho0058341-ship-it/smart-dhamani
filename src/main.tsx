@@ -3,20 +3,60 @@ import App from './App.tsx';
 import { LanguageProvider } from './i18n.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
+import { ARABIC_DIGITS_RE, toEnglishDigits } from './utils/englishDigits';
 
-// All numerals in the app are English digits (0-9): convert Arabic-Indic
-// digits as they are typed/pasted into any field, without changing values.
+// All numerals in the app are English digits (1234567890): convert
+// Arabic-Indic digits as they are typed/pasted into any field (never in
+// password fields, where digits are part of the secret), and convert any
+// Arabic-Indic digits that arrive in displayed text, placeholders or
+// pre-filled field values from stored data.
 document.addEventListener('input', (event) => {
   const el = event.target as HTMLInputElement | HTMLTextAreaElement | null;
   if (!el || !('value' in el) || typeof el.value !== 'string') return;
-  if (!/[\u0660-\u0669\u06f0-\u06f9]/.test(el.value)) return;
-  const converted = el.value
-    .replace(/[\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) - 0x0660))
-    .replace(/[\u06f0-\u06f9]/g, (c) => String(c.charCodeAt(0) - 0x06f0));
+  if (el instanceof HTMLInputElement && el.type === 'password') return;
+  if (!ARABIC_DIGITS_RE.test(el.value)) return;
+  const converted = toEnglishDigits(el.value);
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, converted);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }, true);
+
+function convertDisplayedDigits(root: Node) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node: Node | null;
+  while ((node = walker.nextNode())) {
+    const text = node.nodeValue || '';
+    if (ARABIC_DIGITS_RE.test(text)) node.nodeValue = toEnglishDigits(text);
+  }
+  if (root instanceof Element) {
+    const els = [root, ...root.querySelectorAll('[placeholder],[title],[aria-label]')];
+    for (const el of els) {
+      for (const attr of ['placeholder', 'title', 'aria-label']) {
+        const v = el.getAttribute?.(attr);
+        if (v && ARABIC_DIGITS_RE.test(v)) el.setAttribute(attr, toEnglishDigits(v));
+      }
+    }
+    root.querySelectorAll('input,textarea').forEach((el) => {
+      const field = el as HTMLInputElement | HTMLTextAreaElement;
+      if (field instanceof HTMLInputElement && field.type === 'password') return;
+      if (typeof field.value === 'string' && ARABIC_DIGITS_RE.test(field.value)) {
+        const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(field, toEnglishDigits(field.value));
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    });
+  }
+}
+
+const digitsObserver = new MutationObserver((mutations) => {
+  for (const m of mutations) {
+    if (m.type === 'characterData' && m.target.nodeValue && ARABIC_DIGITS_RE.test(m.target.nodeValue)) {
+      m.target.nodeValue = toEnglishDigits(m.target.nodeValue);
+    }
+    m.addedNodes.forEach((n) => convertDisplayedDigits(n));
+  }
+});
+digitsObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
 createRoot(document.getElementById('root')!).render(
   <ErrorBoundary>

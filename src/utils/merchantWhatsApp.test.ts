@@ -6,20 +6,19 @@ import {
 } from './merchantWhatsApp';
 
 const share = {
-  product: 'شاشة تجريبية 55',
-  store: 'منشأة تجريبية — للتصميم فقط',
-  invoice: 'DEMO-1001',
+  product: 'شاشة 55 بوصة',
+  store: 'متجر النور',
+  invoice: 'INV-1001',
   purchaseDate: '2026-12-01',
   expiryDate: '2028-12-01',
   statusLabel: 'سارية',
-  isDemo: true,
 };
 
-test('whatsapp warranty message has basic facts and demo sample note', () => {
+test('whatsapp warranty message has basic facts', () => {
   const text = buildMerchantWarrantyWhatsAppText(share);
-  assert.match(text, /بيانات عينة تجريبية/);
-  assert.match(text, /المنتج: شاشة تجريبية 55/);
-  assert.match(text, /رقم الفاتورة: DEMO-1001/);
+  assert.match(text, /المنشأة: متجر النور/);
+  assert.match(text, /المنتج: شاشة 55 بوصة/);
+  assert.match(text, /رقم الفاتورة: INV-1001/);
   assert.match(text, /ينتهي الضمان: 2028-12-01/);
   assert.match(text, /الحالة: سارية/);
   assert.doesNotMatch(text, /https?:\/\//);
@@ -37,7 +36,6 @@ test('whatsapp url is wa.me with encoded text', () => {
 test('accept link included only when a real https link is passed', () => {
   const withLink = buildMerchantWarrantyWhatsAppText({
     ...share,
-    isDemo: false,
     acceptUrl: 'https://example.com/accept',
   });
   assert.match(withLink, /للقبول والحفظ في حسابك:.*https:\/\/example\.com\/accept/);
@@ -49,11 +47,3 @@ test('accept link included only when a real https link is passed', () => {
   assert.doesNotMatch(unsafe, /javascript:/);
 });
 
-test('demo message never carries an accept link, even if one is passed', () => {
-  const text = buildMerchantWarrantyWhatsAppText({
-    ...share,
-    acceptUrl: 'https://example.com/accept',
-  });
-  assert.doesNotMatch(text, /https?:\/\//);
-  assert.match(text, /رابط القبول والحفظ يعمل من حساب المنشأة الحقيقي فقط/);
-});

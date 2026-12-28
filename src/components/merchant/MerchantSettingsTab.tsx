@@ -53,7 +53,7 @@ export function MerchantSettingsTab({
   const [merchantName, setMerchantName] = useState(
     session.merchantName || (isEn ? 'My business' : 'منشأتي')
   );
-  const [merchantCR, setMerchantCR] = useState(session.merchantCR || '4031000000');
+  const [merchantCR, setMerchantCR] = useState(session.merchantCR || '');
   const [vatNumber, setVatNumber] = useState(settings.vatNumber);
   const [logoTagline, setLogoTagline] = useState(settings.logoTagline);
   const [supportPhone, setSupportPhone] = useState(settings.supportPhone || session.phone || '');
@@ -79,12 +79,12 @@ export function MerchantSettingsTab({
 
   const handleSave = (e: FormEvent) => {
     e.preventDefault();
-    if (!merchantName.trim()) return;
+    if (!merchantName.trim()) { onNotify(isEn ? 'Enter the business name first, then save.' : 'أدخل اسم المنشأة أولاً ثم احفظ.'); return; }
 
     onSaveSession({
       ...session,
       merchantName: merchantName.trim(),
-      merchantCR: merchantCR.trim() || '4031000000',
+      merchantCR: merchantCR.trim(),
       city: city.trim() || undefined,
       phone: normalizeSaudiPhone(supportPhone) || supportPhone.trim(),
       email: supportEmail.trim() || undefined,
@@ -92,11 +92,11 @@ export function MerchantSettingsTab({
 
     onSaveSettings({
       defaultWarrantyMonths: Math.max(1, Number(defaultWarrantyMonths) || 24),
-      autoReturnWindowDays: Math.max(0, Number(autoReturnWindowDays) || 7),
+      autoReturnWindowDays: Math.max(0, autoReturnWindowDays.trim() === '' ? 7 : Number(autoReturnWindowDays) || 0),
       autoNotifyExpiringDays: Math.max(1, Number(autoNotifyExpiringDays) || 30),
       autoNotifyOnIssue,
       vatNumber: vatNumber.trim(),
-      invoicePrefix: invoicePrefix.trim() || 'INV-2026-',
+      invoicePrefix: invoicePrefix.trim() || 'INV-',
       receiptFooterNote: receiptFooterNote.trim(),
       supportEmail: supportEmail.trim(),
       supportPhone: normalizeSaudiPhone(supportPhone) || supportPhone.trim(),

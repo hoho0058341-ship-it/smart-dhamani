@@ -52,8 +52,6 @@ import { MerchantSettingsTab } from './merchant/MerchantSettingsTab';
 import { AppUpdateMenuItem } from './AppUpdateMenuItem';
 
 interface MerchantPortalViewProps {
-  /** Demo business: sample data only; badges/exit labels say so plainly. */
-  isDemo?: boolean;
   session: PortalSession;
   warranties: Warranty[];
   claims: Claim[];
@@ -99,7 +97,6 @@ const CLAIM_ACTION_STATUSES: ClaimStatusKey[] = [
 ];
 
 export function MerchantPortalView({
-  isDemo = false,
   session,
   warranties,
   claims,
@@ -161,7 +158,7 @@ export function MerchantPortalView({
 
   const merchantName =
     session.merchantName || (isEn ? 'My business' : 'منشأتي');
-  const merchantCR = session.merchantCR || '4031000000';
+  const merchantCR = session.merchantCR || '';
 
   const merchantWarranties = useMemo(
     () =>
@@ -332,7 +329,7 @@ export function MerchantPortalView({
                 <p className="truncate text-[15px] font-extrabold text-[#0f5132]">{t.brandName}</p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10px] font-bold text-[#198754]">
                   <StoreIcon className="h-4 w-4" />
-                  <span>{isDemo ? (isEn ? 'Demo business' : 'منشأة تجريبية') : t.header.roleMerchant}</span>
+                  <span>{t.header.roleMerchant}</span>
                 </span>
               </div>
             </div>
@@ -340,7 +337,7 @@ export function MerchantPortalView({
               {merchantName}
             </p>
             <p className="font-mono text-[10.5px] text-[#5d786a]" dir="ltr">
-              CR: {merchantCR}
+              CR: {merchantCR || '—'}
             </p>
           </div>
         </div>
@@ -390,7 +387,7 @@ export function MerchantPortalView({
             className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
           >
             <User className="h-4 w-4 text-[#198754]" />
-            <span>{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
+            <span>{t.merchant.switchToConsumer}</span>
           </button>
           <button
             type="button"
@@ -398,7 +395,7 @@ export function MerchantPortalView({
             className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white transition-colors hover:bg-white/20"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>{isDemo ? (isEn ? 'Exit demo' : 'خروج من التجريبي') : t.merchant.logout}</span>
+            <span>{t.merchant.logout}</span>
           </button>
         </div>
       </aside>
@@ -440,7 +437,7 @@ export function MerchantPortalView({
                   </h1>
                   <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f5132] min-[1100px]:inline-flex">
                     <BadgeCheck className="h-3.5 w-3.5 text-[#198754]" />
-                    <span>{isDemo ? (isEn ? 'Demo — not verified' : 'تجريبي — غير موثّق') : t.merchant.verifiedBadge}</span>
+                    <span>{t.merchant.verifiedBadge}</span>
                   </span>
                 </div>
                 <p className="hidden truncate text-[11.5px] text-[#bfe3d0] min-[1100px]:block">
@@ -474,7 +471,7 @@ export function MerchantPortalView({
                 className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
               >
                 <User className="h-4 w-4 text-[#198754]" />
-                <span className="hidden whitespace-nowrap min-[900px]:inline">{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
+                <span className="hidden whitespace-nowrap min-[900px]:inline">{t.merchant.switchToConsumer}</span>
               </button>
             </div>
           </div>
@@ -507,9 +504,9 @@ export function MerchantPortalView({
                   {isEn ? 'Last updated: today' : 'آخر تحديث: اليوم'}
                 </p>
               </section>
-              {(!settings.city || !settings.address || !settings.vatNumber) && (
+              {(!session.merchantName || !merchantCR || !settings.city || !settings.address || !settings.vatNumber) && (
                 <button type="button" onClick={() => setActiveSection('settings')} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8c38e] bg-[#fffaf2] px-4 py-3 text-start text-[13px] font-bold text-[#7a4a12]">
-                  <span>{isEn ? 'Complete your business details (city, address, VAT) so they appear on issued warranties.' : 'أكمل بيانات منشأتك (المدينة، العنوان، الرقم الضريبي) لتظهر على الضمانات الصادرة.'}</span>
+                  <span>{isEn ? 'Complete your business details (city, address, VAT) so they appear on issued warranties.' : 'أكمل بيانات منشأتك الحقيقية (الاسم، السجل التجاري، المدينة، العنوان، الرقم الضريبي) لتظهر على الضمانات الصادرة.'}</span>
                   <span className="rounded-lg bg-[#a5560e] px-3 py-1.5 text-white">{isEn ? 'Set up now' : 'إعداد سريع'}</span>
                 </button>
               )}
@@ -521,10 +518,10 @@ export function MerchantPortalView({
                   </span>
                   <div>
                     <p className="text-[14px] font-extrabold text-[#0f5132]">
-                      {isDemo ? (isEn ? 'Demo business — sample data for design' : 'منشأة تجريبية — بيانات عينة للتصميم') : t.merchant.verifiedBadge}
+                      {t.merchant.verifiedBadge}
                     </p>
                     <p className="text-[12px] text-[#3f5c4d]">
-                      {merchantName} · CR: {merchantCR}
+                      {merchantName} · CR: {merchantCR || '—'}
                     </p>
                   </div>
                 </div>
@@ -748,7 +745,6 @@ export function MerchantPortalView({
 
           {activeSection === 'warranties' && (
             <MerchantWarrantiesTab
-              isDemo={isDemo}
               merchantName={merchantName}
               session={session}
               warranties={merchantWarranties}

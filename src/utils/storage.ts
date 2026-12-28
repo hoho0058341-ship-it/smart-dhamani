@@ -294,7 +294,7 @@ async function pbkdf2(secret: string, salt: Uint8Array, iterations: number): Pro
   return new Uint8Array(bits);
 }
 
-/** Salted PBKDF2 (local-only demo auth; real multi-user auth needs a backend). */
+/** Salted PBKDF2 for legacy local portal hashes; real auth is Firebase. */
 export async function hashPortalSecret(secret: string): Promise<string> {
   const normalized = secret.trim();
   if (!normalized) return '';

@@ -47,7 +47,6 @@ import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
 import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
 
 interface MerchantWarrantiesTabProps {
-  isDemo?: boolean;
   merchantName: string;
   session: PortalSession;
   warranties: Warranty[];
@@ -71,7 +70,6 @@ const CATEGORIES: WarrantyCategory[] = [
 ];
 
 export function MerchantWarrantiesTab({
-  isDemo = false,
   merchantName,
   session,
   warranties,
@@ -139,7 +137,6 @@ export function MerchantWarrantiesTab({
         purchaseDate: formatDate(w.purchase),
         expiryDate: formatDate(st.endDate),
         statusLabel: formatWarrantyStatus(st.key),
-        isDemo,
       },
       isEn ? 'en' : 'ar'
     );

@@ -95,7 +95,7 @@ function bytesToShortHex(bytes: Uint8Array, maxBytes = 6): string {
 }
 
 /**
- * Encodes a ZATCA Phase 1/2 TLV Base64 payload (useful for unit tests and local demo QR generation).
+ * Encodes a ZATCA Phase 1/2 TLV Base64 payload (useful for unit tests and QR generation).
  */
 export function encodeZatcaTLV(fields: Array<{ tag: number; value: string | Uint8Array }>): string {
   const encoder = new TextEncoder();

@@ -81,13 +81,6 @@ import { deleteUser, onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
 import { parseTransferCodeFromUrl, parseIssuedClaimFromUrl, parseIssuedCodeFromUrl } from './utils/transferLink';
 import {
-  DEMO_MERCHANT_NAME,
-  loadDemoMerchantState,
-  resetDemoMerchantState,
-  saveDemoMerchantState,
-  type DemoMerchantState,
-} from './utils/demoMerchant';
-import {
   loadUserData,
   loadUserProfile,
   notifyInvoiceAccepted,
@@ -292,12 +285,8 @@ export default function App() {
   const [merchantSettings, setMerchantSettings] = useState<MerchantSettings>(() =>
     loadMerchantSettings()
   );
-  // Isolated demo business for design work: separate state + storage key,
-  // no Firebase/Firestore, and the real session below is never touched.
-  const [demoMerchant, setDemoMerchant] = useState<DemoMerchantState | null>(null);
-  useEffect(() => {
-    if (demoMerchant) saveDemoMerchantState(demoMerchant);
-  }, [demoMerchant]);
+  // Real business only: purge any legacy demo-merchant sample data.
+  useEffect(() => { try { localStorage.removeItem('smart-dhamani-demo-merchant-v1'); } catch { /* ignore */ } }, []);
   const [portalAuthOpen, setPortalAuthOpen] = useState(false);
   const [portalAuthInitialRole, setPortalAuthInitialRole] = useState<PortalRole>('merchant');
   const [showFullAuth, setShowFullAuth] = useState(false);
@@ -2039,23 +2028,6 @@ export default function App() {
     setActiveView('warranties');
   };
 
-  const handleEnterDemoMerchant = useCallback(() => {
-    setPortalAuthOpen(false);
-    setDemoMerchant(loadDemoMerchantState());
-    showToast(
-      isEn
-        ? 'Demo business opened: sample data only, fully isolated from your real account.'
-        : 'فتحت المنشأة التجريبية: بيانات عينة فقط، معزولة تماماً عن حسابك الحقيقي.'
-    );
-  }, [isEn, showToast]);
-
-  const handleExitDemoMerchant = useCallback(() => {
-    setDemoMerchant(null);
-    showToast(
-      isEn ? 'Back to your real account. Nothing was synced.' : 'رجعت لحسابك الحقيقي. ما تمت أي مزامنة.'
-    );
-  }, [isEn, showToast]);
-
   const handleOpenPortal = (initialRole: PortalRole = 'merchant') => {
     setPortalAuthInitialRole(initialRole);
   handleOpenPortalRef.current = handleOpenPortal;
@@ -2183,7 +2155,7 @@ export default function App() {
   };
 
   const handleContinueAsGuest = () => {
-    // No guest/demo entry in the real version: a real account is required.
+    // No guest entry in the real version: a real account is required.
     setShowFullAuth(true);
   };
 
@@ -2569,133 +2541,6 @@ export default function App() {
 
   const renderAppContent = () => {
     if (publicVerifyToken) return <PublicVerifyView token={publicVerifyToken} />;
-    if (demoMerchant) {
-      const demo = demoMerchant;
-      const patchDemo = (patch: Partial<DemoMerchantState>) =>
-        setDemoMerchant((prev) => (prev ? { ...prev, ...patch } : prev));
-      return (
-        <>
-          <div
-            role="note"
-            className="no-print sticky top-0 z-[60] flex flex-wrap items-center gap-x-3 gap-y-2 border-b-2 border-dashed border-[#d97706] bg-[#fff7e6] px-3 py-2.5 text-[#7c4a03] sm:px-5"
-          >
-            <span className="rounded-full bg-[#d97706] px-2.5 py-0.5 text-[11px] font-extrabold text-white">
-              {isEn ? 'DEMO' : 'تجريبي'}
-            </span>
-            <p className="min-w-[180px] flex-1 text-[12.5px] font-bold leading-relaxed">
-              {isEn
-                ? 'Demo business for design only — sample data, isolated from your real account, no sync.'
-                : 'منشأة تجريبية للتصميم فقط — بيانات عينة معزولة عن حسابك الحقيقي، وبدون أي مزامنة.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setDemoMerchant(resetDemoMerchantState());
-                showToast(isEn ? 'Demo sample reset.' : 'تمت إعادة تعيين بيانات العينة التجريبية.');
-              }}
-              className="min-h-[38px] rounded-xl border border-[#d97706]/50 bg-white px-3 text-[12px] font-extrabold text-[#92400e]"
-            >
-              {isEn ? 'Reset sample' : 'إعادة تعيين العينة'}
-            </button>
-            <button
-              type="button"
-              onClick={handleExitDemoMerchant}
-              className="min-h-[38px] rounded-xl bg-[#0f5132] px-3.5 text-[12px] font-extrabold text-white"
-            >
-              {isEn ? 'Exit demo — back to my account' : 'خروج من التجريبي — العودة لحسابي'}
-            </button>
-          </div>
-          <MerchantPortalView
-            isDemo
-            session={demo.session}
-            warranties={demo.warranties}
-            claims={demo.claims}
-            offers={demo.offers}
-            branches={demo.branches}
-            settings={demo.settings}
-            securityAlerts={demo.securityAlerts}
-            onSaveIssuedWarranty={(w) => {
-              const record: Warranty = {
-                ...w,
-                id: w.id.startsWith('demo-') ? w.id : `demo-${w.id}`,
-                store: DEMO_MERCHANT_NAME,
-                verificationStatus: 'warning',
-                verificationIssues: ['فاتورة تجريبية للتصميم — غير موثقة'],
-              };
-              patchDemo({
-                warranties: [record, ...demo.warranties.filter((x) => x.id !== record.id)],
-              });
-              showToast(isEn ? 'Saved in the demo only.' : 'انحفظ في التجريبي فقط.');
-            }}
-            onUpdateInvoiceStatus={(id, status) =>
-              patchDemo({
-                warranties: demo.warranties.map((w) => (w.id === id ? { ...w, invoiceStatus: status } : w)),
-              })
-            }
-            onLogSecurityAlert={(alert) =>
-              patchDemo({
-                securityAlerts: [
-                  { ...alert, id: `demo-sec-${Date.now()}`, createdAt: new Date().toISOString() },
-                  ...demo.securityAlerts,
-                ].slice(0, 100),
-              })
-            }
-            onDeleteWarranty={(w) =>
-              patchDemo({ warranties: demo.warranties.filter((x) => x.id !== w.id) })
-            }
-            onUpdateClaimStatus={(id, status) =>
-              patchDemo({
-                claims: demo.claims.map((c) =>
-                  c.id === id ? { ...c, status, updatedAt: getTodayISODate() } : c
-                ),
-              })
-            }
-            onCreateOffer={(offer) =>
-              patchDemo({
-                offers: [
-                  { ...offer, id: `demo-offer-${Date.now()}`, merchantName: DEMO_MERCHANT_NAME, status: 'active', createdAt: getTodayISODate() },
-                  ...demo.offers,
-                ],
-              })
-            }
-            onToggleOfferStatus={(id) =>
-              patchDemo({
-                offers: demo.offers.map((o) =>
-                  o.id === id ? { ...o, status: o.status === 'active' ? 'paused' : 'active' } : o
-                ),
-              })
-            }
-            onDeleteOffer={(id) => patchDemo({ offers: demo.offers.filter((o) => o.id !== id) })}
-            onAddBranch={(branch) => {
-              const created: MerchantBranch = {
-                ...branch,
-                id: `demo-branch-${Date.now()}`,
-                merchantName: DEMO_MERCHANT_NAME,
-              };
-              patchDemo({
-                branches: created.isMain
-                  ? [created, ...demo.branches.map((b) => ({ ...b, isMain: false }))]
-                  : [...demo.branches, created],
-              });
-            }}
-            onDeleteBranch={(id) => patchDemo({ branches: demo.branches.filter((b) => b.id !== id) })}
-            onSetMainBranch={(id) =>
-              patchDemo({ branches: demo.branches.map((b) => ({ ...b, isMain: b.id === id })) })
-            }
-            onUpdateSession={(next) =>
-              patchDemo({
-                session: { ...next, merchantName: DEMO_MERCHANT_NAME, accountId: undefined, email: undefined },
-              })
-            }
-            onUpdateSettings={(next) => patchDemo({ settings: next })}
-            onSwitchToConsumer={handleExitDemoMerchant}
-            onLogout={handleExitDemoMerchant}
-            onNotify={showToast}
-          />
-        </>
-      );
-    }
-
     if (!portalSession || showFullAuth) {
       return (
         <AuthPortalScreen
@@ -2706,7 +2551,6 @@ export default function App() {
           warrantiesCount={warranties.length}
           onAuthenticated={handlePortalLogin}
           onContinueAsGuest={handleContinueAsGuest}
-          onEnterDemoMerchant={handleEnterDemoMerchant}
         />
       );
     }
@@ -2833,7 +2677,6 @@ export default function App() {
           mobileOpen={mobileMenuOpen}
           onCloseMobile={() => setMobileMenuOpen(false)}
           onOpenPortal={() => handleOpenPortal('merchant')}
-          onOpenDemoMerchant={handleEnterDemoMerchant}
           onLogout={handleLogoutPortal}
           portalSession={portalSession}
         />

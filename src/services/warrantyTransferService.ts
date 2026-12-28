@@ -5,7 +5,7 @@
  * issuance, personal QR identification, backup cashier QR pickup, and
  * pending warranty auto-delivery on consumer sign-in.
  *
- * Current Runtime Mode: LOCAL DEMO (localStorage via existing storage utils)
+ * Runtime: real accounts; local cache plus Firestore sync on demand.
  * Simulates real-time transfers between Consumer & Merchant accounts inside
  * the same browser session.
  *
@@ -315,8 +315,9 @@ export function issueAndSendWarranty(params: {
   }
 
   const today = input.purchase?.trim() || getTodayISODate();
-  const merchantName = merchantSession?.merchantName || 'Elite Electronics Store';
-  const merchantCR = merchantSession?.merchantCR || '4031000000';
+  const merchantName = merchantSession?.merchantName?.trim() || '';
+  const merchantCR = merchantSession?.merchantCR?.trim() || '';
+  if (!merchantName) return { ok: false, errorCode: 'missing_fields' };
 
   if (
     findDuplicateInvoice(existingWarranties, {
@@ -433,7 +434,7 @@ export function claimIssuedWarrantyByQROrCode(params: {
       };
     }
 
-    // Reconstruct warranty from self-contained QR snapshot (enables cross-device demo scan)
+    // Reconstruct warranty from self-contained QR snapshot (enables cross-device scan)
     return {
       ok: true,
       warranty: {

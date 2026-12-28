@@ -17,7 +17,7 @@ interface PortalAuthModalProps {
 /**
  * Account switcher. Real sign-in (email / Google / phone OTP) happens on the
  * full auth screen backed by Firebase Auth; this modal only routes there or
- * signs the current real account out. No local/demo accounts exist anymore.
+ * signs the current real account out. Real accounts only.
  */
 export function PortalAuthModal({
   open,

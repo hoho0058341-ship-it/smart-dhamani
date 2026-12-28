@@ -27,7 +27,6 @@ interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   onOpenPortal: () => void;
-  onOpenDemoMerchant: () => void;
   onLogout: () => void;
   portalSession: PortalSession | null;
 }
@@ -42,7 +41,6 @@ export function Sidebar({
   mobileOpen,
   onCloseMobile,
   onOpenPortal,
-  onOpenDemoMerchant,
   onLogout,
   portalSession,
 }: SidebarProps) {
@@ -175,19 +173,6 @@ export function Sidebar({
             </span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              onCloseMobile();
-              onOpenDemoMerchant();
-            }}
-            className="flex min-h-[42px] w-full items-center gap-2.5 rounded-xl border border-dashed border-[#fbbf24]/70 bg-[#f59e0b]/15 px-3 text-[12.5px] font-bold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/25"
-          >
-            <StoreIcon className="h-7 w-7 shrink-0" />
-            <span className="truncate">
-              {lang === 'ar' ? 'منشأة تجريبية (للتصميم)' : 'Demo business (design)'}
-            </span>
-          </button>
 
           <button
             type="button"

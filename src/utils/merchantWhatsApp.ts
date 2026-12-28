@@ -9,7 +9,6 @@ export interface MerchantWarrantyShare {
   purchaseDate: string;
   expiryDate: string;
   statusLabel: string;
-  isDemo?: boolean;
   acceptUrl?: string;
 }
 
@@ -22,9 +21,7 @@ export function buildMerchantWarrantyWhatsAppText(
   const lines =
     lang === 'ar'
       ? [
-          share.isDemo
-            ? 'ضمانك من «ضماني الذكي» (بيانات عينة تجريبية للتصميم):'
-            : 'ضمانك من «ضماني الذكي»:',
+          'ضمانك من «ضماني الذكي»:',
           `المنتج: ${share.product}`,
           `المنشأة: ${share.store}`,
           `رقم الفاتورة: ${share.invoice}`,
@@ -33,9 +30,7 @@ export function buildMerchantWarrantyWhatsAppText(
           `الحالة: ${share.statusLabel}`,
         ]
       : [
-          share.isDemo
-            ? 'Your warranty from Smart Dhamani (demo sample data for design):'
-            : 'Your warranty from Smart Dhamani:',
+          'Your warranty from Smart Dhamani:',
           `Product: ${share.product}`,
           `Business: ${share.store}`,
           `Invoice: ${share.invoice}`,
@@ -43,20 +38,11 @@ export function buildMerchantWarrantyWhatsAppText(
           `Warranty ends: ${share.expiryDate}`,
           `Status: ${share.statusLabel}`,
         ];
-  if (safeAcceptUrl && !share.isDemo) {
+  if (safeAcceptUrl) {
     lines.push(
       lang === 'ar'
         ? `للقبول والحفظ في حسابك: افتح الرابط وسجّل دخولك بحسابك الفرد ثم اقبل الفاتورة (رابط مؤقت صالح 24 ساعة ويُستخدم مرة واحدة): ${safeAcceptUrl}`
         : `To accept and save in your account: open the link, sign in with your individual account, then accept the invoice (temporary link, valid 24 hours, one use): ${safeAcceptUrl}`
-    );
-  } else if (share.isDemo) {
-    // Demo sample data must never produce a real accept link that could
-    // land in a customer's account; the accept link works only from a
-    // real business account.
-    lines.push(
-      lang === 'ar'
-        ? 'رابط القبول والحفظ يعمل من حساب المنشأة الحقيقي فقط، ولا يُنشأ من الحساب التجريبي.'
-        : 'The accept-and-save link works only from a real business account and is not created from the demo account.'
     );
   }
   return lines.join('\n');
