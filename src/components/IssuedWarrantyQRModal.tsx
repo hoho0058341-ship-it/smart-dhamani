@@ -20,6 +20,7 @@ import { auth } from '../firebase';
 import { publishTransferCode } from '../services/cloudSync';
 
 interface IssuedWarrantyQRModalProps {
+  isDemo?: boolean;
   isOpen: boolean;
   warranty: Warranty | null;
   backupQRString: string;
@@ -29,6 +30,7 @@ interface IssuedWarrantyQRModalProps {
 }
 
 export function IssuedWarrantyQRModal({
+  isDemo = false,
   isOpen,
   warranty,
   backupQRString,
@@ -53,6 +55,7 @@ export function IssuedWarrantyQRModal({
   useEffect(() => { setWaOpening(false); }, [isOpen, warranty?.id]);
 
   useEffect(() => {
+    if (isDemo) { setLinkState('idle'); return; }
     if (!isOpen || !warranty?.claimCode) { setLinkState('idle'); return; }
     let active = true;
     setLinkState('publishing');
@@ -276,7 +279,9 @@ export function IssuedWarrantyQRModal({
               </div>
             )}
             <p className="mt-2 text-[11px] text-[#5d786a]">
-              {linkState === 'publishing'
+              {isDemo
+                ? (isEn ? 'Demo sample data: no real accept link is created here. The accept link works only from a real business account.' : 'بيانات عينة تجريبية: لا يُنشأ رابط قبول حقيقي هنا. رابط القبول يعمل من حساب المنشأة الحقيقي فقط.')
+                : linkState === 'publishing'
                 ? (isEn ? 'Publishing the temporary link…' : 'جارٍ نشر الرابط المؤقت…')
                 : linkState === 'error'
                   ? linkError
@@ -349,8 +354,9 @@ export function IssuedWarrantyQRModal({
             )}
             <button
               type="button"
+              disabled={isDemo || linkState !== 'ready'}
               onClick={() => void copyValue(acceptUrl, 'qr')}
-              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-50"
             >
               {copied === 'qr' ? (
                 <Check className="h-4 w-4 text-[#198754]" />

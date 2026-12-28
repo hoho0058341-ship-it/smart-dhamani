@@ -44,6 +44,9 @@ import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
 import { useLanguage } from '../../i18n';
 import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
 import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
+import { buildIssuedAcceptUrl } from '../../utils/transferLink';
+import { publishTransferCode } from '../../services/cloudSync';
+import { auth } from '../../firebase';
 
 interface MerchantWarrantiesTabProps {
   isDemo?: boolean;
@@ -123,10 +126,63 @@ export function MerchantWarrantiesTab({
   // Backup QR confirmation modal
   const [whatsAppSendingId, setWhatsAppSendingId] = useState<string | null>(null);
 
-  const handleSendWhatsApp = (w: Warranty) => {
+  const handleSendWhatsApp = async (w: Warranty) => {
     if (whatsAppSendingId) return;
     setWhatsAppSendingId(w.id);
     const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
+    let acceptUrl = '';
+    if (!isDemo) {
+      // Real business: publish the one-use accept code to
+      // transfers/{code} and confirm it by read-back BEFORE opening
+      // WhatsApp, so the customer never gets a link that fails.
+      // Demo sample data never publishes anything.
+      const uid = auth.currentUser?.uid;
+      if (!uid) {
+        onNotify(
+          isEn
+            ? 'Sign in with the business account first, then send the accept link.'
+            : 'سجّل دخولك بحساب المنشأة أولاً، ثم أرسل رابط القبول.',
+          'error'
+        );
+        setWhatsAppSendingId(null);
+        return;
+      }
+      const code = w.claimCode || `DHM-ISS-${new Date().getFullYear()}-${w.id.slice(-4).toUpperCase()}`;
+      const expiresAt =
+        w.claimExpiresAt && new Date(w.claimExpiresAt).getTime() > Date.now()
+          ? w.claimExpiresAt
+          : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      try {
+        await publishTransferCode(uid, {
+          code,
+          warrantyId: w.id,
+          warrantySnapshot: { ...w, claimCode: code, claimExpiresAt: expiresAt, issuedByMerchant: true },
+          fromOwner: merchantName,
+          originalInvoiceFingerprint: w.invoiceFingerprint || '',
+          createdAt: new Date().toISOString(),
+          expiresAt,
+        });
+        acceptUrl = buildIssuedAcceptUrl(code);
+      } catch (error) {
+        const errCode = (error as { code?: string })?.code ?? '';
+        onNotify(
+          errCode === 'transfer/claimed'
+            ? isEn
+              ? 'This accept link was already used. Issue a new warranty link.'
+              : 'رابط القبول هذا استُخدم مسبقاً. أصدر رابطاً جديداً.'
+            : errCode.includes('permission-denied')
+              ? isEn
+                ? 'The cloud refused to publish the accept link (permission denied).'
+                : 'رفضت السحابة نشر رابط القبول (لا توجد صلاحية).'
+              : isEn
+                ? 'Could not publish the accept link. Check your connection and try again.'
+                : 'تعذّر نشر رابط القبول. تحقق من الاتصال وحاول مرة أخرى.',
+          'error'
+        );
+        setWhatsAppSendingId(null);
+        return;
+      }
+    }
     const url = buildMerchantWarrantyWhatsAppUrl(
       {
         product: w.product,
@@ -136,6 +192,7 @@ export function MerchantWarrantiesTab({
         expiryDate: formatDate(st.endDate),
         statusLabel: formatWarrantyStatus(st.key),
         isDemo,
+        acceptUrl,
       },
       isEn ? 'en' : 'ar'
     );
@@ -930,11 +987,11 @@ export function MerchantWarrantiesTab({
                     <button
                       type="button"
                       disabled={whatsAppSendingId !== null}
-                      onClick={() => handleSendWhatsApp(w)}
+                      onClick={() => void handleSendWhatsApp(w)}
                       className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#128c4a] px-3 text-[12.5px] font-extrabold text-white shadow-sm transition hover:bg-[#0e7a3f] disabled:cursor-wait disabled:opacity-60 min-[431px]:w-auto"
                     >
                       <WhatsAppIcon className="h-6 w-6 shrink-0" />
-                      <span>{isEn ? 'Send warranty via WhatsApp' : 'إرسال الضمان عبر واتساب'}</span>
+                      <span>{whatsAppSendingId === w.id && !isDemo ? (isEn ? 'Publishing accept link…' : 'جارٍ نشر رابط القبول…') : isEn ? 'Send warranty via WhatsApp' : 'إرسال الضمان عبر واتساب'}</span>
                     </button>
                     <button
                       type="button"
@@ -976,6 +1033,7 @@ export function MerchantWarrantiesTab({
       />
 
       <IssuedWarrantyQRModal
+        isDemo={isDemo}
         isOpen={backupModalState.open}
         warranty={backupModalState.warranty}
         backupQRString={backupModalState.qrString}

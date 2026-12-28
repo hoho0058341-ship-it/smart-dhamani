@@ -40,10 +40,20 @@ test('accept link included only when a real https link is passed', () => {
     isDemo: false,
     acceptUrl: 'https://example.com/accept',
   });
-  assert.match(withLink, /للقبول والحفظ: https:\/\/example\.com\/accept/);
+  assert.match(withLink, /للقبول والحفظ في حسابك:.*https:\/\/example\.com\/accept/);
+  assert.match(withLink, /24 ساعة/);
   const unsafe = buildMerchantWarrantyWhatsAppText({
     ...share,
     acceptUrl: 'javascript:alert(1)',
   });
   assert.doesNotMatch(unsafe, /javascript:/);
+});
+
+test('demo message never carries an accept link, even if one is passed', () => {
+  const text = buildMerchantWarrantyWhatsAppText({
+    ...share,
+    acceptUrl: 'https://example.com/accept',
+  });
+  assert.doesNotMatch(text, /https?:\/\//);
+  assert.match(text, /رابط القبول والحفظ يعمل من حساب المنشأة الحقيقي فقط/);
 });
