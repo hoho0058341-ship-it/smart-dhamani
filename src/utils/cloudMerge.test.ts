@@ -80,3 +80,9 @@ test('clear-all tombstones: refresh after deleting everything restores nothing',
   // Single confirmed delete likewise never returns.
   assert.deepEqual(mergeWithTombstones([], cloud, ['b']).map((r) => r.id), ['a', 'c']);
 });
+
+test('soft-deleted warranty never un-hides via stale cloud copy', () => {
+  const local: Array<{ id: string; createdAt: string; hiddenFromConsumerAt?: string }> = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', hiddenFromConsumerAt: '2026-12-29T00:00:00Z' }];
+  const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-29T01:00:00Z' }];
+  assert.equal(mergeById(local, cloud)[0].hiddenFromConsumerAt, '2026-12-29T00:00:00Z');
+});

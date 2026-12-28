@@ -26,19 +26,38 @@ export const LOCKED_CORE_FIELDS = [
  */
 export function applyLockedEdit(
   existing: Warranty,
-  edit: { notes?: string },
+  edit: { notes?: string; consumerNote?: string },
   nowIso = new Date().toISOString()
 ): Warranty {
-  const notes = (edit.notes ?? existing.notes).trim();
+  // Merchant terms/notes are read-only: a locked edit only ever writes
+  // the consumer's separate personal note, never the official text.
+  const consumerNote = (edit.consumerNote ?? edit.notes ?? existing.consumerNote ?? '').trim();
   const auditLog = [...(existing.auditLog ?? [])];
-  if (notes !== existing.notes) {
+  if (consumerNote !== (existing.consumerNote ?? '')) {
     auditLog.push({
       id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      action: 'notes_updated',
+      action: 'consumer_note_updated',
       at: nowIso,
     });
   }
-  return { ...existing, notes, auditLog };
+  return { ...existing, consumerNote: consumerNote || undefined, auditLog };
+}
+
+/** Soft delete for merchant-received warranties: hide from consumer only. */
+export function hideWarrantyFromConsumer(
+  existing: Warranty,
+  nowIso = new Date().toISOString()
+): Warranty {
+  return appendAudit(
+    { ...existing, hiddenFromConsumerAt: nowIso },
+    'hidden_from_consumer',
+    undefined,
+    nowIso
+  );
+}
+
+export function isHiddenFromConsumer(w: Pick<Warranty, 'hiddenFromConsumerAt'>): boolean {
+  return Boolean(w.hiddenFromConsumerAt);
 }
 
 export function appendAudit(

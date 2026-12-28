@@ -392,7 +392,7 @@ export function WarrantyDetailModal({
               <dt className="text-[11px] font-medium text-[#5d786a]">{t.verification.vatNumber}</dt>
               <dd className="mt-1 flex items-center justify-between gap-2">
                 <span className="truncate text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
-                  {warranty.vatNumber || t.verification.notProvided}
+                  {warranty.vatNumber || '—'}
                 </span>
                 {warranty.vatNumber && (
                   <button
@@ -408,6 +408,13 @@ export function WarrantyDetailModal({
                     )}
                   </button>
                 )}
+              </dd>
+            </div>
+
+            <div className="rounded-xl bg-[#f7fbf8] p-3">
+              <dt className="text-[11px] font-medium text-[#5d786a]">{lang === 'ar' ? 'السجل التجاري' : 'Commercial Registration'}</dt>
+              <dd className="mt-1 truncate text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">
+                {warranty.merchantCR || '—'}
               </dd>
             </div>
 
@@ -481,10 +488,24 @@ export function WarrantyDetailModal({
               </div>
             )}
 
+            {warranty.warrantyTerms && (
+              <div className="rounded-xl border border-[#dcebe2] bg-white p-3 sm:col-span-2">
+                <dt className="text-[11px] font-bold text-[#0f5132]">{lang === 'ar' ? 'شروط الضمان من التاجر (للقراءة فقط)' : 'Merchant warranty terms (read-only)'}</dt>
+                <dd className="mt-1 text-[13px] leading-relaxed text-[#0f2e20]">{warranty.warrantyTerms}</dd>
+              </div>
+            )}
+
             {warranty.notes && (
-              <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">
-                <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.notesLabel}</dt>
+              <div className="rounded-xl border border-[#dcebe2] bg-white p-3 sm:col-span-2">
+                <dt className="text-[11px] font-bold text-[#0f5132]">{lang === 'ar' ? 'ملاحظات التاجر الأصلية (للقراءة فقط)' : 'Original merchant notes (read-only)'}</dt>
                 <dd className="mt-1 text-[13px] leading-relaxed text-[#0f2e20]">{warranty.notes}</dd>
+              </div>
+            )}
+
+            {warranty.consumerNote && (
+              <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">
+                <dt className="text-[11px] font-medium text-[#5d786a]">{lang === 'ar' ? 'ملاحظة شخصية للمستهلك' : 'Consumer personal note'}</dt>
+                <dd className="mt-1 text-[13px] leading-relaxed text-[#0f2e20]">{warranty.consumerNote}</dd>
               </div>
             )}
           </dl>
@@ -498,7 +519,11 @@ export function WarrantyDetailModal({
                 {[...warranty.auditLog].reverse().slice(0, 20).map((entry) => (
                   <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      {entry.action === 'notes_updated'
+                      {entry.action === 'consumer_note_updated'
+                        ? lang === 'ar' ? 'تحديث الملاحظة الشخصية للمستهلك' : 'Consumer personal note updated'
+                        : entry.action === 'hidden_from_consumer'
+                          ? lang === 'ar' ? 'إخفاء من واجهة المستهلك (السجل الأصلي محفوظ)' : 'Hidden from consumer view (original kept)'
+                          : entry.action === 'notes_updated'
                         ? lang === 'ar' ? 'تحديث الملاحظات' : 'Notes updated'
                         : entry.action === 'service_record_added'
                           ? lang === 'ar' ? 'إضافة سجل صيانة' : 'Service record added'
@@ -738,12 +763,12 @@ export function WarrantyDetailModal({
           )}
 
           {/* Action Strip: Transfer, Ministry Report, Print */}
-          <div className="mt-4 flex flex-wrap gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             {canTransfer && (
               <button
                 type="button"
                 onClick={() => onOpenTransfer(warranty)}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#0f5132] px-3.5 text-[12px] font-bold text-white hover:bg-[#0b3d26]"
+                className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#0f5132] px-3 text-center text-[12px] font-bold leading-snug text-white hover:bg-[#0b3d26] sm:w-auto sm:px-3.5"
               >
                 <ArrowLeftRight className="h-4 w-4" />
                 <span>{t.transfer.button}</span>
@@ -767,7 +792,7 @@ export function WarrantyDetailModal({
                       : 'warranty_refusal',
                 })
               }
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#f2c6c6] bg-[#fff5f5] px-3.5 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
+              className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[#f2c6c6] bg-[#fff5f5] px-3 text-center text-[12px] font-bold leading-snug text-[#c84b4b] hover:bg-[#fceeee] sm:w-auto sm:px-3.5"
             >
               <ShieldAlert className="h-4 w-4" />
               <span>{t.ministry.button}</span>
@@ -776,7 +801,7 @@ export function WarrantyDetailModal({
             <button
               type="button"
               onClick={() => onShareOrPrint(warranty, status, loadedReceipt)}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+              className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-3 text-center text-[12px] font-semibold leading-snug text-[#0f5132] hover:bg-[#f4faf6] sm:w-auto sm:px-4"
             >
               <Share2 className="h-4 w-4" />
               <span>{t.warranties.printCard}</span>
@@ -785,7 +810,7 @@ export function WarrantyDetailModal({
               <button
                 type="button"
                 onClick={() => onSharePublicVerification(warranty, status)}
-                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d9efe1]"
+                className="inline-flex min-h-[44px] w-full flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3 text-center text-[12px] font-bold leading-snug text-[#0f5132] hover:bg-[#d9efe1] sm:w-auto sm:px-3.5"
               >
                 <ShieldCheck className="h-4 w-4" />
                 <span>{lang === 'ar' ? 'رابط تحقق عام للإعلان' : 'Public verification link'}</span>

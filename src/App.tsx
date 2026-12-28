@@ -104,7 +104,7 @@ import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState 
 import { SyncNowCard } from './components/SyncNowCard';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { PublicVerifyView } from './components/PublicVerifyView';
-import { appendAudit, applyLockedEdit, isArchiveOnly, isWarrantyLocked } from './utils/warrantyLock';
+import { appendAudit, applyLockedEdit, hideWarrantyFromConsumer, isArchiveOnly, isHiddenFromConsumer, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
   decodeTransferQRPayload,
@@ -217,6 +217,9 @@ function warrantyToFormValues(
     price: w.price,
     category: w.category,
     notes: w.notes,
+    consumerNote: w.consumerNote ?? '',
+    merchantTerms: w.warrantyTerms ?? '',
+    merchantNotes: w.notes,
     returnReminderEnabled: Boolean(w.returnReminderEnabled),
     verifiedStore: w.verifiedStore,
     receipt: receipt ?? w.receipt,
@@ -1061,18 +1064,25 @@ export default function App() {
   const threshold = profile.warningThresholdDays;
   const todayISO = getTodayISODate();
 
+  // Soft-deleted (hidden) merchant warranties stay in the record/audit
+  // and in the merchant copy, but leave every consumer surface.
+  const visibleWarranties = useMemo(
+    () => warranties.filter((w) => !isHiddenFromConsumer(w)),
+    [warranties]
+  );
+
   const stats = useMemo(
-    () => computeDashboardStats(warranties, threshold),
-    [warranties, threshold]
+    () => computeDashboardStats(visibleWarranties, threshold),
+    [visibleWarranties, threshold]
   );
 
   const warrantiesWithStatus = useMemo(
     () =>
-      warranties.map((warranty) => ({
+      visibleWarranties.map((warranty) => ({
         warranty,
         status: getWarrantyStatus(warranty, threshold),
       })),
-    [warranties, threshold]
+    [visibleWarranties, threshold]
   );
 
   const activeWarrantiesWithStatus = useMemo(
@@ -1084,20 +1094,20 @@ export default function App() {
   );
 
   const rejectedWarrantiesCount = useMemo(
-    () => warranties.filter((w) => w.consumerAcceptanceStatus === 'rejected').length,
-    [warranties]
+    () => visibleWarranties.filter((w) => w.consumerAcceptanceStatus === 'rejected').length,
+    [visibleWarranties]
   );
 
   const incomingPendingWarranties = useMemo(() => {
     const consumerPhoneNorm = normalizePhoneNumber(portalSession?.phone);
-    return warranties.filter((w) => {
+    return visibleWarranties.filter((w) => {
       if (!isWarrantyPendingAcceptance(w)) return false;
       if (consumerPhoneNorm && w.consumerPhone) {
         return normalizePhoneNumber(w.consumerPhone) === consumerPhoneNorm;
       }
       return true;
     });
-  }, [warranties, portalSession?.phone]);
+  }, [visibleWarranties, portalSession?.phone]);
 
   const recentItems = useMemo(
     () =>
@@ -1370,7 +1380,7 @@ export default function App() {
         (item) => item.warranty.consumerAcceptanceStatus === 'rejected'
       );
     }
-    const nonRejected = warranties.filter(
+    const nonRejected = visibleWarranties.filter(
       (w) => w.consumerAcceptanceStatus !== 'rejected'
     );
     const filtered = filterAndSortWarranties(nonRejected, {
@@ -1387,7 +1397,7 @@ export default function App() {
   }, [
     showRejectedWarranties,
     warrantiesWithStatus,
-    warranties,
+    visibleWarranties,
     searchQuery,
     statusFilter,
     categoryFilter,
@@ -1534,7 +1544,7 @@ export default function App() {
       return;
     }
     if (isWarrantyLocked(warranty)) {
-      showToast(lang === 'ar' ? 'بيانات الضمان الموثّق أو المنقول مقفلة، يمكنك تعديل الملاحظات وسجل الصيانة فقط.' : 'Verified/transferred core data is locked; only notes and service log can change.');
+      showToast(lang === 'ar' ? 'شروط وملاحظات التاجر للقراءة فقط، يمكنك تعديل ملاحظتك الشخصية وسجل الصيانة فقط.' : 'Merchant terms/notes are read-only; only your personal note and service log can change.');
     }
     setSelectedWarrantyId(null);
     setEditingWarrantyId(warranty.id);
@@ -1688,12 +1698,12 @@ export default function App() {
       }
       if (existing && isWarrantyLocked(existing)) {
         setWarranties((prev) =>
-          prev.map((w) => (w.id === existing.id ? applyLockedEdit(w, { notes: values.notes }) : w))
+          prev.map((w) => (w.id === existing.id ? applyLockedEdit(w, { consumerNote: values.consumerNote ?? '' }) : w))
         );
         showToast(
           lang === 'ar'
-            ? 'تم حفظ الملاحظات. البيانات الأساسية للضمان الموثّق مقفلة.'
-            : 'Notes saved. Verified warranty core data stays locked.'
+            ? 'تم حفظ ملاحظتك الشخصية. شروط وملاحظات التاجر ثابتة للقراءة فقط.'
+            : 'Personal note saved. Merchant terms/notes stay read-only.'
         );
         setEditingWarrantyId(null);
         setFormInitialValues(emptyFormValues());
@@ -1983,6 +1993,19 @@ export default function App() {
     if (!confirmAction) return;
 
     if (confirmAction.kind === 'delete_warranty') {
+      const target = warrantiesRef.current.find((w) => w.id === confirmAction.id);
+      if (target && (target.issuedByMerchant || target.transferred)) {
+        // Soft delete: hide from the consumer UI only. The original
+        // record stays in the audit log and in the merchant's copy;
+        // no tombstone, no cloud deletion, receipt kept.
+        setWarranties((prev) =>
+          prev.map((w) => (w.id === target.id ? hideWarrantyFromConsumer(w) : w))
+        );
+        setSelectedWarrantyId(null);
+        showToast(isEn ? 'Hidden from your view. The original record is kept in the audit log and merchant copy.' : 'أُخفي من واجهتك، وبقي السجل الأصلي محفوظاً في سجل التدقيق ونسخة التاجر.');
+        setConfirmAction(null);
+        return;
+      }
       // Owner may delete their own invoice/warranty even while active or
       // locked (verified/transferred/store-issued), after the strict
       // typed confirmation. Editing locked core data stays locked; only
@@ -2027,6 +2050,17 @@ export default function App() {
         const target = warranties.find((w) => w.id === confirmAction.id);
         const locked = target ? isWarrantyLocked(target) : false;
         const active = target ? getWarrantyStatus(target, profile.warningThresholdDays || 30).key !== 'expired' : false;
+        if (target && (target.issuedByMerchant || target.transferred)) {
+          return {
+            title: isEn ? 'Hide warranty from your view?' : 'إخفاء الضمان من واجهتك؟',
+            description: isEn
+              ? `"${confirmAction.label}" will be hidden from your consumer view only. The original record stays in the audit log and in the merchant's copy, and is not deleted from the cloud.`
+              : `سيُخفى «${confirmAction.label}» من واجهتك كمستهلك فقط، ويبقى السجل الأصلي محفوظاً في سجل التدقيق ونسخة التاجر، ولن يُحذف من السحابة.`,
+            confirmLabel: isEn ? 'Hide warranty' : 'إخفاء الضمان',
+            tone: 'danger' as const,
+            requireTypedWord: isEn ? 'DELETE' : 'حذف',
+          };
+        }
         return {
           title: isEn ? 'Delete invoice / warranty permanently?' : 'حذف الفاتورة / الضمان نهائياً؟',
           description: isEn
@@ -2899,7 +2933,7 @@ export default function App() {
 
           {activeView === 'rights' && (
             <ConsumerRightsView
-              warranties={warranties}
+              warranties={visibleWarranties}
               profile={profile}
               onOpenMinistryReport={handleOpenMinistryReport}
               onNotify={showToast}
@@ -3014,7 +3048,7 @@ export default function App() {
       {claimModalState.open && (
       <ClaimFormModal
         open={claimModalState.open}
-        warranties={warranties}
+        warranties={visibleWarranties}
         initialWarrantyId={claimModalState.warrantyId}
         defaultPhone={profile.phone}
         onClose={() => setClaimModalState({ open: false })}

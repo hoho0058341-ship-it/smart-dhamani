@@ -56,6 +56,8 @@ service cloud.firestore {
         && optString('storePhone', 40)
         && optString('category', 100)
         && optString('notes', 5000)
+        && optString('consumerNote', 5000)
+        && optDateLike('hiddenFromConsumerAt')
         && optString('imageUrl', 2048)
         && optString('receiptUrl', 2048)
         && optString('receiptPath', 1024)

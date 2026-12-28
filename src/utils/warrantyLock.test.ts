@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLockedEdit, isArchiveOnly, isWarrantyLocked } from './warrantyLock';
+import { applyLockedEdit, hideWarrantyFromConsumer, isArchiveOnly, isHiddenFromConsumer, isWarrantyLocked } from './warrantyLock';
 import type { Warranty } from '../types/warranty';
 
 const base = {
@@ -16,13 +16,24 @@ test('verified and transferred warranties are locked, plain ones are not', () =>
   assert.equal(isWarrantyLocked({}), false);
 });
 
-test('locked edit keeps core data, updates notes and audit-logs', () => {
-  const out = applyLockedEdit(base, { notes: 'ملاحظة جديدة' }, '2026-12-27T00:00:00Z');
+test('locked edit keeps merchant notes/terms, writes personal note only', () => {
+  const merchant = { ...base, notes: 'ملاحظة التاجر الأصلية', warrantyTerms: 'شروط التاجر' };
+  const out = applyLockedEdit(merchant, { consumerNote: 'ملاحظتي الشخصية' }, '2026-12-27T00:00:00Z');
   assert.equal(out.product, 'سماعات');
   assert.equal(out.price, '1150.00');
-  assert.equal(out.notes, 'ملاحظة جديدة');
+  assert.equal(out.notes, 'ملاحظة التاجر الأصلية');
+  assert.equal(out.warrantyTerms, 'شروط التاجر');
+  assert.equal(out.consumerNote, 'ملاحظتي الشخصية');
   assert.equal(out.auditLog?.length, 1);
-  assert.equal(out.auditLog?.[0].action, 'notes_updated');
+  assert.equal(out.auditLog?.[0].action, 'consumer_note_updated');
+});
+
+test('soft delete hides from consumer, keeps original record and audit', () => {
+  const out = hideWarrantyFromConsumer({ ...base, issuedByMerchant: true }, '2026-12-29T00:00:00Z');
+  assert.equal(isHiddenFromConsumer(out), true);
+  assert.equal(out.hiddenFromConsumerAt, '2026-12-29T00:00:00Z');
+  assert.equal(out.product, 'سماعات');
+  assert.equal(out.auditLog?.[0].action, 'hidden_from_consumer');
 });
 
 test('transferred-out and merchant-issued warranties are locked', () => {

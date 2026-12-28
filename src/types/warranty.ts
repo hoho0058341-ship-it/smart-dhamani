@@ -270,6 +270,10 @@ export interface Warranty {
   transferReference?: string; // DHM-TR code of the completed transfer
   /** Full ownership transfer trail preserving original invoice integrity */
   transferHistory?: TransferHistoryEntry[];
+  /** Consumer's own personal note; never alters merchant terms/notes. */
+  consumerNote?: string;
+  /** Soft delete: hidden from consumer UI only; original record kept. */
+  hiddenFromConsumerAt?: string;
   /** Append-only audit trail (notes/service edits on locked warranties) */
   auditLog?: WarrantyAuditEntry[];
   createdAt: string;
@@ -351,6 +355,11 @@ export interface WarrantyFormValues {
   price: string;
   category: WarrantyCategory;
   notes: string;
+  /** Personal consumer note (locked warranties edit this, not merchant notes). */
+  consumerNote?: string;
+  /** Merchant terms/notes shown read-only in the locked form. */
+  merchantTerms?: string;
+  merchantNotes?: string;
   returnReminderEnabled: boolean;
   verifiedStore?: boolean;
   verificationStatus?: InvoiceVerificationStatus;

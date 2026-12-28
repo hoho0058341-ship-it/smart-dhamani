@@ -40,6 +40,13 @@ export function mergeById<T extends WithId>(local: T[], cloud: T[]): T[] {
     if (winner.consumerAcceptanceStatus === 'pending_acceptance' && loser && (loser.consumerAcceptanceStatus === 'accepted' || loser.consumerAcceptanceStatus === 'rejected')) {
       byId.set(r.id, { ...winner, consumerAcceptanceStatus: loser.consumerAcceptanceStatus, consumerRejectionReason: loser.consumerRejectionReason, consumerDecisionAt: loser.consumerDecisionAt } as T);
     }
+    // Soft delete (hidden from consumer) never un-hides via a stale copy.
+    const w2 = byId.get(r.id) as T & { hiddenFromConsumerAt?: string };
+    const hiddenAt = (r as { hiddenFromConsumerAt?: string }).hiddenFromConsumerAt
+      || (existing as { hiddenFromConsumerAt?: string } | undefined)?.hiddenFromConsumerAt;
+    if (hiddenAt && !w2.hiddenFromConsumerAt) {
+      byId.set(r.id, { ...w2, hiddenFromConsumerAt: hiddenAt } as T);
+    }
   }
   return [...byId.values()];
 }

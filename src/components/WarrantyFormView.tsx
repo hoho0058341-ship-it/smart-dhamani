@@ -206,8 +206,8 @@ export function WarrantyFormView({
         {locked && (
           <div className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] p-3 text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
             {lang === 'ar'
-              ? 'ضمان موثّق/منقول: البيانات الأساسية مقفلة ولا تُعدَّل. يمكنك تحديث الملاحظات وسجل الصيانة فقط، ويُسجَّل التغيير في سجل التدقيق.'
-              : 'Verified/transferred warranty: core data is locked. Only notes and the service log can change, and changes are audit-logged.'}
+              ? 'ضمان موثّق/منقول: شروط وملاحظات التاجر الأصلية للقراءة فقط ولا تُعدَّل. يمكنك تحديث ملاحظتك الشخصية وسجل الصيانة فقط، ويُسجَّل التغيير في سجل التدقيق.'
+              : 'Verified/transferred warranty: merchant terms/notes are read-only. Only your personal note and the service log can change, and changes are audit-logged.'}
           </div>
         )}
 
@@ -471,15 +471,35 @@ export function WarrantyFormView({
             </label>
           </div>
 
+          {locked && (values.merchantTerms || values.merchantNotes) && (
+            <div className="rounded-xl border border-[#dcebe2] bg-white p-3.5 sm:col-span-2">
+              <p className="text-[12px] font-extrabold text-[#0f5132]">
+                {lang === 'ar' ? 'شروط وملاحظات التاجر الأصلية (للقراءة فقط)' : 'Original merchant terms/notes (read-only)'}
+              </p>
+              {values.merchantTerms && (
+                <p className="mt-1.5 text-[13px] leading-relaxed text-[#0f2e20]">{values.merchantTerms}</p>
+              )}
+              {values.merchantNotes && (
+                <p className="mt-1 text-[13px] leading-relaxed text-[#3f5c4d]">{values.merchantNotes}</p>
+              )}
+            </div>
+          )}
+
           <div className="sm:col-span-2">
             <label htmlFor="notes" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              {t.warranties.notesLabel}
+              {locked
+                ? lang === 'ar' ? 'ملاحظة شخصية للمستهلك' : 'Consumer personal note'
+                : t.warranties.notesLabel}
             </label>
             <textarea
               id="notes"
               rows={3}
-              value={values.notes}
-              onChange={(e) => setField('notes', e.target.value)}
+              value={locked ? values.consumerNote ?? '' : values.notes}
+              onChange={(e) =>
+                locked
+                  ? setField('consumerNote', e.target.value)
+                  : setField('notes', e.target.value)
+              }
               className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
             />
           </div>
