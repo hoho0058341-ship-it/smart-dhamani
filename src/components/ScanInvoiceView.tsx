@@ -101,6 +101,20 @@ const INVOICE_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 
+// Landscape invoice capture: same high resolution, horizontal frame.
+const INVOICE_LANDSCAPE_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1920, max: 2560 },
+    height: { ideal: 1080, max: 1440 },
+    aspectRatio: { ideal: 16 / 9 },
+    frameRate: { ideal: 30, max: 30 },
+  },
+  audio: false,
+};
+
+type InvoiceOrientation = 'portrait' | 'landscape';
+
 // Longest edge of the frame handed to the decoder.
 const DECODE_MAX_DIMENSION = 800;
 
@@ -159,6 +173,7 @@ export function ScanInvoiceView({
 }: ScanInvoiceViewProps) {
   const { t, lang, formatCategory } = useLanguage();
   const [scanMode, setScanMode] = useState<ScanMode>('barcode');
+  const [invoiceOrientation, setInvoiceOrientation] = useState<InvoiceOrientation>('portrait');
   const [cameraState, setCameraState] = useState<'initializing' | 'live' | 'fallback'>(
     'initializing'
   );
@@ -377,7 +392,7 @@ export function ScanInvoiceView({
     [existingWarranties, lang, onLogSecurityAlert, runOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
-  const startCamera = useCallback(async (mode: ScanMode = 'barcode') => {
+  const startCamera = useCallback(async (mode: ScanMode = 'barcode', orientation: InvoiceOrientation = 'portrait') => {
     if (startingCameraRef.current || streamRef.current) return;
     if (
       typeof navigator === 'undefined' ||
@@ -391,7 +406,11 @@ export function ScanInvoiceView({
     startingCameraRef.current = true;
     try {
       const stream = await navigator.mediaDevices.getUserMedia(
-        mode === 'invoice' ? INVOICE_CAMERA_CONSTRAINTS : CAMERA_CONSTRAINTS
+        mode === 'invoice'
+          ? orientation === 'landscape'
+            ? INVOICE_LANDSCAPE_CONSTRAINTS
+            : INVOICE_CAMERA_CONSTRAINTS
+          : CAMERA_CONSTRAINTS
       );
       if (!mountedRef.current) {
         stopMediaStream(stream);
@@ -558,7 +577,7 @@ export function ScanInvoiceView({
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, 1920)) {
+      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, scanMode === 'invoice' ? 2560 : 1920)) {
         const snapshotUrl = canvas.toDataURL('image/jpeg', 0.88);
         const attachment: ReceiptAttachment = {
           name: `invoice-${Date.now()}.jpg`,
@@ -566,21 +585,11 @@ export function ScanInvoiceView({
           sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
           dataUrl: snapshotUrl,
         };
+        // One capture reads everything: barcode/ZATCA QR from the photo
+        // (any orientation), then full-text OCR auto-fills the fields.
+        // No crop-only dead end; crop retry stays available in the draft.
         const text = await decodeImageDataUrl(snapshotUrl);
-        if (text) {
-          handleDecodedPayload(text, attachment);
-        } else if (scanMode === 'invoice') {
-          // Portrait invoice photo: read the full text with on-device OCR
-          // and auto-fill the fields, even without a QR code.
-          handleDecodedPayload('', attachment);
-        } else {
-          // Nothing decoded: let the user crop the QR/barcode area.
-          stopMediaStream(streamRef.current);
-          streamRef.current = null;
-          setCameraState('fallback');
-          setReceipt(attachment);
-          setCropImage({ dataUrl: snapshotUrl, receipt: attachment });
-        }
+        handleDecodedPayload(text, attachment);
         return;
       }
     }
@@ -613,12 +622,6 @@ export function ScanInvoiceView({
         dataUrl,
       };
       const qrText = isImage ? await decodeImageDataUrl(dataUrl) : '';
-      if (isImage && !qrText && scanMode !== 'invoice') {
-        // No QR/barcode found automatically: manual crop before giving up.
-        setReceipt(attachment);
-        setCropImage({ dataUrl, receipt: attachment });
-        return;
-      }
       handleDecodedPayload(qrText, attachment, file.name);
     } catch {
       onNotify(lang === 'ar' ? 'تعذرت قراءة الملف المختار.' : 'Failed to read selected file.', 'error');
@@ -672,7 +675,17 @@ export function ScanInvoiceView({
     stopMediaStream(streamRef.current);
     streamRef.current = null;
     setCameraState('initializing');
-    void startCamera(mode);
+    void startCamera(mode, invoiceOrientation);
+  };
+
+  const handleOrientationSwitch = (orientation: InvoiceOrientation) => {
+    if (orientation === invoiceOrientation) return;
+    setInvoiceOrientation(orientation);
+    detectedLockRef.current = false;
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    setCameraState('initializing');
+    void startCamera('invoice', orientation);
   };
 
   const handleConfirm = () => {
@@ -769,9 +782,9 @@ export function ScanInvoiceView({
       <section className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-4 shadow-xs sm:p-5">
         <div
           className={`relative w-full overflow-hidden rounded-2xl bg-[#0b291a] ${
-            scanMode === 'invoice'
+            scanMode === 'invoice' && invoiceOrientation === 'portrait'
               ? 'mx-auto aspect-[3/4] max-h-[560px] max-w-[430px]'
-              : 'aspect-[4/3] max-h-[360px] sm:aspect-[16/9]'
+              : 'aspect-[4/3] max-h-[420px] sm:aspect-[16/9]'
           }`}
         >
           <canvas ref={canvasRef} className="hidden" />
@@ -815,8 +828,10 @@ export function ScanInvoiceView({
           {scanMode === 'invoice' && cameraState === 'live' && (
             <div className="absolute inset-x-4 top-3.5 z-20 mx-auto max-w-md rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white">
               {lang === 'ar'
-                ? 'صوّر الفاتورة بالطول داخل الإطار، وسيُقرأ نصها كاملاً وتُعبّأ الخانات تلقائياً'
-                : 'Photograph the invoice vertically inside the frame; its full text will be read and the fields filled automatically'}
+                ? invoiceOrientation === 'portrait'
+                  ? 'صوّر الفاتورة بالطول داخل الإطار، وسيُقرأ الباركود ونصها كاملاً وتُعبّأ الخانات تلقائياً'
+                  : 'صوّر الفاتورة بالعرض داخل الإطار، وسيُقرأ الباركود ونصها كاملاً وتُعبّأ الخانات تلقائياً'
+                : 'Photograph the invoice inside the frame; its barcode and full text will be read and the fields filled automatically'}
             </div>
           )}
 
@@ -935,6 +950,39 @@ export function ScanInvoiceView({
             );
           })}
         </div>
+
+        {scanMode === 'invoice' && (
+          <div
+            role="tablist"
+            aria-label={lang === 'ar' ? 'اتجاه تصوير الفاتورة' : 'Invoice orientation'}
+            className="mx-auto mt-3 flex max-w-md gap-1.5 rounded-xl bg-[#e8f5ee] p-1.5"
+          >
+            {(
+              [
+                { id: 'portrait', label: lang === 'ar' ? 'عمودي (بالطول)' : 'Portrait' },
+                { id: 'landscape', label: lang === 'ar' ? 'أفقي (بالعرض)' : 'Landscape' },
+              ] as Array<{ id: InvoiceOrientation; label: string }>
+            ).map((tab) => {
+              const active = invoiceOrientation === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => handleOrientationSwitch(tab.id)}
+                  className={`min-h-[44px] flex-1 whitespace-nowrap rounded-lg px-1.5 text-[12.5px] font-semibold transition-colors ${
+                    active
+                      ? 'bg-white text-[#0f5132] shadow-xs'
+                      : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Issued Backup Warranty Pickup QR Detected Card */}

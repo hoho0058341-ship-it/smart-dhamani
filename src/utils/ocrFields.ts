@@ -135,3 +135,25 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
   }
   return out;
 }
+
+/**
+ * How invoice-like an OCR reading is. Used to pick the best rotation
+ * (upright / sideways / upside-down) when an invoice was photographed
+ * horizontally or vertically: sideways text yields almost no fields or
+ * invoice keywords, upright text yields many.
+ */
+export function scoreOcrReading(text: string, fields: OcrExtractedFields): number {
+  const fieldCount = Object.values(fields).filter(Boolean).length;
+  const keywords = [
+    'فاتورة', 'ضمان', 'الإجمالي', 'اجمالي', 'الضريبة', 'الرقم الضريبي',
+    'المتجر', 'المنتج', 'المجموع', 'ريال',
+    'invoice', 'warranty', 'total', 'vat', 'tax',
+  ];
+  const lower = (text || '').toLowerCase();
+  const keywordHits = keywords.filter((k) => lower.includes(k)).length;
+  const arabicLetters = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  return fieldCount * 10 + keywordHits * 3 + Math.min(10, Math.floor(arabicLetters / 40));
+}
+
+/** A reading this good needs no further rotation attempts. */
+export const OCR_GOOD_SCORE = 45;

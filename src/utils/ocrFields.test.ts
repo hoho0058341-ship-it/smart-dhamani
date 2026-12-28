@@ -97,3 +97,18 @@ test('OCR full portrait invoice text fills every printed field', () => {
   assert.equal(f.vatAmount, '2217.39');
   assert.equal(f.date, '2026-12-28');
 });
+
+test('OCR rotation scoring: upright invoice beats sideways garbage', async () => {
+  const { scoreOcrReading, OCR_GOOD_SCORE } = await import('./ocrFields');
+  const upright = [
+    'فاتورة ضريبية مبسطة', 'متجر التجربة للإلكترونيات',
+    'الرقم الضريبي: 310122393500003', 'سماعات لاسلكية - ضمان سنتين',
+    'ضريبة القيمة المضافة: 150.00 ريال', 'الإجمالي شامل الضريبة: 1150.00 ريال',
+  ].join('\n');
+  const sideways = 'xQ 7f %% @@ 1234 zzz';
+  const upScore = scoreOcrReading(upright, extractOcrFields(upright));
+  const sideScore = scoreOcrReading(sideways, extractOcrFields(sideways));
+  assert.ok(upScore >= OCR_GOOD_SCORE, `upright score ${upScore}`);
+  assert.ok(sideScore < OCR_GOOD_SCORE, `sideways score ${sideScore}`);
+  assert.ok(upScore > sideScore);
+});
