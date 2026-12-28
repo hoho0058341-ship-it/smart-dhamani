@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { ArrowLeftRight, Check, Copy, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { ArrowLeftRight, Check, Copy, MessageCircle, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import type { PendingTransferRecord, Warranty } from '../types/warranty';
-import { computeInvoiceFingerprint, encodeTransferQRPayload } from '../utils/zatcaDecoder';
+import { buildTransferAcceptUrl, buildWhatsAppTransferUrl } from '../utils/transferLink';
 import { useLanguage } from '../i18n';
 
 interface GenerateTransferModalProps {
@@ -22,7 +22,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
   onClose,
   onCopied,
 }) => {
-  const { t, formatDate } = useLanguage();
+  const { t, formatDate, lang } = useLanguage();
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
 
@@ -31,25 +31,9 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
       setQrDataUrl('');
       return;
     }
-    const fp =
-      transferRecord.originalInvoiceFingerprint ||
-      warranty.invoiceFingerprint ||
-      computeInvoiceFingerprint({
-        vatNumber: warranty.vatNumber,
-        store: warranty.store,
-        invoice: warranty.invoice,
-        purchase: warranty.purchase,
-      });
-
-    const payload = encodeTransferQRPayload({
-      code: transferRecord.code,
-      product: warranty.product,
-      store: warranty.store,
-      invoice: warranty.invoice,
-      vatNumber: warranty.vatNumber,
-      fp,
-      exp: transferRecord.expiresAt,
-    });
+    // QR carries the accept link with the existing DHM-TR code only;
+    // claiming still goes through transfers/{code} one-time rules.
+    const payload = buildTransferAcceptUrl(transferRecord.code);
 
     let active = true;
     QRCode.toDataURL(payload, {
@@ -157,6 +141,16 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
           </div>
 
           <p className="text-[11px] leading-relaxed text-[#5d786a]">{t.transfer.scanHint}</p>
+
+          <a
+            href={buildWhatsAppTransferUrl(warranty.product, buildTransferAcceptUrl(transferRecord.code), lang)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95"
+          >
+            <MessageCircle className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'تحويل عبر واتساب + QR' : 'Transfer via WhatsApp + QR'}</span>
+          </a>
 
           <div className="flex items-center justify-center gap-2 pt-1">
             <button

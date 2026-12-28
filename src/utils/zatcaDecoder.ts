@@ -482,6 +482,12 @@ export function decodeTransferQRPayload(text: string): DecodedTransferQR | null 
   if (/^DHM-TR-[A-Z0-9-]+$/i.test(trimmed)) {
     return { code: trimmed.toUpperCase() };
   }
+  // Accept link QR: https://.../smart-dhamani/?t=DHM-TR-...
+  try {
+    const url = new URL(trimmed);
+    const code = (url.searchParams.get('t') || url.searchParams.get('code') || '').trim();
+    if (/^DHM-TR-[A-Z0-9-]+$/i.test(code)) return { code: code.toUpperCase() };
+  } catch { /* not a URL */ }
   return null;
 }
 

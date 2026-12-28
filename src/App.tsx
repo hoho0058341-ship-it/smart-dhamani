@@ -79,6 +79,7 @@ import {
 } from './utils/receiptDb';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
+import { parseTransferCodeFromUrl } from './utils/transferLink';
 import {
   loadUserData,
   loadUserProfile,
@@ -312,6 +313,27 @@ export default function App() {
   const [transferPublishing, setTransferPublishing] = useState(false);
   const [redeemTransferOpen, setRedeemTransferOpen] = useState(false);
   const [redeemInitialCode, setRedeemInitialCode] = useState('');
+  // Accept link (?t=DHM-TR-...): open redeem prefilled after sign-in.
+  const [pendingAcceptCode, setPendingAcceptCode] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseTransferCodeFromUrl(window.location.search) : null
+  );
+  useEffect(() => {
+    if (!pendingAcceptCode) return;
+    if (!portalSession?.accountId) {
+      setPortalAuthInitialRole('consumer');
+      setShowFullAuth(true);
+      return;
+    }
+    setRedeemInitialCode(pendingAcceptCode);
+    setRedeemTransferOpen(true);
+    setPendingAcceptCode(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('t');
+      url.searchParams.delete('code');
+      window.history.replaceState({}, '', url.toString());
+    } catch { /* link cleanup is best-effort */ }
+  }, [pendingAcceptCode, portalSession?.accountId]);
   const [consumerQROpen, setConsumerQROpen] = useState(false);
   const [incomingModalState, setIncomingModalState] = useState<{
     open: boolean;
