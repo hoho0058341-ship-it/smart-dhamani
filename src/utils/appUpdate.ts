@@ -1,12 +1,11 @@
 // In-app update check. Bump APP_VERSION together with public/version.json
 // and the service-worker cache name on every release.
-export const APP_VERSION = 48;
+export const APP_VERSION = 49;
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
-export const APK_DOWNLOAD_URL =
-  'https://github.com/hoho0058341-ship-it/smart-dhamani/releases/download/android-latest/smart-dhamani.apk';
-const SITE_VERSION_URL =
-  'https://hoho0058341-ship-it.github.io/smart-dhamani/version.json';
+import { APK_DOWNLOAD_URL, getSiteBaseUrl } from './siteUrl';
+
+export { APK_DOWNLOAD_URL };
 
 export function isNativeApp(): boolean {
   return Boolean(
@@ -34,7 +33,7 @@ export type VersionCheckResult =
   | { ok: false; reason: 'http' | 'invalid' | 'network'; status?: number };
 
 export async function fetchAvailableVersion(): Promise<VersionCheckResult> {
-  const base = isNativeApp() ? SITE_VERSION_URL : `${import.meta.env.BASE_URL}version.json`;
+  const base = `${getSiteBaseUrl()}version.json`;
   let response: Response;
   try {
     response = await fetch(`${base}?t=${Date.now()}`, { cache: 'no-store' });

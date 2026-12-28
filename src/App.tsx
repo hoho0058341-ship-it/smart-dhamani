@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { getSiteBaseUrl } from './utils/siteUrl';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type {
   Claim,
@@ -2163,7 +2164,7 @@ export default function App() {
         expiryDate: status.endDateIso,
         zatcaVerified: warranty.verifiedStore === true || warranty.verificationStatus === 'verified',
       });
-      const url = `https://hoho0058341-ship-it.github.io/smart-dhamani/?verify=${token}`;
+      const url = `${getSiteBaseUrl()}?verify=${token}`;
       await navigator.clipboard?.writeText(url).catch(() => undefined);
       showToast(isEn ? 'Public verification link copied (no personal data).' : 'نُسخ رابط التحقق العام (دون أي بيانات شخصية).');
     } catch {

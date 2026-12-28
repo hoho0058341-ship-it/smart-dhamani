@@ -12,8 +12,8 @@ import {
 
 test('builds accept url with code param', () => {
   assert.equal(
-    buildTransferAcceptUrl('DHM-TR-2026-ABCD1234'),
-    'https://hoho0058341-ship-it.github.io/smart-dhamani/?t=DHM-TR-2026-ABCD1234'
+    buildTransferAcceptUrl('DHM-TR-2026-ABCD1234', 'https://example.com/app/'),
+    'https://example.com/app/?t=DHM-TR-2026-ABCD1234'
   );
 });
 
@@ -30,8 +30,8 @@ test('builds whatsapp share url containing accept link', () => {
 });
 
 test('issued accept url carries only the temporary DHM-ISS code', () => {
-  const url = buildIssuedAcceptUrl('DHM-ISS-2026-ABCD2345');
-  assert.equal(url, 'https://hoho0058341-ship-it.github.io/smart-dhamani/?i=DHM-ISS-2026-ABCD2345');
+  const url = buildIssuedAcceptUrl('DHM-ISS-2026-ABCD2345', 'https://example.com/app/');
+  assert.equal(url, 'https://example.com/app/?i=DHM-ISS-2026-ABCD2345');
   assert.equal(parseIssuedCodeFromUrl(new URL(url).search), 'DHM-ISS-2026-ABCD2345');
   assert.equal(parseIssuedCodeFromUrl('?i=hello'), null);
   assert.equal(parseIssuedCodeFromUrl('?t=DHM-TR-2026-ABCD1234'), null);

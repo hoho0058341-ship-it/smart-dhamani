@@ -35,6 +35,7 @@ import {
 import { auth } from '../firebase';
 import { saveUserProfile } from '../services/cloudSync';
 import { normalizeSaudiPhone } from '../utils/phoneAuth';
+import { getSiteBaseUrl } from '../utils/siteUrl';
 
 interface AuthPortalScreenProps {
   defaultRole?: PortalRole;
@@ -630,10 +631,7 @@ export function AuthPortalScreen({
                   <button
                     type="button"
                     onClick={() =>
-                      window.open(
-                        'https://hoho0058341-ship-it.github.io/smart-dhamani/',
-                        '_system'
-                      )
+                      window.open(getSiteBaseUrl(), '_system')
                     }
                     className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
                   >

@@ -2,10 +2,9 @@
 // The link carries only the existing DHM-TR code; claiming still goes
 // through transfers/{code} with its one-time rules. No new collection
 // and no direct ownership change.
-export const TRANSFER_ACCEPT_BASE =
-  'https://hoho0058341-ship-it.github.io/smart-dhamani/';
+import { getSiteBaseUrl } from './siteUrl';
 
-export function buildTransferAcceptUrl(code: string, base = TRANSFER_ACCEPT_BASE): string {
+export function buildTransferAcceptUrl(code: string, base = getSiteBaseUrl()): string {
   return `${base}?t=${encodeURIComponent(code.trim())}`;
 }
 
@@ -24,7 +23,7 @@ export function parseTransferCodeFromUrl(search: string): string | null {
 // snapshot lives in the shared transfers/{code} doc (published and
 // confirmed before the link is shown), expires after 24 hours, and is
 // consumed once by the consumer's accept OR reject decision.
-export function buildIssuedAcceptUrl(code: string, base = TRANSFER_ACCEPT_BASE): string {
+export function buildIssuedAcceptUrl(code: string, base = getSiteBaseUrl()): string {
   return `${base}?i=${encodeURIComponent(code.trim().toUpperCase())}`;
 }
 
