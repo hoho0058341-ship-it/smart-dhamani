@@ -34,6 +34,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase';
 import { saveUserProfile } from '../services/cloudSync';
+import { normalizeSaudiPhone } from '../utils/phoneAuth';
 
 interface AuthPortalScreenProps {
   defaultRole?: PortalRole;
@@ -119,6 +120,12 @@ export function AuthPortalScreen({
   const normalizeDigits = (value: string) => value.replace(/\s+/g, '').trim();
 
   const authErrorMessage = (err: unknown): string => {
+    const code = ((err as { code?: string })?.code || '').toLowerCase();
+    const text = authErrorText(err);
+    return code && !text.includes(code) ? `${text} (${code})` : text;
+  };
+
+  const authErrorText = (err: unknown): string => {
     const code = ((err as { code?: string })?.code || '').toLowerCase();
     const raw = (err as { message?: string })?.message || '';
     setErrorAction(null);
@@ -307,42 +314,39 @@ export function AuthPortalScreen({
     }
   };
 
-  const normalizeSaudiPhone = (value: string): string => {
-    const western = value
-      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
-    let digits = western.replace(/[^\d+]/g, '');
-    if (digits.startsWith('00')) digits = `+${digits.slice(2)}`;
-    if (digits.startsWith('+9660')) digits = `+966${digits.slice(5)}`;
-    if (digits.startsWith('+966')) return digits;
-    if (digits.startsWith('966')) return `+${digits}`;
-    if (digits.startsWith('05')) return `+966${digits.slice(1)}`;
-    if (digits.startsWith('5')) return `+966${digits}`;
-    return digits;
+  const resetRecaptcha = () => {
+    try { recaptchaRef.current?.clear(); } catch { /* already cleared */ }
+    recaptchaRef.current = null;
+    const container = document.getElementById('recaptcha-container');
+    if (container) container.innerHTML = '';
   };
 
   const handleSendOtp = async () => {
     setError('');
     setErrorAction(null);
     const phone = normalizeSaudiPhone(otpPhone || consumerPhone || consumerIdentifier);
-    if (!/^\+9665\d{8}$/.test(phone)) {
+    if (!phone) {
       setError(isEn ? 'Enter a valid Saudi mobile number.' : 'أدخل رقم جوال سعودي صحيح (05xxxxxxxx).');
       return;
     }
     setSubmitting(true);
     try {
+      if (!document.getElementById('recaptcha-container')) {
+        throw Object.assign(new Error('recaptcha-container missing'), { code: 'auth/captcha-check-failed' });
+      }
       if (!recaptchaRef.current) {
         recaptchaRef.current = new RecaptchaVerifier(auth, 'recaptcha-container', {
           size: 'invisible',
+          'expired-callback': () => resetRecaptcha(),
         });
+        await recaptchaRef.current.render();
       }
       confirmationRef.current = await signInWithPhoneNumber(auth, phone, recaptchaRef.current);
       setOtpPhone(phone);
       setOtpSent(true);
     } catch (err) {
       setError(authErrorMessage(err));
-      recaptchaRef.current?.clear();
-      recaptchaRef.current = null;
+      resetRecaptcha();
     } finally {
       setSubmitting(false);
     }
