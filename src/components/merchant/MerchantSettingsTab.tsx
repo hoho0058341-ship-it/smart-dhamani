@@ -21,6 +21,7 @@ import type {
 } from '../../types/warranty';
 import { triggerFileDownload } from '../../utils/storage';
 import { useLanguage } from '../../i18n';
+import { SettingsGearIcon, StoreIcon } from '../AppIcons';
 
 interface MerchantSettingsTabProps {
   session: PortalSession;
@@ -145,8 +146,8 @@ export function MerchantSettingsTab({
         {/* Identity & ZATCA Info */}
         <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-2.5">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
-              <Store className="h-5 w-5" />
+            <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+              <StoreIcon className="h-11 w-11" />
             </span>
             <div>
               <h2 className="text-[16px] font-extrabold text-[#0f5132]">
@@ -305,8 +306,8 @@ export function MerchantSettingsTab({
         <section className="dhamani-card flex flex-col justify-between border border-[#dcebe2] bg-white p-5 sm:p-6">
           <div className="space-y-3.5">
             <div className="mb-4 flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                <ShieldCheck className="h-5 w-5" />
+              <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+                <SettingsGearIcon className="h-11 w-11" />
               </span>
               <div>
                 <h2 className="text-[16px] font-extrabold text-[#0f5132]">

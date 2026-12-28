@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { MerchantBranch } from '../../types/warranty';
 import { useLanguage } from '../../i18n';
+import { BranchesIcon } from '../AppIcons';
 
 interface MerchantBranchesTabProps {
   merchantName: string;
@@ -76,8 +77,8 @@ export function MerchantBranchesTab({
     <div className="grid gap-5 xl:grid-cols-[0.9fr_1.1fr]">
       <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2.5">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-            <PlusCircle className="h-5 w-5" />
+          <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+            <BranchesIcon className="h-11 w-11" />
           </span>
           <div>
             <h2 className="text-[17px] font-extrabold text-[#0f5132]">
@@ -197,7 +198,7 @@ export function MerchantBranchesTab({
 
         {branches.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
-            <Store className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
+            <BranchesIcon className="mx-auto mb-2.5 h-14 w-14" />
             <p className="text-[14px] font-bold text-[#0f5132]">
               {isEn ? 'No branches added yet' : 'لم تُضف أي فروع بعد'}
             </p>

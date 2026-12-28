@@ -12,6 +12,7 @@ import type { Claim, Warranty } from '../../types/warranty';
 import { getWarrantyStatus } from '../../utils/warrantyLogic';
 import { triggerFileDownload } from '../../utils/storage';
 import { useLanguage } from '../../i18n';
+import { CustomersIcon } from '../AppIcons';
 
 interface MerchantCustomersTabProps {
   warranties: Warranty[];
@@ -116,8 +117,8 @@ export function MerchantCustomersTab({
     <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
-            <Users className="h-5 w-5" />
+          <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+            <CustomersIcon className="h-11 w-11" />
           </span>
           <div>
             <h2 className="text-[17px] font-extrabold text-[#0f5132]">
@@ -161,7 +162,7 @@ export function MerchantCustomersTab({
 
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
-          <Users className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
+          <CustomersIcon className="mx-auto mb-2.5 h-14 w-14" />
           <p className="text-[14px] font-bold text-[#0f5132]">
             {customers.length === 0
               ? isEn
@@ -187,8 +188,8 @@ export function MerchantCustomersTab({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                      <Phone className="h-4.5 w-4.5" />
+                    <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+                      <CustomersIcon className="h-11 w-11" />
                     </span>
                     <div>
                       <h3 className="font-mono text-[15px] font-extrabold text-[#0f2e20]" dir="ltr">

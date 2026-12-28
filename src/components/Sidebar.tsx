@@ -10,6 +10,7 @@ import {
   RightsScaleIcon,
   ScanInvoiceIcon,
   SettingsGearIcon,
+  StoreIcon,
 } from './AppIcons';
 import type { NavView, PortalSession, UserProfile } from '../types/warranty';
 import { useLanguage } from '../i18n';
@@ -158,7 +159,7 @@ export function Sidebar({
             }}
             className="flex min-h-[42px] w-full items-center gap-2.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12.5px] font-bold text-white transition-colors hover:bg-white/20"
           >
-            <Store className="h-4 w-4 shrink-0 text-[#a7f3d0]" />
+            <StoreIcon className="h-7 w-7 shrink-0" />
             <span className="truncate">
               {!portalSession || portalSession.isGuest
                 ? lang === 'ar'
@@ -178,7 +179,7 @@ export function Sidebar({
             }}
             className="flex min-h-[42px] w-full items-center gap-2.5 rounded-xl border border-dashed border-[#fbbf24]/70 bg-[#f59e0b]/15 px-3 text-[12.5px] font-bold text-[#fde68a] transition-colors hover:bg-[#f59e0b]/25"
           >
-            <Store className="h-4 w-4 shrink-0" />
+            <StoreIcon className="h-7 w-7 shrink-0" />
             <span className="truncate">
               {lang === 'ar' ? 'منشأة تجريبية (للتصميم)' : 'Demo business (design)'}
             </span>

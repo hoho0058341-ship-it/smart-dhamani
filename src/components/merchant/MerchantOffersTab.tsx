@@ -20,6 +20,7 @@ import type {
 } from '../../types/warranty';
 import { getTodayISODate, toISODateUTC } from '../../utils/warrantyLogic';
 import { useLanguage } from '../../i18n';
+import { OffersIcon } from '../AppIcons';
 
 interface MerchantOffersTabProps {
   merchantName: string;
@@ -189,8 +190,8 @@ export function MerchantOffersTab({
         <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                <Megaphone className="h-5 w-5" />
+              <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+                <OffersIcon className="h-11 w-11" />
               </span>
               <div>
                 <h2 className="text-[17px] font-extrabold text-[#0f5132]">
@@ -440,7 +441,7 @@ export function MerchantOffersTab({
 
           {offers.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
-              <Tag className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
+              <OffersIcon className="mx-auto mb-2.5 h-14 w-14" />
               <p className="text-[14px] font-bold text-[#0f5132]">
                 {isEn ? 'No offers sent yet' : 'لا توجد عروض مرسلة بعد'}
               </p>

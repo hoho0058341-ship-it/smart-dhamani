@@ -467,3 +467,121 @@ export function ExpiredIcon({ className = 'h-11 w-11' }: IconProps) {
     </svg>
   );
 }
+
+export function CustomersIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('body')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#34d399" /><stop offset="1" stopColor="#047857" />
+        </linearGradient>
+        <radialGradient id={id('face')} cx="0.35" cy="0.3" r="0.95">
+          <stop offset="0" stopColor="#fef3c7" /><stop offset="1" stopColor="#f59e0b" />
+        </radialGradient>
+        <linearGradient id={id('side')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#a7f3d0" /><stop offset="1" stopColor="#10b981" />
+        </linearGradient>
+      </defs>
+      <circle cx="15" cy="24" r="7" fill={`url(#${id('side')})`} stroke={OUTLINE} strokeWidth="1.8" />
+      <circle cx="49" cy="24" r="7" fill={`url(#${id('side')})`} stroke={OUTLINE} strokeWidth="1.8" />
+      <path d="M4 52c1.5-8 6-12 11-12s9.5 4 11 12zM38 52c1.5-8 6-12 11-12s9.5 4 11 12z" fill={`url(#${id('side')})`} stroke={OUTLINE} strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="32" cy="20" r="10" fill={`url(#${id('face')})`} stroke="#92400e" strokeWidth="1.9" />
+      <ellipse cx="28" cy="15" rx="4" ry="2.4" fill="#fff" opacity="0.55" transform="rotate(-18 28 15)" />
+      <path d="M15 58c2-11 8.5-16 17-16s15 5 17 16z" fill={`url(#${id('body')})`} stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M32 42l-4 7 4 4 4-4z" fill="#ecfdf5" stroke="#065f46" strokeWidth="1.4" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function BranchesIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('shop')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#d9f2e4" />
+        </linearGradient>
+        <linearGradient id={id('awn')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#34d399" /><stop offset="1" stopColor="#047857" />
+        </linearGradient>
+        <radialGradient id={id('pin')} cx="0.35" cy="0.3" r="0.95">
+          <stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#d97706" />
+        </radialGradient>
+      </defs>
+      <path d="M12 24l4-13h32l4 13a7 7 0 0 1-13 3.4A7.5 7.5 0 0 1 32 30a7.5 7.5 0 0 1-7-2.6A7 7 0 0 1 12 24z" fill={`url(#${id('awn')})`} stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M22 11l-2 14M42 11l2 14" stroke="#a7f3d0" strokeWidth="3" strokeLinecap="round" />
+      <path d="M15 32v24h34V32" fill={`url(#${id('shop')})`} stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+      <rect x="20" y="38" width="10" height="10" rx="2" fill="#a7f3d0" stroke="#065f46" strokeWidth="1.6" />
+      <path d="M37 56V40a5 5 0 0 1 10 0v16z" fill="#059669" stroke={OUTLINE} strokeWidth="1.7" strokeLinejoin="round" />
+      <path d="M50 34c5 0 9 3.8 9 8.6 0 6.4-9 13.4-9 13.4s-9-7-9-13.4C41 37.8 45 34 50 34z" fill={`url(#${id('pin')})`} stroke="#92400e" strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="50" cy="43" r="3.6" fill="#fffbeb" stroke="#92400e" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function WalletIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('wal')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#10b981" /><stop offset="1" stopColor="#064e3b" />
+        </linearGradient>
+        <radialGradient id={id('coin')} cx="0.35" cy="0.3" r="0.95">
+          <stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#d97706" />
+        </radialGradient>
+      </defs>
+      <circle cx="42" cy="13" r="9" fill={`url(#${id('coin')})`} stroke="#92400e" strokeWidth="1.8" />
+      <path d="M42 8v10M38.5 10.5c1-1.4 6-1.4 7 0M38.5 15.5c1 1.4 6 1.4 7 0" fill="none" stroke="#92400e" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M8 20a6 6 0 0 1 6-6h38a6 6 0 0 1 6 6v30a6 6 0 0 1-6 6H14a6 6 0 0 1-6-6z" fill={`url(#${id('wal')})`} stroke={OUTLINE} strokeWidth="2" />
+      <path d="M8 24h44" stroke="#6ee7b7" strokeWidth="2" opacity="0.7" />
+      <ellipse cx="24" cy="20" rx="10" ry="3" fill="#fff" opacity="0.25" />
+      <path d="M38 32h20v14H38a7 7 0 0 1 0-14z" fill="#ecfdf5" stroke={OUTLINE} strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="46" cy="39" r="3.4" fill={`url(#${id('coin')})`} stroke="#92400e" strokeWidth="1.4" />
+    </svg>
+  );
+}
+
+export function StoreIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('shop')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#ffffff" /><stop offset="1" stopColor="#d9f2e4" />
+        </linearGradient>
+        <linearGradient id={id('awn')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#34d399" /><stop offset="1" stopColor="#047857" />
+        </linearGradient>
+        <radialGradient id={id('seal')} cx="0.35" cy="0.3" r="0.9">
+          <stop offset="0" stopColor="#fde68a" /><stop offset="1" stopColor="#d97706" />
+        </radialGradient>
+      </defs>
+      <path d="M10 25l4.5-14h35L54 25a7.5 7.5 0 0 1-14.5 3.4A8 8 0 0 1 32 31a8 8 0 0 1-7.5-2.6A7.5 7.5 0 0 1 10 25z" fill={`url(#${id('awn')})`} stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+      <path d="M21 11l-2.4 15M43 11l2.4 15" stroke="#a7f3d0" strokeWidth="3.2" strokeLinecap="round" />
+      <path d="M14 33v23h36V33" fill={`url(#${id('shop')})`} stroke={OUTLINE} strokeWidth="2" strokeLinejoin="round" />
+      <rect x="19" y="39" width="11" height="11" rx="2" fill="#a7f3d0" stroke="#065f46" strokeWidth="1.6" />
+      <path d="M38 56V41a5 5 0 0 1 10 0v15z" fill="#059669" stroke={OUTLINE} strokeWidth="1.7" strokeLinejoin="round" />
+      <circle cx="52" cy="50" r="8" fill={`url(#${id('seal')})`} stroke="#92400e" strokeWidth="1.6" strokeDasharray="3 2.4" />
+      <circle cx="52" cy="50" r="5" fill="#059669" />
+      <path d="m49.4 50 1.9 1.9 3.5-3.8" fill="none" stroke="#fff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function WhatsAppIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <radialGradient id={id('bub')} cx="0.35" cy="0.28" r="1">
+          <stop offset="0" stopColor="#6ee7b7" /><stop offset="0.55" stopColor="#25d366" /><stop offset="1" stopColor="#128c4a" />
+        </radialGradient>
+      </defs>
+      <path d="M32 5a27 27 0 0 0-23 41.6L5 59l12.8-3.7A27 27 0 1 0 32 5z" fill={`url(#${id('bub')})`} stroke="#0b5c34" strokeWidth="2" strokeLinejoin="round" />
+      <ellipse cx="23" cy="16" rx="9" ry="4.5" fill="#fff" opacity="0.35" transform="rotate(-18 23 16)" />
+      <path d="M21.5 17.5c.8-1.7 2.6-2.6 4.3-2l2.7 1c1 .4 1.6 1.4 1.4 2.5l-.7 3.2c-.2 1 .2 2 1 2.7a26 26 0 0 0 8.6 6.2c.9.4 2 .3 2.8-.3l2.5-1.9c.9-.7 2.1-.7 3-.1l2.5 1.7c1.4 1 1.8 2.9 1 4.4-1 1.8-2.9 3-5 3.2C34.4 39 25 29.6 25.9 18.5c.1-.4.3-.7.6-1z" fill="#ffffff" transform="translate(-3.5,4) scale(1.06)" />
+    </svg>
+  );
+}

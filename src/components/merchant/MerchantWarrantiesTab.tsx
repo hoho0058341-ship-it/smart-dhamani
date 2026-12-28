@@ -42,8 +42,11 @@ import {
 import { CustomerQRScannerModal } from '../CustomerQRScannerModal';
 import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
 import { useLanguage } from '../../i18n';
+import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
+import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
 
 interface MerchantWarrantiesTabProps {
+  isDemo?: boolean;
   merchantName: string;
   session: PortalSession;
   warranties: Warranty[];
@@ -67,6 +70,7 @@ const CATEGORIES: WarrantyCategory[] = [
 ];
 
 export function MerchantWarrantiesTab({
+  isDemo = false,
   merchantName,
   session,
   warranties,
@@ -117,6 +121,28 @@ export function MerchantWarrantiesTab({
   const [error, setError] = useState('');
 
   // Backup QR confirmation modal
+  const [whatsAppSendingId, setWhatsAppSendingId] = useState<string | null>(null);
+
+  const handleSendWhatsApp = (w: Warranty) => {
+    if (whatsAppSendingId) return;
+    setWhatsAppSendingId(w.id);
+    const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
+    const url = buildMerchantWarrantyWhatsAppUrl(
+      {
+        product: w.product,
+        store: merchantName,
+        invoice: w.invoice,
+        purchaseDate: formatDate(w.purchase),
+        expiryDate: formatDate(st.endDate),
+        statusLabel: formatWarrantyStatus(st.key),
+        isDemo,
+      },
+      isEn ? 'en' : 'ar'
+    );
+    window.open(url, '_blank', 'noopener,noreferrer');
+    window.setTimeout(() => setWhatsAppSendingId(null), 3000);
+  };
+
   const [backupModalState, setBackupModalState] = useState<{
     open: boolean;
     warranty: Warranty | null;
@@ -379,8 +405,8 @@ export function MerchantWarrantiesTab({
       {/* Issue & Send Digital Warranty Form */}
       <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
         <div className="mb-4 flex items-center gap-2.5">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-            <PlusCircle className="h-5 w-5" />
+          <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+            <AddWarrantyIcon className="h-11 w-11" />
           </span>
           <div>
             <h2 className="text-[17px] font-extrabold text-[#0f5132]">
@@ -702,8 +728,8 @@ export function MerchantWarrantiesTab({
       <section className="dhamani-card flex flex-col border border-[#dcebe2] bg-white p-5 sm:p-6">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
-              <Building2 className="h-5 w-5" />
+            <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+              <MyWarrantiesIcon className="h-11 w-11" />
             </span>
             <div>
               <h2 className="text-[17px] font-extrabold text-[#0f5132]">
@@ -771,7 +797,7 @@ export function MerchantWarrantiesTab({
 
         {filtered.length === 0 ? (
           <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
-            <ShieldCheck className="mb-2.5 h-10 w-10 text-[#97bfa9]" />
+            <MyWarrantiesIcon className="mb-2.5 h-14 w-14" />
             <p className="text-[14px] font-bold text-[#0f5132]">
               {warranties.length === 0
                 ? isEn
@@ -901,6 +927,15 @@ export function MerchantWarrantiesTab({
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
+                    <button
+                      type="button"
+                      disabled={whatsAppSendingId !== null}
+                      onClick={() => handleSendWhatsApp(w)}
+                      className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#128c4a] px-3 text-[12.5px] font-extrabold text-white shadow-sm transition hover:bg-[#0e7a3f] disabled:cursor-wait disabled:opacity-60 min-[431px]:w-auto"
+                    >
+                      <WhatsAppIcon className="h-6 w-6 shrink-0" />
+                      <span>{isEn ? 'Send warranty via WhatsApp' : 'إرسال الضمان عبر واتساب'}</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleOpenExistingBackupQR(w)}

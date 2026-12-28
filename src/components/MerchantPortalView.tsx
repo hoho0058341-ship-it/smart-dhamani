@@ -1,27 +1,30 @@
 import { useMemo, useState } from 'react';
 import {
-  AlertTriangle,
   ArrowLeft,
-  ArrowLeftRight,
   ArrowRight,
   BadgeCheck,
-  ClipboardList,
-  LayoutDashboard,
   LogOut,
-  MapPin,
-  Megaphone,
   Menu,
   Phone,
-  PlusCircle,
-  Settings,
   ShieldCheck,
-  Store,
   Tag,
   User,
-  Users,
-  Wallet,
   X,
 } from 'lucide-react';
+import {
+  ActiveShieldIcon,
+  AddWarrantyIcon,
+  BranchesIcon,
+  ClaimsIcon,
+  CustomersIcon,
+  DashboardGridIcon,
+  MyWarrantiesIcon,
+  OffersIcon,
+  SettingsGearIcon,
+  StoreIcon,
+  TransferIcon,
+  WalletIcon,
+} from './AppIcons';
 import type {
   Claim,
   ClaimStatusKey,
@@ -228,41 +231,41 @@ export function MerchantPortalView({
   const navItems: Array<{
     id: MerchantNavSection;
     label: string;
-    icon: typeof LayoutDashboard;
+    icon: React.ComponentType<{ className?: string }>;
     count?: number;
   }> = [
-    { id: 'overview', label: t.merchant.tabs.overview, icon: LayoutDashboard },
+    { id: 'overview', label: t.merchant.tabs.overview, icon: DashboardGridIcon },
     {
       id: 'warranties',
       label: t.merchant.tabs.warranties,
-      icon: ShieldCheck,
+      icon: MyWarrantiesIcon,
       count: merchantWarranties.length || undefined,
     },
     {
       id: 'offers',
       label: t.merchant.tabs.offers,
-      icon: Megaphone,
+      icon: OffersIcon,
       count: activeOffersCount || undefined,
     },
     {
       id: 'customers',
       label: t.merchant.tabs.customers,
-      icon: Users,
+      icon: CustomersIcon,
       count: uniqueCustomersCount || undefined,
     },
     {
       id: 'claims',
       label: t.nav.claims,
-      icon: ClipboardList,
+      icon: ClaimsIcon,
       count: openClaimsCount || undefined,
     },
     {
       id: 'branches',
       label: t.merchant.tabs.branches,
-      icon: MapPin,
+      icon: BranchesIcon,
       count: merchantBranches.length || undefined,
     },
-    { id: 'settings', label: t.merchant.tabs.settings, icon: Settings },
+    { id: 'settings', label: t.merchant.tabs.settings, icon: SettingsGearIcon },
   ];
 
   const handleSelectSection = (id: MerchantNavSection) => {
@@ -309,7 +312,7 @@ export function MerchantPortalView({
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-extrabold text-[#0f5132]">{t.brandName}</p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10px] font-bold text-[#198754]">
-                  <Store className="h-2.5 w-2.5" />
+                  <StoreIcon className="h-4 w-4" />
                   <span>{isDemo ? (isEn ? 'Demo business' : 'منشأة تجريبية') : t.header.roleMerchant}</span>
                 </span>
               </div>
@@ -333,16 +336,16 @@ export function MerchantPortalView({
                 type="button"
                 onClick={() => handleSelectSection(item.id)}
                 aria-current={active ? 'page' : undefined}
-                className={`flex min-h-[44px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[13.5px] transition-colors ${
+                className={`flex min-h-[50px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[14px] transition-colors ${
                   active
                     ? 'bg-white font-bold text-[#0f5132]'
                     : 'font-medium text-[#d8efe2] hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <span className="flex items-center gap-3 whitespace-nowrap">
-                  <Icon
-                    className={`h-[18px] w-[18px] shrink-0 ${active ? 'text-[#198754]' : ''}`}
-                  />
+                  <span className="nav-icon-3d grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef8f2] shadow-sm">
+                    <Icon className="h-9 w-9" />
+                  </span>
                   <span>{item.label}</span>
                 </span>
                 {typeof item.count === 'number' && (
@@ -423,7 +426,7 @@ export function MerchantPortalView({
                 onClick={() => setActiveSection('offers')}
                 className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white hover:bg-white/20 sm:flex"
               >
-                <Megaphone className="h-4 w-4 text-[#a7f3d0]" />
+                <OffersIcon className="h-6 w-6" />
                 <span>{t.merchant.tabs.offers}</span>
               </button>
               <button
@@ -438,14 +441,38 @@ export function MerchantPortalView({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1260px] flex-1 space-y-4 px-3 py-4 pb-12 min-[431px]:space-y-5 min-[431px]:px-4 min-[431px]:py-5 sm:px-6 lg:px-8 lg:py-6">
+        <main className="mx-auto w-full max-w-[1260px] flex-1 space-y-4 px-3 py-4 pb-28 min-[431px]:space-y-5 lg:pb-12 min-[431px]:px-4 min-[431px]:py-5 sm:px-6 lg:px-8 lg:py-6">
           {activeSection === 'overview' && (
             <div className="space-y-5">
+              {/* Greeting — same approach as consumer dashboard */}
+              <section className="px-0.5 pt-1">
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-1 shadow-sm">
+                    <img
+                      src={`${import.meta.env.BASE_URL}logo-shield.png`}
+                      alt={t.brandName}
+                      className="h-full w-full object-contain"
+                    />
+                  </span>
+                  <span className="truncate text-[21px] font-extrabold tracking-tight text-[#0D5C34] sm:text-[23px]">
+                    {t.brandName}
+                  </span>
+                </div>
+                <h2 className="mt-5 text-[28px] font-extrabold leading-tight tracking-tight text-[#0D5C34] sm:text-[34px]">
+                  {isEn ? `Welcome, ${merchantName} 👋` : `أهلاً بك، ${merchantName} 👋`}
+                </h2>
+                <p className="mt-1.5 text-[15px] font-medium text-[#456655]">
+                  {isEn ? 'Your issued warranties, organized' : 'ضمانات منشأتك محفوظة ومرتبة'}
+                </p>
+                <p className="mt-0.5 text-[13px] text-[#6c8276]">
+                  {isEn ? 'Last updated: today' : 'آخر تحديث: اليوم'}
+                </p>
+              </section>
               {/* Verified Merchant Badge Banner */}
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b7dcc6] bg-gradient-to-r from-[#e8f5ee] to-white px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
-                    <BadgeCheck className="h-5 w-5" />
+                  <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]">
+                    <StoreIcon className="h-11 w-11" />
                   </span>
                   <div>
                     <p className="text-[14px] font-extrabold text-[#0f5132]">
@@ -477,7 +504,7 @@ export function MerchantPortalView({
                         {verifiedInvoicesCount}
                       </span>
                     </div>
-                    <ShieldCheck className="h-7 w-7 text-[#198754]" />
+                    <ActiveShieldIcon className="h-11 w-11 shrink-0" />
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-[#f5c2c7] bg-[#fff5f5] p-3.5">
                     <div>
@@ -488,7 +515,7 @@ export function MerchantPortalView({
                         {securityAlerts.length}
                       </span>
                     </div>
-                    <AlertTriangle className="h-7 w-7 text-[#c84b4b]" />
+                    <ClaimsIcon className="h-11 w-11 shrink-0" />
                   </div>
                   <div className="flex items-center justify-between rounded-xl border border-[#c6e6d3] bg-[#f4faf6] p-3.5">
                     <div>
@@ -499,7 +526,7 @@ export function MerchantPortalView({
                         {transferredWarrantiesCount}
                       </span>
                     </div>
-                    <ArrowLeftRight className="h-7 w-7 text-[#0f5132]" />
+                    <TransferIcon className="h-11 w-11 shrink-0" />
                   </div>
                 </div>
               </section>
@@ -509,18 +536,16 @@ export function MerchantPortalView({
                 <button
                   type="button"
                   onClick={() => setActiveSection('warranties')}
-                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-start transition-all hover:border-[#b7d6c4] sm:p-5"
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
                 >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <span className="text-[12px] font-medium text-[#5d786a]">
+                  <div className="flex w-full flex-col items-center gap-1">
+                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
                       {t.merchant.issuedWarrantiesStat}
                     </span>
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
-                      <ShieldCheck className="h-5 w-5" />
-                    </span>
+                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><MyWarrantiesIcon className="h-12 w-12" /></span>
                   </div>
                   <div>
-                    <span className="block font-mono text-[28px] font-extrabold text-[#0f5132] tabular-nums">
+                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#0f5132] tabular-nums">
                       {merchantWarranties.length}
                     </span>
                     <span className="text-[11.5px] text-[#5d786a]">
@@ -532,15 +557,13 @@ export function MerchantPortalView({
                 <button
                   type="button"
                   onClick={() => setActiveSection('customers')}
-                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-start transition-all hover:border-[#b7d6c4] sm:p-5"
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
                 >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <span className="text-[12px] font-medium text-[#5d786a]">
+                  <div className="flex w-full flex-col items-center gap-1">
+                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
                       {isEn ? 'Protected Sales' : 'المبيعات المضمونة'}
                     </span>
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                      <Wallet className="h-5 w-5" />
-                    </span>
+                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><WalletIcon className="h-12 w-12" /></span>
                   </div>
                   <div>
                     <span className="block text-[22px] font-extrabold text-[#198754] tabular-nums sm:text-[25px]">
@@ -555,18 +578,16 @@ export function MerchantPortalView({
                 <button
                   type="button"
                   onClick={() => setActiveSection('offers')}
-                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-start transition-all hover:border-[#b7d6c4] sm:p-5"
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
                 >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <span className="text-[12px] font-medium text-[#5d786a]">
+                  <div className="flex w-full flex-col items-center gap-1">
+                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
                       {t.merchant.activeOffersStat}
                     </span>
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
-                      <Megaphone className="h-5 w-5" />
-                    </span>
+                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><OffersIcon className="h-12 w-12" /></span>
                   </div>
                   <div>
-                    <span className="block font-mono text-[28px] font-extrabold text-[#0f5132] tabular-nums">
+                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#0f5132] tabular-nums">
                       {activeOffersCount}
                     </span>
                     <span className="text-[11.5px] text-[#5d786a]">
@@ -578,18 +599,16 @@ export function MerchantPortalView({
                 <button
                   type="button"
                   onClick={() => setActiveSection('claims')}
-                  className="dhamani-card flex flex-col justify-between gap-2.5 border border-[#e3efe8] bg-white p-4 text-start transition-all hover:border-[#b7d6c4] sm:p-5"
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
                 >
-                  <div className="flex w-full items-start justify-between gap-2">
-                    <span className="text-[12px] font-medium text-[#5d786a]">
+                  <div className="flex w-full flex-col items-center gap-1">
+                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
                       {t.dashboard.openClaims}
                     </span>
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#fff4e6] text-[#e88b32]">
-                      <ClipboardList className="h-5 w-5" />
-                    </span>
+                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><ClaimsIcon className="h-12 w-12" /></span>
                   </div>
                   <div>
-                    <span className="block font-mono text-[28px] font-extrabold text-[#c96f18] tabular-nums">
+                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#c96f18] tabular-nums">
                       {openClaimsCount}
                     </span>
                     <span className="text-[11.5px] text-[#5d786a]">
@@ -610,7 +629,7 @@ export function MerchantPortalView({
                     onClick={() => setActiveSection('warranties')}
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-3 text-[13px] font-bold text-white hover:bg-[#146c43]"
                   >
-                    <PlusCircle className="h-4 w-4" />
+                    <AddWarrantyIcon className="h-7 w-7 shrink-0" />
                     <span>{isEn ? 'Issue Warranty' : 'إصدار ضمان'}</span>
                   </button>
                   <button
@@ -618,7 +637,7 @@ export function MerchantPortalView({
                     onClick={() => setActiveSection('offers')}
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-3 text-[13px] font-bold text-white hover:bg-[#0b3d26]"
                   >
-                    <Megaphone className="h-4 w-4" />
+                    <OffersIcon className="h-7 w-7 shrink-0" />
                     <span>{isEn ? 'Send Offer' : 'إرسال عرض'}</span>
                   </button>
                   <button
@@ -626,7 +645,7 @@ export function MerchantPortalView({
                     onClick={() => setActiveSection('branches')}
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
-                    <MapPin className="h-4 w-4 text-[#198754]" />
+                    <BranchesIcon className="h-7 w-7 shrink-0" />
                     <span>{t.merchant.tabs.branches}</span>
                   </button>
                   <button
@@ -634,7 +653,7 @@ export function MerchantPortalView({
                     onClick={() => setActiveSection('settings')}
                     className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-[#f7fbf8] px-3 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
                   >
-                    <Settings className="h-4 w-4 text-[#198754]" />
+                    <SettingsGearIcon className="h-7 w-7 shrink-0" />
                     <span>{t.merchant.tabs.settings}</span>
                   </button>
                 </div>
@@ -644,8 +663,9 @@ export function MerchantPortalView({
                 {/* Recent issued warranties */}
                 <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="text-[15.5px] font-extrabold text-[#0f5132]">
-                      {isEn ? 'Recently Issued Warranties' : 'أحدث الضمانات الصادرة'}
+                    <h2 className="flex items-center gap-2 text-[15.5px] font-extrabold text-[#0f5132]">
+                      <span className="icon-3d grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]"><MyWarrantiesIcon className="h-10 w-10" /></span>
+                      <span>{isEn ? 'Recently Issued Warranties' : 'أحدث الضمانات الصادرة'}</span>
                     </h2>
                     <button
                       type="button"
@@ -692,8 +712,9 @@ export function MerchantPortalView({
                 {/* Active offers snapshot */}
                 <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
                   <div className="mb-3 flex items-center justify-between gap-2">
-                    <h2 className="text-[15.5px] font-extrabold text-[#0f5132]">
-                      {isEn ? 'Latest Promotional Offers' : 'آخر العروض الترويجية'}
+                    <h2 className="flex items-center gap-2 text-[15.5px] font-extrabold text-[#0f5132]">
+                      <span className="icon-3d grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]"><OffersIcon className="h-10 w-10" /></span>
+                      <span>{isEn ? 'Latest Promotional Offers' : 'آخر العروض الترويجية'}</span>
                     </h2>
                     <button
                       type="button"
@@ -744,6 +765,7 @@ export function MerchantPortalView({
 
           {activeSection === 'warranties' && (
             <MerchantWarrantiesTab
+              isDemo={isDemo}
               merchantName={merchantName}
               session={session}
               warranties={merchantWarranties}
@@ -791,8 +813,9 @@ export function MerchantPortalView({
             <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-[17px] font-extrabold text-[#0f5132]">
-                    {isEn ? 'Customer Claims & After-Sales Support' : 'مطالبات العملاء وخدمة ما بعد البيع'}
+                  <h2 className="flex items-center gap-2.5 text-[17px] font-extrabold text-[#0f5132]">
+                    <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#e8f5ee]"><ClaimsIcon className="h-11 w-11" /></span>
+                    <span>{isEn ? 'Customer Claims & After-Sales Support' : 'مطالبات العملاء وخدمة ما بعد البيع'}</span>
                   </h2>
                   <p className="text-[12.5px] text-[#5d786a]">
                     {isEn
@@ -826,7 +849,7 @@ export function MerchantPortalView({
 
               {filteredClaims.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] px-4 py-12 text-center">
-                  <ClipboardList className="mx-auto mb-2.5 h-10 w-10 text-[#97bfa9]" />
+                  <ClaimsIcon className="mx-auto mb-2.5 h-14 w-14" />
                   <p className="text-[14px] font-bold text-[#0f5132]">{t.claims.empty}</p>
                 </div>
               ) : (
@@ -921,6 +944,52 @@ export function MerchantPortalView({
           )}
         </main>
       </div>
+
+      {/* Merchant bottom bar — same approach as consumer BottomNav */}
+      <nav
+        aria-label={t.merchant.portalTitle}
+        className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#dcebe2] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_22px_rgba(15,81,50,0.08)] lg:hidden"
+      >
+        <div className="mx-auto grid h-[64px] max-w-lg grid-cols-5 items-center gap-0 px-1 min-[431px]:h-[72px] min-[431px]:gap-0.5 min-[431px]:px-1.5">
+          {(
+            [
+              { id: 'overview', label: isEn ? 'Home' : 'لوحة التحكم', Icon: DashboardGridIcon },
+              { id: 'warranties', label: isEn ? 'Warranties' : 'الضمانات', Icon: MyWarrantiesIcon },
+              { id: 'customers', label: isEn ? 'Customers' : 'العملاء', Icon: CustomersIcon },
+              { id: 'claims', label: t.nav.claims, Icon: ClaimsIcon },
+              { id: 'settings', label: t.merchant.tabs.settings, Icon: SettingsGearIcon },
+            ] as Array<{ id: MerchantNavSection; label: string; Icon: React.ComponentType<{ className?: string }> }>
+          ).map(({ id, label, Icon }) => {
+            const active = activeSection === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleSelectSection(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0 rounded-2xl px-0.5 text-[9px] font-bold leading-tight transition-colors min-[400px]:text-[11px] min-[431px]:min-h-[56px] min-[431px]:gap-0.5 min-[431px]:text-[10px] ${
+                  active ? 'bg-[#e7f6ee] text-[#0D5C34]' : 'text-[#6c8276] hover:text-[#0D5C34]'
+                }`}
+              >
+                {active && (
+                  <span className="absolute -top-[9px] h-[3px] w-10 rounded-full bg-[#10B981]" aria-hidden="true" />
+                )}
+                <span className="relative">
+                  <Icon
+                    className={`nav-icon-3d h-[23px] w-[23px] drop-shadow-[0_2px_2px_rgba(6,78,59,0.25)] min-[431px]:h-[27px] min-[431px]:w-[27px] ${
+                      active ? 'scale-110' : 'opacity-80 saturate-[0.85]'
+                    }`}
+                  />
+                  {id === 'claims' && openClaimsCount > 0 && (
+                    <span className="absolute -top-0.5 -end-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#d94d4d]" />
+                  )}
+                </span>
+                <span className="max-w-full text-center">{label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }
