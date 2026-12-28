@@ -22,21 +22,38 @@ export function AppUpdateMenuItem() {
   const [available, setAvailable] = useState<number | null>(null);
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
-  const [checkFailed, setCheckFailed] = useState(false);
+  const [checkError, setCheckError] = useState<string | null>(null);
 
   const check = useCallback(async () => {
     setChecking(true);
     try {
-      const version = await fetchAvailableVersion();
-      setAvailable(version);
-      setCheckFailed(version === null);
+      const result = await fetchAvailableVersion();
+      if (result.ok) {
+        setAvailable(result.version);
+        setCheckError(null);
+      } else {
+        setAvailable(null);
+        setCheckError(
+          result.reason === 'http'
+            ? isEn
+              ? `Version file returned error ${result.status}.`
+              : `ملف النسخة ردّ بخطأ ${result.status}.`
+            : result.reason === 'invalid'
+              ? isEn
+                ? 'Version file is invalid.'
+                : 'ملف النسخة غير صالح.'
+              : isEn
+                ? 'Could not reach the version file; check your connection.'
+                : 'تعذّر الوصول لملف النسخة، تأكد من الاتصال.',
+        );
+      }
     } catch {
-      setCheckFailed(true);
+      setCheckError(isEn ? 'Version check failed.' : 'فشل التحقق من النسخة.');
     } finally {
       setChecking(false);
       setChecked(true);
     }
-  }, []);
+  }, [isEn]);
 
   // Version check only (no data sync): lets the badge appear by itself.
   useEffect(() => {
@@ -85,16 +102,14 @@ export function AppUpdateMenuItem() {
               {available !== null ? `v${available}` : '—'}
             </span>
           </p>
-          {checked && !checking && !hasUpdate && !checkFailed && (
+          {checked && !checking && !hasUpdate && !checkError && (
             <p className="font-bold text-[#a7f3d0]">
               {isEn ? 'You are on the latest version ✓' : 'أنت على أحدث نسخة ✓'}
             </p>
           )}
-          {checkFailed && !checking && (
+          {checkError && !checking && (
             <p className="font-bold text-[#fde68a]">
-              {isEn
-                ? 'Could not check; make sure you are online.'
-                : 'تعذّر التحقق، تأكد من الاتصال بالإنترنت.'}
+{checkError}
             </p>
           )}
           {hasUpdate && (

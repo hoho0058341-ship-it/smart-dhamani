@@ -1,6 +1,6 @@
 // In-app update check. Bump APP_VERSION together with public/version.json
 // and the service-worker cache name on every release.
-export const APP_VERSION = 44;
+export const APP_VERSION = 45;
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
 export const APK_DOWNLOAD_URL =
@@ -29,12 +29,26 @@ export function isNewerVersion(available: number | null, current = APP_VERSION):
 }
 
 /** Fetch the published version number; null when unreachable/invalid. */
-export async function fetchAvailableVersion(): Promise<number | null> {
+export type VersionCheckResult =
+  | { ok: true; version: number }
+  | { ok: false; reason: 'http' | 'invalid' | 'network'; status?: number };
+
+export async function fetchAvailableVersion(): Promise<VersionCheckResult> {
   const base = isNativeApp() ? SITE_VERSION_URL : `${import.meta.env.BASE_URL}version.json`;
-  const response = await fetch(`${base}?t=${Date.now()}`, { cache: 'no-store' });
-  if (!response.ok) return null;
-  const data = (await response.json()) as { version?: unknown };
-  return parseVersion(data.version);
+  let response: Response;
+  try {
+    response = await fetch(`${base}?t=${Date.now()}`, { cache: 'no-store' });
+  } catch {
+    return { ok: false, reason: 'network' };
+  }
+  if (!response.ok) return { ok: false, reason: 'http', status: response.status };
+  try {
+    const data = (await response.json()) as { version?: unknown };
+    const version = parseVersion(data.version);
+    return version === null ? { ok: false, reason: 'invalid' } : { ok: true, version };
+  } catch {
+    return { ok: false, reason: 'invalid' };
+  }
 }
 
 /** Apply the update: APK download in the Android app, SW refresh on web. */
