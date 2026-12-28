@@ -45,6 +45,8 @@ import { MerchantBranchesTab } from './merchant/MerchantBranchesTab';
 import { MerchantSettingsTab } from './merchant/MerchantSettingsTab';
 
 interface MerchantPortalViewProps {
+  /** Demo business: sample data only; badges/exit labels say so plainly. */
+  isDemo?: boolean;
   session: PortalSession;
   warranties: Warranty[];
   claims: Claim[];
@@ -87,6 +89,7 @@ const CLAIM_ACTION_STATUSES: ClaimStatusKey[] = [
 ];
 
 export function MerchantPortalView({
+  isDemo = false,
   session,
   warranties,
   claims,
@@ -307,7 +310,7 @@ export function MerchantPortalView({
                 <p className="truncate text-[15px] font-extrabold text-[#0f5132]">{t.brandName}</p>
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10px] font-bold text-[#198754]">
                   <Store className="h-2.5 w-2.5" />
-                  <span>{t.header.roleMerchant}</span>
+                  <span>{isDemo ? (isEn ? 'Demo business' : 'منشأة تجريبية') : t.header.roleMerchant}</span>
                 </span>
               </div>
             </div>
@@ -363,7 +366,7 @@ export function MerchantPortalView({
             className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-white px-3 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
           >
             <User className="h-4 w-4 text-[#198754]" />
-            <span>{t.merchant.switchToConsumer}</span>
+            <span>{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
           </button>
           <button
             type="button"
@@ -371,7 +374,7 @@ export function MerchantPortalView({
             className="flex min-h-[38px] w-full items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white transition-colors hover:bg-white/20"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>{t.merchant.logout}</span>
+            <span>{isDemo ? (isEn ? 'Exit demo' : 'خروج من التجريبي') : t.merchant.logout}</span>
           </button>
         </div>
       </aside>
@@ -401,7 +404,7 @@ export function MerchantPortalView({
                   </h1>
                   <span className="hidden items-center gap-1 rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f5132] sm:inline-flex">
                     <BadgeCheck className="h-3.5 w-3.5 text-[#198754]" />
-                    <span>{t.merchant.verifiedBadge}</span>
+                    <span>{isDemo ? (isEn ? 'Demo — not verified' : 'تجريبي — غير موثّق') : t.merchant.verifiedBadge}</span>
                   </span>
                 </div>
                 <p className="hidden truncate text-[11.5px] text-[#bfe3d0] sm:block">
@@ -429,7 +432,7 @@ export function MerchantPortalView({
                 className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
               >
                 <User className="h-4 w-4 text-[#198754]" />
-                <span className="hidden sm:inline">{t.merchant.switchToConsumer}</span>
+                <span className="hidden sm:inline">{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
               </button>
             </div>
           </div>
@@ -446,7 +449,7 @@ export function MerchantPortalView({
                   </span>
                   <div>
                     <p className="text-[14px] font-extrabold text-[#0f5132]">
-                      {t.merchant.verifiedBadge}
+                      {isDemo ? (isEn ? 'Demo business — sample data for design' : 'منشأة تجريبية — بيانات عينة للتصميم') : t.merchant.verifiedBadge}
                     </p>
                     <p className="text-[12px] text-[#3f5c4d]">
                       {merchantName} · CR: {merchantCR}

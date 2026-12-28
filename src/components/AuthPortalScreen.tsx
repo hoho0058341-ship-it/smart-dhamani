@@ -44,6 +44,7 @@ interface AuthPortalScreenProps {
   warrantiesCount: number;
   onAuthenticated: (session: PortalSession) => void;
   onContinueAsGuest: () => void;
+  onEnterDemoMerchant: () => void;
 }
 
 const SAUDI_CITIES: Array<{ ar: string; en: string }> = [
@@ -66,6 +67,7 @@ export function AuthPortalScreen({
   defaultEmail = '',
   warrantiesCount,
   onAuthenticated,
+  onEnterDemoMerchant,
 }: AuthPortalScreenProps) {
   const { t, lang, dir, isRTL } = useLanguage();
   const isEn = lang === 'en';
@@ -564,6 +566,19 @@ export function AuthPortalScreen({
                 <span className="truncate">{isEn ? 'Business' : 'شركات (أعمال)'}</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={onEnterDemoMerchant}
+              className="mb-4 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#d97706]/60 bg-[#fff7e6] px-3 text-[13px] font-extrabold text-[#92400e] transition-colors hover:bg-[#ffedb8]"
+            >
+              <Store className="h-4 w-4 shrink-0" />
+              <span>
+                {isEn
+                  ? 'Enter demo business (design only — no account)'
+                  : 'دخول منشأة تجريبية (للتصميم — بدون حساب)'}
+              </span>
+            </button>
 
             {/* Sub-toggle: تسجيل الدخول / إنشاء حساب */}
             <div className="mb-5 flex items-center gap-4 border-b border-[#e5f0ea] text-[13px] font-bold">
