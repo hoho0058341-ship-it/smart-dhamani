@@ -287,7 +287,7 @@ export function MerchantPortalView({
           mobileMenuOpen ? 'translate-x-0 shadow-2xl' : closedTranslate
         }`}
       >
-        <div className="px-4 pt-5 pb-4">
+        <div className="safe-top-drawer px-4 pt-5 pb-4">
           <div className="relative rounded-2xl bg-white p-3.5 text-[#0f5132] shadow-sm">
             <button
               type="button"
@@ -379,7 +379,7 @@ export function MerchantPortalView({
       {/* Main Content Wrapper */}
       <div className="flex min-h-screen flex-col lg:ms-[264px]">
         {/* Curved emerald topbar */}
-        <header className="sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
+        <header className="app-topbar sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"

@@ -85,7 +85,7 @@ export function Sidebar({
           mobileOpen ? 'translate-x-0 shadow-2xl' : closedTranslateClass
         }`}
       >
-        <div className="px-4 pb-5 pt-5">
+        <div className="safe-top-drawer px-4 pb-5 pt-5">
           <div className="relative">
             <button
               type="button"

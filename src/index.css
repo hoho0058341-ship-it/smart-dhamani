@@ -226,3 +226,32 @@ button:hover .icon-bell { animation: bellWiggle .45s ease; transform-origin: 50%
   [class~="p-4"] { padding: 10px !important; }
   [class~="px-4"] { padding-inline: 10px !important; }
 }
+
+/* Safe area: keep headers/content below the phone status bar (clock,
+   battery, notifications) in the installed app and installed PWA.
+   env() is 0 in a normal browser, so no extra gap appears there.
+   viewport-fit=cover is already set in index.html. */
+:root {
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* Sticky app headers (individuals + merchant): green background extends
+   under the status bar, header content starts below it. */
+.app-topbar { padding-top: var(--safe-area-top); }
+/* Side drawers: existing pt-5 plus the status-bar height. */
+.safe-top-drawer { padding-top: calc(1.25rem + var(--safe-area-top)); }
+/* Auth brand panel on phones/tablets: existing pt-8 plus status bar. */
+@media (max-width: 1023px) {
+  .safe-top-auth { padding-top: calc(2rem + var(--safe-area-top)); }
+}
+/* Full-screen modals: never slide under the status bar. */
+[class~="fixed"][class~="inset-0"] {
+  padding-top: calc(1rem + var(--safe-area-top)) !important;
+  padding-bottom: calc(1rem + var(--safe-area-bottom)) !important;
+}
+@media (max-width: 430px) {
+  [class~="fixed"][class~="inset-0"] {
+    padding-top: calc(10px + var(--safe-area-top)) !important;
+    padding-bottom: calc(10px + var(--safe-area-bottom)) !important;
+  }
+}

@@ -52,7 +52,7 @@ export function Topbar({
   const isGuest = !portalSession || portalSession.isGuest;
 
   return (
-    <header className="no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
+    <header className="app-topbar no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
       <div
         className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
         aria-hidden="true"
