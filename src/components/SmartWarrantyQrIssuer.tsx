@@ -9,16 +9,27 @@ import { publishTransferCode } from '../services/cloudSync';
 import { auth } from '../firebase';
 import type { Warranty } from '../types/warranty';
 
-export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,isEn,onNotify}:{sellerName:string;vatNumber?:string;phone?:string;isEn:boolean;onNotify:(m:string,t?:'success'|'error')=>void}){
+export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,merchantCR,city,address,isEn,onNotify}:{sellerName:string;vatNumber?:string;phone?:string;merchantCR?:string;city?:string;address?:string;isEn:boolean;onNotify:(m:string,t?:'success'|'error')=>void}){
  const [open,setOpen]=useState(false); const [show,setShow]=useState(false); const [qr,setQr]=useState('');
  const [customerPhone,setCustomerPhone]=useState(''); const [sharing,setSharing]=useState(false);
  // One published one-time link per issued barcode, reused by WhatsApp + SMS.
  const linkRef=useRef<string>('');
- const [f,setF]=useState({invoiceNo:'',productName:'',partNumber:'',brand:'',months:'24',days:'',terms:isEn?DEFAULT_WARRANTY_TERMS_EN:DEFAULT_WARRANTY_TERMS_AR,total:''});
- const payload=useMemo(()=>encodeSmartWarrantyQr({invoiceNo:f.invoiceNo,productName:f.productName,partNumber:f.partNumber,brand:f.brand,warrantyMonths:f.days?undefined:Number(f.months)||undefined,warrantyDays:f.days?Number(f.days):undefined,terms:f.terms,total:f.total,sellerName,vatNumber,phone,issuedAt:new Date().toISOString()}),[f,sellerName,vatNumber,phone]);
- const gen=async()=>{ if(!f.invoiceNo.trim()||!f.productName.trim()){onNotify(isEn?'Enter invoice number and product':'أدخل رقم الفاتورة واسم المنتج','error');return;}
+ const [f,setF]=useState({company:sellerName||'',vat:vatNumber||'',cr:merchantCR||'',contact:phone||'',city:city||'',address:address||'',invoiceNo:'',productName:'',partNumber:'',brand:'',months:'24',days:'',terms:isEn?DEFAULT_WARRANTY_TERMS_EN:DEFAULT_WARRANTY_TERMS_AR,total:''});
+ const [warned,setWarned]=useState(false);
+ const payload=useMemo(()=>encodeSmartWarrantyQr({invoiceNo:f.invoiceNo,productName:f.productName,partNumber:f.partNumber,brand:f.brand,warrantyMonths:f.days?undefined:Number(f.months)||undefined,warrantyDays:f.days?Number(f.days):undefined,terms:f.terms,total:f.total,sellerName:f.company,vatNumber:f.vat,phone:f.contact,merchantCR:f.cr,city:f.city,address:f.address,issuedAt:new Date().toISOString()}),[f]);
+ const gen=async()=>{ const missing:[string,string][]=[];
+  if(!f.company.trim())missing.push(['اسم الشركة','company name']);
+  if(!/^\d{15}$/.test(f.vat.trim()))missing.push(['الرقم الضريبي (15 رقماً)','VAT number (15 digits)']);
+  if(!f.cr.trim())missing.push(['السجل التجاري','commercial registration']);
+  if(!f.contact.trim())missing.push(['رقم تواصل المنشأة','business contact']);
+  if(!f.city.trim())missing.push(['المدينة','city']);
+  if(!f.address.trim())missing.push(['العنوان','address']);
+  if(!f.invoiceNo.trim())missing.push(['رقم الفاتورة','invoice number']);
+  if(!f.productName.trim())missing.push(['اسم المنتج','product']);
+  if(!f.total.trim())missing.push(['الإجمالي شامل الضريبة','total incl. VAT']);
+  if(missing.length&&!warned){setWarned(true);onNotify((isEn?'Incomplete invoice, missing: ':'الفاتورة ناقصة، ينقصها: ')+missing.map(m=>isEn?m[1]:m[0]).join(isEn?', ':'، ')+(isEn?'. Complete them, or press again to issue anyway.':'. أكملها، أو اضغط مرة ثانية للإصدار رغم النقص.'),'error');return;}
   try{linkRef.current='';setQr(await QRCode.toDataURL(payload,{width:640,margin:2,errorCorrectionLevel:'M',color:{dark:'#0f5132',light:'#ffffff'}}));setShow(true);}catch{onNotify(isEn?'Could not generate QR':'تعذّر توليد الباركود','error');}};
- const printLabel=()=>{const w=window.open('','_blank');if(!w)return;w.document.write(`<html dir="rtl"><head><title>ضماني الذكي</title></head><body style="font-family:sans-serif;text-align:center;padding:24px"><h2 style="color:#0f5132">ضماني الذكي — باركود الضمان</h2><p>${sellerName} · ${f.productName}</p><p>فاتورة ${f.invoiceNo}${f.partNumber?` · قطعة ${f.partNumber}`:''}</p><img src="${qr}" style="width:320px;height:320px"/><p>امسح الرمز بتطبيق ضماني الذكي لحفظ الضمان</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
+ const printLabel=()=>{const w=window.open('','_blank');if(!w)return;w.document.write(`<html dir="rtl"><head><title>ضماني الذكي</title></head><body style="font-family:sans-serif;text-align:center;padding:24px"><h2 style="color:#0f5132">ضماني الذكي — باركود الضمان</h2><p>${f.company} · ${f.productName}</p><p>فاتورة ${f.invoiceNo}${f.partNumber?` · قطعة ${f.partNumber}`:''}</p><img src="${qr}" style="width:320px;height:320px"/><p>امسح الرمز بتطبيق ضماني الذكي لحفظ الضمان</p><script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close();};
  // Publish the one-time 24h accept link first (same transfers/{code}
  // mechanism as store issuance); never share a link that would fail.
  const ensureLink=async():Promise<string>=>{
@@ -27,8 +38,8 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,isEn,onNotify}
   if(!uid)throw new Error('auth');
   const code=generateBackupClaimCode();
   const now=new Date(); const expiresAt=new Date(now.getTime()+24*60*60*1000).toISOString();
-  const warranty:Warranty={id:`sd1-${now.getTime()}-${code.slice(-4).toLowerCase()}`,product:f.productName.trim(),brand:f.brand.trim(),store:sellerName,invoice:f.invoiceNo.trim(),partNumber:f.partNumber.trim()||undefined,storePhone:phone||undefined,warrantyTerms:f.terms.trim()||undefined,purchase:now.toISOString().slice(0,10),months:f.days?0:Number(f.months)||0,warrantyDays:f.days?Number(f.days):undefined,price:f.total.trim(),category:'أخرى',notes:'',issuedByMerchant:true,deliveryStatus:'pending_claim',claimCode:code,claimExpiresAt:expiresAt,consumerPhone:normalizeSaudiPhone(customerPhone)||undefined,consumerAcceptanceStatus:'pending_acceptance',vatNumber:vatNumber||undefined,createdAt:now.toISOString()};
-  await publishTransferCode(uid,{code,warrantyId:warranty.id,warrantySnapshot:warranty,fromOwner:sellerName,originalInvoiceFingerprint:'',createdAt:now.toISOString(),expiresAt});
+  const warranty:Warranty={id:`sd1-${now.getTime()}-${code.slice(-4).toLowerCase()}`,product:f.productName.trim(),brand:f.brand.trim(),store:f.company.trim(),invoice:f.invoiceNo.trim(),partNumber:f.partNumber.trim()||undefined,storePhone:f.contact.trim()||undefined,merchantCR:f.cr.trim()||undefined,merchantCity:f.city.trim()||undefined,merchantAddress:f.address.trim()||undefined,warrantyTerms:f.terms.trim()||undefined,purchase:now.toISOString().slice(0,10),months:f.days?0:Number(f.months)||0,warrantyDays:f.days?Number(f.days):undefined,price:f.total.trim(),category:'أخرى',notes:'',issuedByMerchant:true,deliveryStatus:'pending_claim',claimCode:code,claimExpiresAt:expiresAt,consumerPhone:normalizeSaudiPhone(customerPhone)||undefined,consumerAcceptanceStatus:'pending_acceptance',vatNumber:f.vat.trim()||undefined,createdAt:now.toISOString()};
+  await publishTransferCode(uid,{code,warrantyId:warranty.id,warrantySnapshot:warranty,fromOwner:f.company.trim(),originalInvoiceFingerprint:'',createdAt:now.toISOString(),expiresAt});
   linkRef.current=buildIssuedAcceptUrl(code);
   return linkRef.current;
  };
@@ -40,8 +51,8 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,isEn,onNotify}
   try{
    const url=await ensureLink();
    const target=channel==='whatsapp'
-     ? buildWhatsAppIssuedUrl(sellerName,f.productName,url,isEn?'en':'ar',normalized)
-     : buildSmsIssuedUrl(sellerName,f.productName,url,normalized,isEn?'en':'ar');
+     ? buildWhatsAppIssuedUrl(f.company,f.productName,url,isEn?'en':'ar',normalized)
+     : buildSmsIssuedUrl(f.company,f.productName,url,normalized,isEn?'en':'ar');
    window.open(target,'_blank','noopener,noreferrer');
    onNotify(isEn?'One-time link (24h) ready to send':'رابط مرة واحدة (24 ساعة) جاهز للإرسال');
   }catch{
@@ -49,18 +60,18 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,isEn,onNotify}
   }finally{setTimeout(()=>setSharing(false),1500);}
  };
  const inp="w-full rounded-xl border border-[#cce2d5] bg-white px-3 py-2.5 text-[13px] font-semibold text-[#0f2e20]";
- const fields:[keyof typeof f,string,string][]=[['invoiceNo','رقم الفاتورة','Invoice No'],['productName','اسم المنتج / الصنف','Product'],['partNumber','رقم القطعة (اختياري)','Part Number'],['brand','العلامة التجارية','Brand'],['months','مدة الضمان بالأشهر','Warranty months'],['days','أو بالأيام (اختياري)','Or days'],['terms','شروط الضمان (تلقائي وقابل للتعديل)','Terms (auto, editable)'],['total','الإجمالي شامل الضريبة','Total incl. VAT']];
+ const fields:[keyof typeof f,string,string][]=[['company','اسم الشركة / المتجر','Company / store name'],['vat','الرقم الضريبي (15 رقماً)','VAT number (15 digits)'],['cr','السجل التجاري','Commercial registration'],['contact','رقم تواصل المنشأة','Business contact'],['city','المدينة','City'],['address','العنوان / الحي','Address / district'],['invoiceNo','رقم الفاتورة','Invoice No'],['productName','اسم المنتج / الصنف','Product'],['partNumber','رقم القطعة (اختياري)','Part Number'],['brand','العلامة التجارية','Brand'],['months','مدة الضمان بالأشهر','Warranty months'],['days','أو بالأيام (اختياري)','Or days'],['terms','شروط الضمان (تلقائي وقابل للتعديل)','Terms (auto, editable)'],['total','الإجمالي شامل الضريبة','Total incl. VAT']];
  return <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
   <button type="button" onClick={()=>setOpen(!open)} className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-3 text-[14px] font-extrabold text-white"><QrCode className="h-5 w-5"/>{isEn?'Issue Smart Warranty Barcode':'إصدار باركود ضمان'}</button>
   {open&&<div className="mt-4 space-y-3">
-   <p className="text-[12px] text-[#5d786a]">{sellerName}{vatNumber?` · VAT ${vatNumber}`:''}{phone?` · ${phone}`:''} — {isEn?'added automatically with issue time':'تُضاف تلقائياً مع وقت الإصدار'}</p>
-   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{fields.map(([k,ar,en])=><label key={k} className="text-[12px] font-bold text-[#33523f]">{isEn?en:ar}<input className={inp} value={f[k]} onChange={e=>setF({...f,[k]:e.target.value})} inputMode={['months','days','total'].includes(k)?'decimal':undefined}/></label>)}</div>
+   <p className="text-[12px] text-[#5d786a]">{isEn?'All establishment and invoice fields are shown, prefilled from your business account, and sent complete to the customer. Review before issuing.':'كل خانات المنشأة والفاتورة ظاهرة ومعبأة من حساب منشأتك، وتُرسل كاملة للعميل. راجعها قبل الإصدار.'}</p>
+   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{fields.map(([k,ar,en])=><label key={k} className="text-[12px] font-bold text-[#33523f]">{isEn?en:ar}<input className={inp} value={f[k]} onChange={e=>{setWarned(false);setF({...f,[k]:e.target.value});}} inputMode={['months','days','total'].includes(k)?'decimal':undefined}/></label>)}</div>
    <button type="button" onClick={gen} className="min-h-[46px] w-full rounded-xl bg-[#198754] text-[13px] font-extrabold text-white">{isEn?'Show on screen for customer':'عرض على الشاشة للعميل'}</button>
   </div>}
   {show&&qr&&<div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true"><div className="my-auto w-full max-w-sm rounded-3xl bg-white p-5 text-center">
    <button type="button" aria-label="close" onClick={()=>setShow(false)} className="float-start rounded-full bg-[#edf6f0] p-2"><X className="h-4 w-4"/></button>
    <h3 className="text-[17px] font-extrabold text-[#0f5132]">{isEn?'Smart Warranty Barcode':'باركود الضمان الذكي'}</h3>
-   <p className="mt-1 text-[12.5px] text-[#5d786a]">{sellerName} · {f.productName} · {f.invoiceNo}</p>
+   <p className="mt-1 text-[12.5px] text-[#5d786a]">{f.company} · {f.productName} · {f.invoiceNo}</p>
    <img src={qr} alt="SD1 QR" className="mx-auto mt-3 h-72 w-72 max-w-full"/>
    <p className="text-[12px] text-[#5d786a]">{isEn?'Customer scans with Smart Dhamani to save the warranty':'يمسح العميل بتطبيق ضماني الذكي لحفظ الضمان'}</p>
    <label className="mt-4 block text-start text-[12px] font-bold text-[#33523f]">{isEn?'Customer mobile for WhatsApp / SMS':'رقم جوال العميل لواتساب / رسالة نصية'}

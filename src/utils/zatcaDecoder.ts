@@ -58,6 +58,9 @@ export interface ExtractedWarrantyDraft {
   verifiedStore: boolean;
   source: 'zatca_qr' | 'barcode' | 'manual' | 'smart_qr';
   vatNumber?: string;
+  merchantCR?: string;
+  merchantCity?: string;
+  merchantAddress?: string;
   vatAmount?: string;
   zatcaSignaturePresent?: boolean;
   verificationStatus?: InvoiceVerificationStatus;

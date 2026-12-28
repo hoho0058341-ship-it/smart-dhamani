@@ -5,6 +5,7 @@ export interface SmartWarrantyData {
   invoiceNo: string; productName: string; partNumber?: string; brand?: string;
   warrantyMonths?: number; warrantyDays?: number; terms?: string; total?: string;
   sellerName: string; vatNumber?: string; phone?: string; issuedAt: string;
+  merchantCR?: string; city?: string; address?: string;
 }
 /** Default warranty terms (consumer-protection wording), prefilled and editable. */
 export const DEFAULT_WARRANTY_TERMS_AR='أي عطل خلال مدة الضمان يُصلح أو يُستبدل أو يُسترجع مجاناً وفق نظام حماية المستهلك.';
@@ -18,17 +19,18 @@ export function encodeSmartWarrantyQr(d:SmartWarrantyData):string{
   put('b',s(d.brand,60)); put('m',num(d.warrantyMonths)); put('d',num(d.warrantyDays));
   put('t',s(d.terms,160)); put('tot',s(d.total,20)); put('s',s(d.sellerName,120));
   put('v',s(d.vatNumber,15)); put('ph',s(d.phone,20)); put('at',s(d.issuedAt,25));
+  put('cr',s(d.merchantCR,20)); put('ci',s(d.city,60)); put('ad',s(d.address,120));
   return `SD1:${JSON.stringify(o)}`;
 }
 export function decodeSmartWarrantyQr(text:string):SmartWarrantyData|null{
   const t=text.trim(); if(!t.startsWith('SD1:'))return null;
   try{const o=JSON.parse(t.slice(4)); if(!o||typeof o!=='object')return null;
-    const d:SmartWarrantyData={invoiceNo:s(o.inv,60),productName:s(o.p,120),partNumber:s(o.pn,60)||undefined,brand:s(o.b,60)||undefined,warrantyMonths:num(o.m),warrantyDays:num(o.d),terms:s(o.t,160)||undefined,total:s(o.tot,20)||undefined,sellerName:s(o.s,120),vatNumber:s(o.v,15)||undefined,phone:s(o.ph,20)||undefined,issuedAt:s(o.at,25)};
+    const d:SmartWarrantyData={invoiceNo:s(o.inv,60),productName:s(o.p,120),partNumber:s(o.pn,60)||undefined,brand:s(o.b,60)||undefined,warrantyMonths:num(o.m),warrantyDays:num(o.d),terms:s(o.t,160)||undefined,total:s(o.tot,20)||undefined,sellerName:s(o.s,120),vatNumber:s(o.v,15)||undefined,phone:s(o.ph,20)||undefined,issuedAt:s(o.at,25),merchantCR:s(o.cr,20)||undefined,city:s(o.ci,60)||undefined,address:s(o.ad,120)||undefined};
     return d.productName&&d.sellerName?d:null;
   }catch{return null;}
 }
 export function buildDraftFromSmartQr(d:SmartWarrantyData):ExtractedWarrantyDraft{
   const date=/^\d{4}-\d{2}-\d{2}/.exec(d.issuedAt)?.[0]||'';
   const time=/T(\d{2}:\d{2})/.exec(d.issuedAt)?.[1];
-  return {store:d.sellerName,branch:'',product:d.productName,brand:d.brand||'',months:d.warrantyMonths?String(d.warrantyMonths):'',warrantyDays:d.warrantyDays,price:formatAmountEn(d.total),purchase:date,invoiceTime:time,invoice:d.invoiceNo,serialNumber:'',partNumber:d.partNumber||'',storePhone:d.phone||'',terms:d.terms||'',category:'أخرى',verifiedStore:false,source:'smart_qr',vatNumber:d.vatNumber,verificationStatus:'verified',verificationIssues:[]};
+  return {store:d.sellerName,branch:'',product:d.productName,brand:d.brand||'',months:d.warrantyMonths?String(d.warrantyMonths):'',warrantyDays:d.warrantyDays,price:formatAmountEn(d.total),purchase:date,invoiceTime:time,invoice:d.invoiceNo,serialNumber:'',partNumber:d.partNumber||'',storePhone:d.phone||'',terms:d.terms||'',category:'أخرى',verifiedStore:false,source:'smart_qr',vatNumber:d.vatNumber,merchantCR:d.merchantCR,merchantCity:d.city,merchantAddress:d.address,verificationStatus:'verified',verificationIssues:[]};
 }

@@ -315,6 +315,17 @@ export function IncomingWarrantyModal({
             </div>
           </dl>
 
+
+          {/* Full establishment + invoice details sent to the customer */}
+          <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3.5 py-3 text-[12px] leading-relaxed text-[#3f5c4d]">
+            <p className="font-extrabold text-[#0f5132]">{isEn ? 'Establishment & full invoice' : 'بيانات المنشأة والفاتورة كاملة'}</p>
+            <p>{warranty.store}{warranty.vatNumber ? ` · ${isEn ? 'VAT' : 'الرقم الضريبي'} ${warranty.vatNumber}` : ''}{warranty.merchantCR ? ` · ${isEn ? 'CR' : 'السجل التجاري'} ${warranty.merchantCR}` : ''}</p>
+            {(warranty.merchantCity || warranty.merchantAddress) && <p>{[warranty.merchantCity, warranty.merchantAddress].filter(Boolean).join(' — ')}</p>}
+            {warranty.storePhone && <p dir="ltr" className="text-start">{warranty.storePhone}</p>}
+            <p>{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${isEn ? 'Part' : 'رقم القطعة'} ${warranty.partNumber}` : ''}</p>
+            {warranty.warrantyTerms && <p><strong className="text-[#0f5132]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
+          </div>
+
           {warranty.notes && (
             <div className="rounded-xl border border-[#e8f2ec] bg-[#fafdfb] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#3f5c4d]">
               <strong className="text-[#0f5132]">{isEn ? 'Terms & Notes: ' : 'ملاحظات وشروط المتجر: '}</strong>

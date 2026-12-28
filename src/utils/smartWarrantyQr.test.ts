@@ -27,3 +27,12 @@ test('default terms fit SD1 and state free repair/replace/refund', () => {
   const d = decodeSmartWarrantyQr(encodeSmartWarrantyQr({invoiceNo:'123456',productName:'بطارية',brand:'امارون',warrantyMonths:24,terms:DEFAULT_WARRANTY_TERMS_AR,total:'250',sellerName:'فكرة',issuedAt:'2026-12-29T01:31:00.000Z'}));
   assert.equal(d?.terms, DEFAULT_WARRANTY_TERMS_AR);
 });
+
+test('SD1 carries full establishment data to the customer', () => {
+  const payload = encodeSmartWarrantyQr({invoiceNo:'123456',productName:'بطارية',partNumber:'123456',brand:'امارون',warrantyMonths:24,terms:DEFAULT_WARRANTY_TERMS_AR,total:'250',sellerName:'فكرة',vatNumber:'310122393500003',phone:'0500000000',merchantCR:'1010123456',city:'الرياض',address:'حي النرجس',issuedAt:'2026-12-29T01:31:00.000Z'});
+  const d = decodeSmartWarrantyQr(payload); assert.ok(d);
+  assert.equal(d.merchantCR,'1010123456'); assert.equal(d.city,'الرياض'); assert.equal(d.address,'حي النرجس');
+  const draft = buildDraftFromSmartQr(d);
+  assert.equal(draft.merchantCR,'1010123456'); assert.equal(draft.merchantCity,'الرياض'); assert.equal(draft.merchantAddress,'حي النرجس');
+  assert.equal(draft.vatNumber,'310122393500003'); assert.equal(draft.store,'فكرة');
+});
