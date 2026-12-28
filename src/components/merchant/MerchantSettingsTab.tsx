@@ -446,14 +446,28 @@ export function MerchantSettingsTab({
               <Download className="h-4 w-4 text-[#198754]" />
               <span>{isEn ? 'Export JSON Backup' : 'نسخة احتياطية JSON'}</span>
             </button>
-            <button
-              type="submit"
-              className="min-h-[46px] rounded-xl bg-[#0f5132] px-7 text-[14px] font-bold text-white shadow-sm hover:bg-[#0b3d26]"
-            >
-              {isEn ? 'Save All Settings' : 'حفظ جميع الإعدادات'}
-            </button>
           </div>
         </section>
+      </div>
+
+      {/* Sticky save bar: always visible above the merchant bottom nav
+          (64/72px + safe-area) on folded and open widths alike. */}
+      <div className="sticky bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 min-[431px]:bottom-[calc(84px+env(safe-area-inset-bottom))] lg:bottom-4">
+        <button
+          type="submit"
+          className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-[#0f5132] px-7 text-[15px] font-extrabold text-white shadow-[0_10px_24px_rgba(15,81,50,0.35)] ring-1 ring-white/40 hover:bg-[#0b3d26]"
+        >
+          {saved && <CheckCircle2 className="h-5 w-5" />}
+          <span>
+            {saved
+              ? isEn
+                ? 'Saved'
+                : 'تم الحفظ'
+              : isEn
+                ? 'Save store details'
+                : 'حفظ بيانات المتجر'}
+          </span>
+        </button>
       </div>
     </form>
   );

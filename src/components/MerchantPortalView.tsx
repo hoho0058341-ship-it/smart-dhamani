@@ -424,21 +424,21 @@ export function MerchantPortalView({
                     className="h-full w-full object-contain"
                   />
                 </span>
-                <span className="hidden whitespace-nowrap text-[15px] font-extrabold leading-none tracking-tight text-white min-[560px]:block sm:text-[16px]">
+                <span className="hidden whitespace-nowrap text-[15px] font-extrabold leading-none tracking-tight text-white min-[1100px]:block sm:text-[16px]">
                   {t.brandName}
                 </span>
               </div>
               <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <h1 className="truncate text-[17px] font-extrabold sm:text-[20px]">
                     {sectionTitles[activeSection]}
                   </h1>
-                  <span className="hidden items-center gap-1 rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f5132] sm:inline-flex">
+                  <span className="hidden shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-extrabold text-[#0f5132] min-[1100px]:inline-flex">
                     <BadgeCheck className="h-3.5 w-3.5 text-[#198754]" />
                     <span>{isDemo ? (isEn ? 'Demo — not verified' : 'تجريبي — غير موثّق') : t.merchant.verifiedBadge}</span>
                   </span>
                 </div>
-                <p className="hidden truncate text-[11.5px] text-[#bfe3d0] sm:block">
+                <p className="hidden truncate text-[11.5px] text-[#bfe3d0] min-[1100px]:block">
                   {merchantName} • VAT:{' '}
                   <span className="font-mono" dir="ltr">
                     {settings.vatNumber || '—'}
@@ -458,7 +458,7 @@ export function MerchantPortalView({
               <button
                 type="button"
                 onClick={() => setActiveSection('offers')}
-                className="hidden min-h-[38px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white hover:bg-white/20 sm:flex"
+                className="hidden min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white hover:bg-white/20 min-[1100px]:flex"
               >
                 <OffersIcon className="h-6 w-6" />
                 <span>{t.merchant.tabs.offers}</span>
@@ -469,7 +469,7 @@ export function MerchantPortalView({
                 className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
               >
                 <User className="h-4 w-4 text-[#198754]" />
-                <span className="hidden sm:inline">{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
+                <span className="hidden whitespace-nowrap min-[900px]:inline">{isDemo ? (isEn ? 'Back to my account' : 'العودة لحسابي الحقيقي') : t.merchant.switchToConsumer}</span>
               </button>
             </div>
           </div>
@@ -841,7 +841,7 @@ export function MerchantPortalView({
                       >
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div>
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
                               <h3 className="text-[15px] font-extrabold text-[#0f2e20]">
                                 {claim.warrantyProduct}
                               </h3>

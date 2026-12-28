@@ -279,6 +279,10 @@ export default function App() {
   const [portalSession, setPortalSession] = useState<PortalSession | null>(() =>
     loadPortalSession()
   );
+  // Latest session for same-tick saves: the settings form calls
+  // onUpdateSession then onUpdateSettings, and the Firestore profile
+  // write must carry the NEW store name/CR, not the stale closure.
+  const portalSessionRef = useRef<PortalSession | null>(null);
   const [offers, setOffers] = useState<MerchantOffer[]>(() => loadMerchantOffers());
   const [branches, setBranches] = useState<MerchantBranch[]>(() => loadMerchantBranches());
   const [merchantSettings, setMerchantSettings] = useState<MerchantSettings>(() =>
@@ -2659,14 +2663,15 @@ export default function App() {
             onDeleteBranch={handleDeleteBranch}
             onSetMainBranch={handleSetMainBranch}
             onUpdateSession={(next) => {
+              portalSessionRef.current = next;
               setPortalSession(next);
-              showToast(isEn ? 'Business details updated' : 'تم تحديث بيانات المنشأة');
             }}
             onRefresh={() => void handleMerchantRefresh()}
             refreshing={merchantRefreshing}
             onUpdateSettings={(next) => {
               setMerchantSettings(next);
-              if (portalSession?.accountId) void saveUserProfile(portalSession, { vatNumber: next.vatNumber, city: next.city, address: next.address, contactPhone: next.supportPhone }).catch(() => undefined);
+              const latestSession = portalSessionRef.current || portalSession;
+              if (latestSession?.accountId) void saveUserProfile(latestSession, { vatNumber: next.vatNumber, city: next.city, address: next.address, contactPhone: next.supportPhone }).catch(() => undefined);
             }}
             onSwitchToConsumer={(phone, targetView = 'warranties') => {
               const targetPhone = phone || profile.phone;
