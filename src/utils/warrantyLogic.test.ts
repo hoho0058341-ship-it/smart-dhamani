@@ -290,3 +290,11 @@ test('transferred-out: tab filter, stats exclusion, marking, phone mask', () => 
   assert.equal(maskEmail('hassan@example.com'), 'h***@example.com');
   assert.equal(maskEmail(''), '');
 });
+
+test('short warranty in days (7/30) expires by days, not months', () => {
+  const s = getWarrantyStatus({ purchase: '2026-12-01', months: 1, warrantyDays: 7 }, 30, new Date(Date.UTC(2026, 11, 5)));
+  assert.equal(s.endDateIso, '2026-12-08');
+  assert.equal(s.totalDays, 7);
+  const s30 = getWarrantyStatus({ purchase: '2026-12-01', months: 1, warrantyDays: 30 }, 30, new Date(Date.UTC(2026, 11, 5)));
+  assert.equal(s30.endDateIso, '2026-12-31');
+});

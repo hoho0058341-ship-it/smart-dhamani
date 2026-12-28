@@ -50,6 +50,9 @@ export interface ExtractedWarrantyDraft {
   invoiceTime?: string;
   invoice: string;
   serialNumber: string;
+  partNumber: string;
+  storePhone: string;
+  warrantyDays?: number;
   category: WarrantyCategory;
   verifiedStore: boolean;
   source: 'zatca_qr' | 'barcode' | 'manual';
@@ -520,6 +523,8 @@ export function buildDraftFromZatca(
     invoiceTime: zatca.invoiceTime,
     invoice: '',
     serialNumber: '',
+    partNumber: '',
+    storePhone: '',
     category: 'أخرى',
     verifiedStore: verification.status === 'verified',
     source: 'zatca_qr',
@@ -551,6 +556,8 @@ export function buildDraftFromBarcode(
     purchase: '',
     invoice: '',
     serialNumber: cleanCode,
+    partNumber: '',
+    storePhone: '',
     category: 'أخرى',
     verifiedStore: false,
     source: 'barcode',
@@ -578,6 +585,8 @@ export function buildEmptyInvoiceDraft(lang: 'ar' | 'en' = 'ar'): ExtractedWarra
     purchase: '',
     invoice: '',
     serialNumber: '',
+    partNumber: '',
+    storePhone: '',
     category: 'أخرى',
     verifiedStore: false,
     source: 'manual',

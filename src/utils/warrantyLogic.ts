@@ -180,7 +180,7 @@ export function daysBetweenUTC(first: Date, second: Date): number {
 }
 
 export function getWarrantyStatus(
-  warranty: Pick<Warranty, 'purchase' | 'months'>,
+  warranty: Pick<Warranty, 'purchase' | 'months' | 'warrantyDays'>,
   warningThresholdDays = 30,
   referenceDate?: Date
 ): WarrantyStatusInfo {
@@ -200,7 +200,8 @@ export function getWarrantyStatus(
       ? warranty.months
       : Number(warranty?.months) || 12;
   const start = parseISODateUTC(safePurchase);
-  const end = addMonthsClamped(safePurchase, safeMonths);
+  const safeDays = typeof warranty?.warrantyDays === 'number' && warranty.warrantyDays > 0 ? Math.trunc(warranty.warrantyDays) : 0;
+  const end = safeDays > 0 ? new Date(start.getTime() + safeDays * MS_PER_DAY) : addMonthsClamped(safePurchase, safeMonths);
   const totalDays = Math.max(1, daysBetweenUTC(start, end));
   const rawRemain = daysBetweenUTC(nowUTC, end);
   const elapsedDays = Math.max(0, Math.min(totalDays, daysBetweenUTC(start, nowUTC)));

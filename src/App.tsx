@@ -1629,8 +1629,11 @@ export default function App() {
       invoiceFingerprint: fingerprint,
       invoiceStatus: 'valid',
       serialNumber: payload.draft.serialNumber.trim() || undefined,
+      partNumber: payload.draft.partNumber?.trim() || undefined,
+      storePhone: payload.draft.storePhone?.trim() || undefined,
       purchase: purchaseDate,
-      months: Math.max(1, Number(payload.draft.months) || 24),
+      months: Math.max(1, Number(payload.draft.months) || 1),
+      warrantyDays: payload.draft.warrantyDays && payload.draft.warrantyDays > 0 ? payload.draft.warrantyDays : undefined,
       price: cleanedPrice,
       category: payload.draft.category,
       notes:

@@ -192,9 +192,13 @@ export interface Warranty {
   branch?: string;
   invoice: string;
   serialNumber?: string;
+  /** Part / item number printed on the paper invoice (optional). */
+  partNumber?: string;
   storePhone?: string;
   purchase: string; // YYYY-MM-DD
   months: number;
+  /** Short warranty in days (7/30) chosen in scan preview; takes precedence over months for expiry. */
+  warrantyDays?: number;
   price: string; // decimal string in SAR
   category: WarrantyCategory;
   notes: string;

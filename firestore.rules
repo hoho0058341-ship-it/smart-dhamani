@@ -52,6 +52,7 @@ service cloud.firestore {
         && optString('branch', 200)
         && optString('invoice', 200)
         && optString('serialNumber', 200)
+        && optString('partNumber', 200)
         && optString('storePhone', 40)
         && optString('category', 100)
         && optString('notes', 5000)

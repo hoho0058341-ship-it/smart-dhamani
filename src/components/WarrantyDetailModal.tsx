@@ -459,9 +459,16 @@ export function WarrantyDetailModal({
             <div className="rounded-xl bg-[#f7fbf8] p-3">
               <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.expiryDate}</dt>
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
-                {formatDate(status.endDate)} · {formatDuration(warranty.months)}
+                {formatDate(status.endDate)} · {warranty.warrantyDays ? (lang === 'ar' ? `${warranty.warrantyDays} يوم` : `${warranty.warrantyDays} days`) : formatDuration(warranty.months)}
               </dd>
             </div>
+
+            {warranty.partNumber && (
+              <div className="rounded-xl bg-[#f7fbf8] p-3">
+                <dt className="text-[11px] font-medium text-[#5d786a]">{lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}</dt>
+                <dd className="mt-1 text-start font-mono text-[13px] font-semibold text-[#0f2e20]" dir="ltr">{warranty.partNumber}</dd>
+              </div>
+            )}
 
             {warranty.storePhone && (
               <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">

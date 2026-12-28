@@ -167,6 +167,8 @@ export function ScanInvoiceView({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const paperGalleryRef = useRef<HTMLInputElement | null>(null);
+  const paperCameraRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
   const productInputRef = useRef<HTMLInputElement | null>(null);
@@ -602,6 +604,43 @@ export function ScanInvoiceView({
     }
   };
 
+  // Attach the paper invoice photo in the preview without touching the
+  // QR-extracted draft: the photo is the official reference kept with the
+  // warranty record (on this device until Blaze), fields stay editable.
+  const handleAttachPaperInvoice = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const kind = await validateReceiptFile(file);
+    if (!kind) {
+      onNotify(
+        lang === 'ar'
+          ? 'يرجى اختيار صورة فاتورة ورقية (JPG/PNG) أو ملف PDF.'
+          : 'Please select a paper invoice image (JPG/PNG) or PDF.',
+        'error'
+      );
+      return;
+    }
+    try {
+      const isImage = kind === 'image';
+      const dataUrl = isImage ? await compressImageFile(file) : await readFileAsDataUrl(file);
+      setReceipt({
+        name: file.name,
+        mimeType: isImage ? 'image/jpeg' : 'application/pdf',
+        sizeBytes: file.size,
+        dataUrl,
+      });
+      ocrRunForRef.current = '';
+      onNotify(
+        lang === 'ar'
+          ? 'تم إرفاق صورة الفاتورة الورقية — ستُحفظ مع الضمان على هذا الجهاز.'
+          : 'Paper invoice photo attached — it will be saved with the warranty on this device.'
+      );
+    } catch {
+      onNotify(lang === 'ar' ? 'تعذرت قراءة الصورة المختارة.' : 'Failed to read selected image.', 'error');
+    }
+  };
+
   const handleCropConfirm = async (crop: CropRegion) => {
     if (!cropImage || cropBusy) return;
     setCropBusy(true);
@@ -662,7 +701,7 @@ export function ScanInvoiceView({
       return;
     }
     const months = Number(draft.months);
-    if (!Number.isInteger(months) || months < 1) {
+    if (!(draft.warrantyDays && draft.warrantyDays > 0) && (!Number.isInteger(months) || months < 1)) {
       setValidationError(
         lang === 'ar'
           ? 'يرجى إدخال مدة ضمان صحيحة بالأشهر.'
@@ -1196,6 +1235,37 @@ export function ScanInvoiceView({
             </div>
           )}
 
+          {/* Paper invoice photo: official reference kept with the record */}
+          <div className="mb-5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
+            <input ref={paperGalleryRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => void handleAttachPaperInvoice(e)} />
+            <input ref={paperCameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => void handleAttachPaperInvoice(e)} />
+            <button
+              type="button"
+              onClick={() => paperGalleryRef.current?.click()}
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#146c43]"
+            >
+              <ImagePlus className="h-5 w-5" />
+              <span>{lang === 'ar' ? 'إرفاق صورة الفاتورة الورقية' : 'Attach paper invoice photo'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => paperCameraRef.current?.click()}
+              className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-white px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+            >
+              <Camera className="h-4 w-4" />
+              <span>{lang === 'ar' ? 'تصويرها بالكاميرا الآن' : 'Photograph it now'}</span>
+            </button>
+            <p className="mt-2 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
+              {receipt
+                ? lang === 'ar'
+                  ? 'الصورة مرفقة وتظهر أسفل المعاينة، وستُحفظ كاملة مع سجل الضمان على هذا الجهاز.'
+                  : 'Photo attached below; it will be saved in full with the warranty on this device.'
+                : lang === 'ar'
+                  ? 'من المعرض أو الكاميرا، لتكون مرجعاً رسمياً داخل بطاقة الضمان. الصورة تبقى على هذا الجهاز.'
+                  : 'From gallery or camera, as the official reference in the warranty card. The photo stays on this device.'}
+            </p>
+          </div>
+
           {/* Editable Draft Fields */}
           <div className="mb-4 flex items-center justify-between border-b border-[#dcebe2] pb-3">
             <h3 className="text-[16px] font-bold text-[#0f5132]">{t.scanner.draftTitle}</h3>
@@ -1294,6 +1364,35 @@ export function ScanInvoiceView({
 
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {lang === 'ar' ? 'رقم القطعة / الصنف (Part Number) (اختياري)' : 'Part Number (optional)'}
+              </label>
+              <input
+                type="text"
+                dir="ltr"
+                value={draft.partNumber}
+                onChange={(e) => setDraft({ ...draft, partNumber: e.target.value })}
+                placeholder="18843-10062HY"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+                {lang === 'ar' ? 'رقم تواصل المتجر (اختياري)' : 'Store contact number (optional)'}
+              </label>
+              <input
+                type="tel"
+                dir="ltr"
+                inputMode="tel"
+                value={draft.storePhone}
+                onChange={(e) => setDraft({ ...draft, storePhone: e.target.value })}
+                placeholder="+9665XXXXXXXX"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
                 {t.scanner.priceField}
               </label>
               <input
@@ -1355,9 +1454,49 @@ export function ScanInvoiceView({
                 max={240}
                 value={draft.months}
                 placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
-                onChange={(e) => setDraft({ ...draft, months: e.target.value })}
+                onChange={(e) => setDraft({ ...draft, months: e.target.value, warrantyDays: undefined })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {[
+                  { label: lang === 'ar' ? '7 أيام' : '7 days', days: 7, months: '' },
+                  { label: lang === 'ar' ? '30 يوم' : '30 days', days: 30, months: '' },
+                  { label: lang === 'ar' ? '6 أشهر' : '6 months', days: 0, months: '6' },
+                  { label: lang === 'ar' ? 'سنة' : '1 year', days: 0, months: '12' },
+                  { label: lang === 'ar' ? 'سنتان' : '2 years', days: 0, months: '24' },
+                  { label: lang === 'ar' ? 'مخصص' : 'Custom', days: 0, months: draft.months },
+                ].map((opt) => {
+                  const active = opt.days > 0
+                    ? draft.warrantyDays === opt.days
+                    : !draft.warrantyDays && opt.months !== '' && draft.months === opt.months;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => {
+                        if (opt.label === (lang === 'ar' ? 'مخصص' : 'Custom')) {
+                          setDraft({ ...draft, warrantyDays: undefined });
+                          monthsInputRef.current?.focus();
+                        } else {
+                          setDraft({ ...draft, warrantyDays: opt.days > 0 ? opt.days : undefined, months: opt.months });
+                        }
+                      }}
+                      className={`min-h-[36px] rounded-full border px-3 text-[12px] font-bold transition-colors ${
+                        active
+                          ? 'border-[#198754] bg-[#198754] text-white'
+                          : 'border-[#dcebe2] bg-white text-[#0f5132] hover:bg-[#e8f5ee]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {draft.warrantyDays ? (
+                <p className="mt-1.5 text-[11.5px] font-semibold text-[#198754]">
+                  {lang === 'ar' ? `مدة الضمان: ${draft.warrantyDays} يوم من تاريخ الشراء` : `Warranty: ${draft.warrantyDays} days from purchase`}
+                </p>
+              ) : null}
             </div>
 
             <div>

@@ -18,7 +18,7 @@ import { sanitizeVatNumber } from './cloudMerge';
 
 const STRING_CAPS: Record<string, number> = {
   product: 300, brand: 200, store: 300, branch: 200, invoice: 200,
-  serialNumber: 200, storePhone: 40, category: 100, notes: 5000,
+  serialNumber: 200, partNumber: 200, storePhone: 40, category: 100, notes: 5000,
   receiptUrl: 2048, receiptPath: 1024, vatAmount: 64, consumerPhone: 40,
   merchantCR: 32, transferCode: 100, invoiceFingerprint: 300,
   verificationStatus: 40, refNumber: 100, warrantyId: 200,
