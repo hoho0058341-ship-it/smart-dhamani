@@ -237,14 +237,28 @@ type ConfirmAction =
 export default function App() {
   const { t, lang, dir, formatDate, formatRemaining, formatWarrantyStatus } = useLanguage();
   const isEn = lang === 'en';
-  const [warranties, setWarranties] = useState<Warranty[]>(() => loadWarranties());
-  const [claims, setClaims] = useState<Claim[]>(() => loadClaims());
   const [deletedIds, setDeletedIds] = useState<string[]>(() => loadDeletedIds());
+  const [warranties, setWarranties] = useState<Warranty[]>(() =>
+    loadWarranties().filter((w) => !loadDeletedIds().includes(w.id))
+  );
+  const [claims, setClaims] = useState<Claim[]>(() =>
+    loadClaims().filter((c) => !loadDeletedIds().includes(c.id))
+  );
   const deletedIdsRef = useRef(deletedIds);
   deletedIdsRef.current = deletedIds;
   useEffect(() => {
     saveDeletedIds(deletedIds);
   }, [deletedIds]);
+  // Tombstones are written synchronously (ref + storage + state) so a
+  // refresh/sync pressed immediately after deleting can never read a
+  // stale list and resurrect the record from the cloud copy.
+  const addTombstones = useCallback((ids: string[]) => {
+    if (ids.length === 0) return;
+    const next = [...new Set([...deletedIdsRef.current, ...ids])];
+    deletedIdsRef.current = next;
+    saveDeletedIds(next);
+    setDeletedIds(next);
+  }, []);
   const [profile, setProfile] = useState<UserProfile>(() => loadProfile());
   const [notificationStates, setNotificationStates] = useState<
     Record<string, NotificationState>
@@ -1946,11 +1960,11 @@ export default function App() {
 
     setProfile(parsed.profile);
     // Import must never rewrite locked/archive core data already held.
-    setWarranties(sanitizedWarranties.map((w) => {
+    setWarranties(sanitizedWarranties.filter((w) => !deletedIdsRef.current.includes(w.id)).map((w) => {
       const existing = warranties.find((x) => x.id === w.id);
       return existing && isWarrantyLocked(existing) ? existing : w;
     }));
-    setClaims(parsed.claims);
+    setClaims(parsed.claims.filter((c) => !deletedIdsRef.current.includes(c.id)));
     showToast(isEn ? 'Backup imported successfully' : 'تم استيراد النسخة الاحتياطية بنجاح');
   };
 
@@ -1963,16 +1977,24 @@ export default function App() {
       // typed confirmation. Editing locked core data stays locked; only
       // the account owner can delete, and Firestore rules already limit
       // delete to the owner.
-      setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
+      addTombstones([confirmAction.id]);
       void deleteReceiptFromDB(confirmAction.id);
       setWarranties((prev) => prev.filter((w) => w.id !== confirmAction.id));
       setSelectedWarrantyId(null);
       showToast(isEn ? 'Warranty deleted' : 'تم حذف الضمان');
     } else if (confirmAction.kind === 'delete_claim') {
-      setDeletedIds((prev) => [...new Set([...prev, confirmAction.id])]);
+      addTombstones([confirmAction.id]);
       setClaims((prev) => prev.filter((c) => c.id !== confirmAction.id));
       showToast(isEn ? 'Claim deleted' : 'تم حذف ملف المطالبة');
     } else if (confirmAction.kind === 'clear_all') {
+      // Root cause of «deleted invoices come back on refresh»: clearing
+      // only wiped this device, so the next sync merged the cloud copy
+      // straight back. Tombstone every current record first; sync then
+      // deletes them from the cloud too and they never return.
+      addTombstones([
+        ...warrantiesRef.current.map((w) => w.id),
+        ...claimsRef.current.map((c) => c.id),
+      ]);
       void clearAllReceiptsFromDB();
       clearAllStoredKeys();
       setWarranties([]);
@@ -1981,7 +2003,7 @@ export default function App() {
       setStatusFilter('all');
       setCategoryFilter('all');
       setSearchQuery('');
-      showToast(isEn ? 'All local data cleared' : 'تم مسح جميع البيانات المحلية');
+      showToast(isEn ? 'All data deleted. Press sync to delete it from the cloud too.' : 'تم حذف جميع البيانات. اضغط «مزامنة الآن» لحذفها من السحابة أيضاً.');
     }
 
     setConfirmAction(null);
@@ -2017,10 +2039,11 @@ export default function App() {
         return {
           title: isEn ? 'Clear All Local Data' : 'مسح جميع البيانات نهائياً',
           description: isEn
-            ? 'This will remove all warranties, claims, and attachments stored on this device. Exporting a backup first is recommended.'
-            : 'سيؤدي هذا إلى حذف كل الضمانات والمطالبات والمرفقات المحفوظة على هذا الجهاز. يُنصح بتصدير نسخة احتياطية أولاً.',
-          confirmLabel: isEn ? 'Clear All' : 'مسح الكل',
+            ? 'This permanently deletes all warranties, claims, and attachments. They will also be deleted from your cloud account when you press sync, and will not come back on refresh or another device. Exporting a backup first is recommended.'
+            : 'سيحذف هذا كل الضمانات والمطالبات والمرفقات نهائياً، وسيُحذف من حسابك السحابي أيضاً عند ضغطك المزامنة، ولن يرجع بعد تحديث أو على جهاز ثانٍ. يُنصح بتصدير نسخة احتياطية أولاً.',
+          confirmLabel: isEn ? 'Delete All Permanently' : 'حذف الكل نهائياً',
           tone: 'danger' as const,
+          requireTypedWord: isEn ? 'DELETE' : 'حذف',
         };
     }
   }, [confirmAction, isEn, warranties, profile.warningThresholdDays]);

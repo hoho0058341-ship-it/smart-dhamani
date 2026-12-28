@@ -71,3 +71,12 @@ test('terminal consumer decision never regresses to pending', () => {
   const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-28T07:22:00Z', consumerAcceptanceStatus: 'pending_acceptance', consumerDecisionAt: '' }];
   assert.equal(mergeById(local, cloud)[0].consumerAcceptanceStatus, 'accepted');
 });
+
+test('clear-all tombstones: refresh after deleting everything restores nothing', () => {
+  const cloud = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  // Delete-all tombstones every current id, then local is empty and a
+  // refresh merges the (not yet deleted) cloud copy back in.
+  assert.deepEqual(mergeWithTombstones([], cloud, ['a', 'b', 'c']), []);
+  // Single confirmed delete likewise never returns.
+  assert.deepEqual(mergeWithTombstones([], cloud, ['b']).map((r) => r.id), ['a', 'c']);
+});

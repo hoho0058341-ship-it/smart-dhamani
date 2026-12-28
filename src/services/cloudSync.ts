@@ -107,7 +107,8 @@ async function syncCollection(
   // Per-record writes, not one atomic batch: a single record the rules
   // refuse (e.g. a locked warranty whose core differs from the cloud copy)
   // must not block every other invoice from reaching the account.
-  for (const record of records) {
+  const dead = new Set(deletedIds);
+  for (const record of records.filter((r) => !dead.has(r.id))) {
     const cleaned = cleanRecord(record as unknown as Record<string, unknown>, name);
     try {
       await setDoc(doc(colRef, record.id), cleaned, { merge: true });
@@ -191,9 +192,10 @@ export async function syncUserData(
   deletedIds: string[] = []
 ): Promise<SyncResult> {
   assertOwner(uid);
-  const w = await syncCollection(uid, 'warranties', warranties, deletedIds);
-  const c = await syncCollection(uid, 'claims', claims, deletedIds);
   let tombstoneFailed = 0;
+  // Tombstones first: if anything later fails, the deletion list is
+  // already in the cloud, so another device / re-login filters the
+  // records out instead of resurrecting them.
   if (deletedIds.length > 0) {
     try {
       await setDoc(
@@ -207,6 +209,8 @@ export async function syncUserData(
       tombstoneFailed = 1;
     }
   }
+  const w = await syncCollection(uid, 'warranties', warranties, deletedIds);
+  const c = await syncCollection(uid, 'claims', claims, deletedIds);
   return {
     synced: w.synced + c.synced,
     failed: w.failed + c.failed + tombstoneFailed,
