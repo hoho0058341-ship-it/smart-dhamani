@@ -355,6 +355,7 @@ export default function App() {
     typeof window !== 'undefined' ? parseIssuedCodeFromUrl(window.location.search) : null
   );
   const [issuedLink, setIssuedLink] = useState<{ code: string; record: SharedTransferRecord; warranty: Warranty } | null>(null);
+  const [expiredLinkPage, setExpiredLinkPage] = useState(false);
   useEffect(() => {
     if (!pendingAcceptCode) return;
     if (!portalSession?.accountId) {
@@ -2263,6 +2264,7 @@ export default function App() {
         setIncomingModalState({ open: true, initialId: warranty.id });
       } catch (error) {
         const errCode = (error as { code?: string })?.code ?? '';
+        if (errCode === 'transfer/expired') { setExpiredLinkPage(true); return; }
         const msg =
           errCode === 'transfer/expired'
             ? isEn
@@ -3072,6 +3074,16 @@ export default function App() {
         onClose={() => setConsumerQROpen(false)}
         onNotify={(msg: string) => showToast(msg)}
       />
+      )}
+
+      {expiredLinkPage && (
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
+          <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
+            <h2 className="text-[17px] font-extrabold text-[#0f5132]">{isEn ? 'Link expired' : 'انتهت صلاحية الرابط'}</h2>
+            <p className="mt-2 text-[13px] leading-relaxed text-[#5d786a]">{isEn ? 'This warranty link was valid for 24 hours and has expired. Ask the store to resend a new link.' : 'هذا رابط الضمان كان صالحاً لمدة 24 ساعة وانتهت صلاحيته. اطلب من التاجر إعادة إرسال رابط جديد.'}</p>
+            <button type="button" onClick={() => setExpiredLinkPage(false)} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
+          </div>
+        </div>
       )}
 
       {incomingModalState.open && (

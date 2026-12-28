@@ -36,3 +36,11 @@ test('SD1 carries full establishment data to the customer', () => {
   assert.equal(draft.merchantCR,'1010123456'); assert.equal(draft.merchantCity,'الرياض'); assert.equal(draft.merchantAddress,'حي النرجس');
   assert.equal(draft.vatNumber,'310122393500003'); assert.equal(draft.store,'فكرة');
 });
+
+test('SD1 carries serial, quantity and tax amount (full lifecycle payload)', () => {
+  const payload = encodeSmartWarrantyQr({invoiceNo:'1013992',productName:'بطارية',partNumber:'18843-10062HY',serialNumber:'SN-998877',quantity:2,brand:'امارون',warrantyMonths:24,terms:DEFAULT_WARRANTY_TERMS_AR,total:'250.00',taxAmount:'32.61',sellerName:'فكرة',vatNumber:'310122393500003',issuedAt:'2026-12-29T01:31:00.000Z'});
+  const d = decodeSmartWarrantyQr(payload); assert.ok(d);
+  assert.equal(d.serialNumber,'SN-998877'); assert.equal(d.quantity,2); assert.equal(d.taxAmount,'32.61');
+  const draft = buildDraftFromSmartQr(d);
+  assert.equal(draft.serialNumber,'SN-998877'); assert.equal(draft.vatAmount,'32.61');
+});

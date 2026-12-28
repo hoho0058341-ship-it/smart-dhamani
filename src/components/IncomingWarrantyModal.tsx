@@ -21,6 +21,7 @@ import {
 import type { Warranty } from '../types/warranty';
 import { getWarrantyStatus } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
+import { normalizeSaudiPhone } from '../utils/phoneAuth';
 
 interface IncomingWarrantyModalProps {
   open: boolean;
@@ -74,6 +75,10 @@ export function IncomingWarrantyModal({
   const [rejectMode, setRejectMode] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<string>(REJECTION_PRESETS[0].id);
   const [customReason, setCustomReason] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [phoneConfirmedFor, setPhoneConfirmedFor] = useState<string | null>(null);
+  const [phoneError, setPhoneError] = useState('');
+  const [showVerifyCode, setShowVerifyCode] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -126,6 +131,30 @@ export function IncomingWarrantyModal({
     setRejectMode(false);
     setCustomReason('');
   };
+
+  const expectedPhone = normalizeSaudiPhone(warranty.consumerPhone || '');
+  const phoneGateOpen = phoneConfirmedFor !== warranty.id;
+  const confirmPhone = () => {
+    const entered = normalizeSaudiPhone(phoneInput);
+    if (!entered) { setPhoneError(isEn ? 'Enter a valid mobile (05xxxxxxxx)' : 'أدخل رقم جوال صحيح (05xxxxxxxx)'); return; }
+    if (expectedPhone && entered !== expectedPhone) { setPhoneError(isEn ? 'This number does not match the number the warranty was sent to.' : 'هذا الرقم لا يطابق الرقم المرسل إليه الضمان.'); return; }
+    setPhoneError(''); setPhoneConfirmedFor(warranty.id);
+  };
+  if (phoneGateOpen) {
+    return (
+      <div dir={dir} role="dialog" aria-modal="true" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
+        <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#198754]" /></span>
+          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f5132]">{isEn ? 'Confirm your mobile first' : 'أكّد رقم جوالك أولاً'}</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">{isEn ? 'Invoice details stay hidden until your mobile matches the number this warranty was sent to.' : 'تفاصيل الفاتورة تبقى مخفية حتى يطابق جوالك الرقم المرسل إليه الضمان.'}</p>
+          <input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="mt-4 min-h-[48px] w-full rounded-xl border border-[#cce2d5] px-3 text-center text-[15px] font-bold text-[#0f2e20]" />
+          {phoneError && <p className="mt-2 text-[12px] font-bold text-[#b42318]">{phoneError}</p>}
+          <button type="button" onClick={confirmPhone} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Confirm and view warranty' : 'تأكيد وعرض الضمان'}</button>
+          <button type="button" onClick={onClose} className="mt-2 min-h-[42px] w-full rounded-xl border border-[#dcebe2] text-[12.5px] font-bold text-[#3f5c4d]">{isEn ? 'Close' : 'إغلاق'}</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -318,12 +347,17 @@ export function IncomingWarrantyModal({
 
           {/* Full establishment + invoice details sent to the customer */}
           <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3.5 py-3 text-[12px] leading-relaxed text-[#3f5c4d]">
+            <p className="inline-flex items-center gap-1 rounded-full bg-[#198754] px-2.5 py-1 text-[11px] font-extrabold text-white"><ShieldCheck className="h-3.5 w-3.5" />{isEn ? 'Verified electronic warranty from the establishment' : 'ضمان إلكتروني موثق من المنشأة'}</p>
+            <p className="mt-2 text-[16px] font-extrabold text-[#0f5132]">{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${warranty.partNumber}` : ''}</p>
             <p className="font-extrabold text-[#0f5132]">{isEn ? 'Establishment & full invoice' : 'بيانات المنشأة والفاتورة كاملة'}</p>
             <p>{warranty.store}{warranty.vatNumber ? ` · ${isEn ? 'VAT' : 'الرقم الضريبي'} ${warranty.vatNumber}` : ''}{warranty.merchantCR ? ` · ${isEn ? 'CR' : 'السجل التجاري'} ${warranty.merchantCR}` : ''}</p>
             {(warranty.merchantCity || warranty.merchantAddress) && <p>{[warranty.merchantCity, warranty.merchantAddress].filter(Boolean).join(' — ')}</p>}
             {warranty.storePhone && <p dir="ltr" className="text-start">{warranty.storePhone}</p>}
             <p>{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${isEn ? 'Part' : 'رقم القطعة'} ${warranty.partNumber}` : ''}</p>
             {warranty.warrantyTerms && <p><strong className="text-[#0f5132]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
+            {(warranty.quantity || warranty.taxAmount) && <p>{warranty.quantity ? `${isEn ? 'Quantity' : 'الكمية'} ${warranty.quantity}` : ''}{warranty.quantity && warranty.taxAmount ? ' · ' : ''}{warranty.taxAmount ? `${isEn ? 'VAT amount' : 'قيمة الضريبة'} ${warranty.taxAmount}` : ''}</p>}
+            <button type="button" onClick={() => setShowVerifyCode(!showVerifyCode)} className="mt-2 min-h-[40px] rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-extrabold text-[#0f5132]">{isEn ? 'Show digital verification code' : 'عرض رمز التحقق الرقمي'}</button>
+            {showVerifyCode && <p dir="ltr" className="mt-1.5 break-all text-start font-mono text-[11.5px] font-bold text-[#0f5132]">{warranty.claimCode || warranty.id}</p>}
           </div>
 
           {warranty.notes && (

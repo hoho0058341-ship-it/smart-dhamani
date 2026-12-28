@@ -194,6 +194,8 @@ export interface Warranty {
   serialNumber?: string;
   /** Part / item number printed on the paper invoice (optional). */
   partNumber?: string;
+  quantity?: number;
+  taxAmount?: string;
   storePhone?: string;
   warrantyTerms?: string;
   purchase: string; // YYYY-MM-DD

@@ -14,10 +14,18 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,merchantCR,cit
  const [customerPhone,setCustomerPhone]=useState(''); const [sharing,setSharing]=useState(false);
  // One published one-time link per issued barcode, reused by WhatsApp + SMS.
  const linkRef=useRef<string>('');
- const [f,setF]=useState({company:sellerName||'',vat:vatNumber||'',cr:merchantCR||'',contact:phone||'',city:city||'',address:address||'',invoiceNo:'',productName:'',partNumber:'',brand:'',months:'24',days:'',terms:isEn?DEFAULT_WARRANTY_TERMS_EN:DEFAULT_WARRANTY_TERMS_AR,total:''});
+ const [f,setF]=useState({company:sellerName||'',vat:vatNumber||'',cr:merchantCR||'',contact:phone||'',city:city||'',address:address||'',invoiceNo:'',productName:'',partNumber:'',brand:'',months:'24',days:'',terms:isEn?DEFAULT_WARRANTY_TERMS_EN:DEFAULT_WARRANTY_TERMS_AR,total:'',tax:'',serial:'',quantity:'1'});
  const [warned,setWarned]=useState(false);
- const payload=useMemo(()=>encodeSmartWarrantyQr({invoiceNo:f.invoiceNo,productName:f.productName,partNumber:f.partNumber,brand:f.brand,warrantyMonths:f.days?undefined:Number(f.months)||undefined,warrantyDays:f.days?Number(f.days):undefined,terms:f.terms,total:f.total,sellerName:f.company,vatNumber:f.vat,phone:f.contact,merchantCR:f.cr,city:f.city,address:f.address,issuedAt:new Date().toISOString()}),[f]);
- const gen=async()=>{ const missing:[string,string][]=[];
+ const payload=useMemo(()=>encodeSmartWarrantyQr({invoiceNo:f.invoiceNo,productName:f.productName,partNumber:f.partNumber,brand:f.brand,warrantyMonths:f.days?undefined:Number(f.months)||undefined,warrantyDays:f.days?Number(f.days):undefined,terms:f.terms,total:f.total,taxAmount:f.tax||undefined,serialNumber:f.serial,quantity:Number(f.quantity)||undefined,sellerName:f.company,vatNumber:f.vat,phone:f.contact,merchantCR:f.cr,city:f.city,address:f.address,issuedAt:new Date().toISOString()}),[f]);
+ const gen=async()=>{
+  const itemMissing:[string,string][]=[];
+  if(!f.productName.trim())itemMissing.push(['اسم المنتج','product']);
+  if(!f.brand.trim())itemMissing.push(['العلامة التجارية','brand']);
+  if(!f.partNumber.trim())itemMissing.push(['رقم القطعة','part number']);
+  if(!f.serial.trim())itemMissing.push(['الرقم التسلسلي','serial number']);
+  if(!(Number(f.quantity)>0))itemMissing.push(['الكمية','quantity']);
+  if(itemMissing.length){onNotify((isEn?'Item fields are mandatory (anti-fraud), missing: ':'حقول الصنف إلزامية لمكافحة الغش، ينقصها: ')+itemMissing.map(m=>isEn?m[1]:m[0]).join(isEn?', ':'، '),'error');return;}
+  const missing:[string,string][]=[];
   if(!f.company.trim())missing.push(['اسم الشركة','company name']);
   if(!/^\d{15}$/.test(f.vat.trim()))missing.push(['الرقم الضريبي (15 رقماً)','VAT number (15 digits)']);
   if(!f.cr.trim())missing.push(['السجل التجاري','commercial registration']);
@@ -38,7 +46,7 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,merchantCR,cit
   if(!uid)throw new Error('auth');
   const code=generateBackupClaimCode();
   const now=new Date(); const expiresAt=new Date(now.getTime()+24*60*60*1000).toISOString();
-  const warranty:Warranty={id:`sd1-${now.getTime()}-${code.slice(-4).toLowerCase()}`,product:f.productName.trim(),brand:f.brand.trim(),store:f.company.trim(),invoice:f.invoiceNo.trim(),partNumber:f.partNumber.trim()||undefined,storePhone:f.contact.trim()||undefined,merchantCR:f.cr.trim()||undefined,merchantCity:f.city.trim()||undefined,merchantAddress:f.address.trim()||undefined,warrantyTerms:f.terms.trim()||undefined,purchase:now.toISOString().slice(0,10),months:f.days?0:Number(f.months)||0,warrantyDays:f.days?Number(f.days):undefined,price:f.total.trim(),category:'أخرى',notes:'',issuedByMerchant:true,deliveryStatus:'pending_claim',claimCode:code,claimExpiresAt:expiresAt,consumerPhone:normalizeSaudiPhone(customerPhone)||undefined,consumerAcceptanceStatus:'pending_acceptance',vatNumber:f.vat.trim()||undefined,createdAt:now.toISOString()};
+  const warranty:Warranty={id:`sd1-${now.getTime()}-${code.slice(-4).toLowerCase()}`,product:f.productName.trim(),brand:f.brand.trim(),store:f.company.trim(),invoice:f.invoiceNo.trim(),partNumber:f.partNumber.trim()||undefined,serialNumber:f.serial.trim()||undefined,quantity:Number(f.quantity)||undefined,taxAmount:f.tax.trim()||undefined,storePhone:f.contact.trim()||undefined,merchantCR:f.cr.trim()||undefined,merchantCity:f.city.trim()||undefined,merchantAddress:f.address.trim()||undefined,warrantyTerms:f.terms.trim()||undefined,purchase:now.toISOString().slice(0,10),months:f.days?0:Number(f.months)||0,warrantyDays:f.days?Number(f.days):undefined,price:f.total.trim(),category:'أخرى',notes:'',issuedByMerchant:true,deliveryStatus:'pending_claim',claimCode:code,claimExpiresAt:expiresAt,consumerPhone:normalizeSaudiPhone(customerPhone)||undefined,consumerAcceptanceStatus:'pending_acceptance',vatNumber:f.vat.trim()||undefined,createdAt:now.toISOString()};
   await publishTransferCode(uid,{code,warrantyId:warranty.id,warrantySnapshot:warranty,fromOwner:f.company.trim(),originalInvoiceFingerprint:'',createdAt:now.toISOString(),expiresAt});
   linkRef.current=buildIssuedAcceptUrl(code);
   return linkRef.current;
@@ -60,12 +68,12 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,merchantCR,cit
   }finally{setTimeout(()=>setSharing(false),1500);}
  };
  const inp="w-full rounded-xl border border-[#cce2d5] bg-white px-3 py-2.5 text-[13px] font-semibold text-[#0f2e20]";
- const fields:[keyof typeof f,string,string][]=[['company','اسم الشركة / المتجر','Company / store name'],['vat','الرقم الضريبي (15 رقماً)','VAT number (15 digits)'],['cr','السجل التجاري','Commercial registration'],['contact','رقم تواصل المنشأة','Business contact'],['city','المدينة','City'],['address','العنوان / الحي','Address / district'],['invoiceNo','رقم الفاتورة','Invoice No'],['productName','اسم المنتج / الصنف','Product'],['partNumber','رقم القطعة (اختياري)','Part Number'],['brand','العلامة التجارية','Brand'],['months','مدة الضمان بالأشهر','Warranty months'],['days','أو بالأيام (اختياري)','Or days'],['terms','شروط الضمان (تلقائي وقابل للتعديل)','Terms (auto, editable)'],['total','الإجمالي شامل الضريبة','Total incl. VAT']];
+ const fields:[keyof typeof f,string,string][]=[['company','اسم الشركة / المتجر','Company / store name'],['vat','الرقم الضريبي (15 رقماً)','VAT number (15 digits)'],['cr','السجل التجاري','Commercial registration'],['contact','رقم تواصل المنشأة','Business contact'],['city','المدينة','City'],['address','العنوان / الحي','Address / district'],['invoiceNo','رقم الفاتورة','Invoice No'],['productName','اسم المنتج / الصنف','Product'],['partNumber','رقم القطعة (إلزامي)','Part Number (required)'],['serial','الرقم التسلسلي (إلزامي)','Serial Number (required)'],['quantity','الكمية (إلزامي)','Quantity (required)'],['brand','العلامة التجارية (إلزامي)','Brand (required)'],['months','مدة الضمان بالأشهر','Warranty months'],['days','أو بالأيام (اختياري)','Or days'],['terms','شروط الضمان (تلقائي وقابل للتعديل)','Terms (auto, editable)'],['total','الإجمالي شامل الضريبة','Total incl. VAT'],['tax','قيمة الضريبة','VAT amount']];
  return <section className="dhamani-card border border-[#e3efe8] bg-white p-5">
   <button type="button" onClick={()=>setOpen(!open)} className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-3 text-[14px] font-extrabold text-white"><QrCode className="h-5 w-5"/>{isEn?'Issue Smart Warranty Barcode':'إصدار باركود ضمان'}</button>
   {open&&<div className="mt-4 space-y-3">
    <p className="text-[12px] text-[#5d786a]">{isEn?'All establishment and invoice fields are shown, prefilled from your business account, and sent complete to the customer. Review before issuing.':'كل خانات المنشأة والفاتورة ظاهرة ومعبأة من حساب منشأتك، وتُرسل كاملة للعميل. راجعها قبل الإصدار.'}</p>
-   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{fields.map(([k,ar,en])=><label key={k} className="text-[12px] font-bold text-[#33523f]">{isEn?en:ar}<input className={inp} value={f[k]} onChange={e=>{setWarned(false);setF({...f,[k]:e.target.value});}} inputMode={['months','days','total'].includes(k)?'decimal':undefined}/></label>)}</div>
+   <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{fields.map(([k,ar,en])=><label key={k} className="text-[12px] font-bold text-[#33523f]">{isEn?en:ar}<input className={inp} value={f[k]} onChange={e=>{setWarned(false);setF({...f,[k]:e.target.value});}} inputMode={['months','days','total','tax','quantity'].includes(k)?'decimal':undefined}/></label>)}</div>
    <button type="button" onClick={gen} className="min-h-[46px] w-full rounded-xl bg-[#198754] text-[13px] font-extrabold text-white">{isEn?'Show on screen for customer':'عرض على الشاشة للعميل'}</button>
   </div>}
   {show&&qr&&<div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/60 p-4" role="dialog" aria-modal="true"><div className="my-auto w-full max-w-sm rounded-3xl bg-white p-5 text-center">
