@@ -13,6 +13,7 @@ import {
   ImagePlus,
   Loader2,
   QrCode,
+  RotateCw,
   ScanLine,
   ShieldAlert,
   ShieldCheck,
@@ -48,6 +49,15 @@ import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
+import {
+  autoRotation,
+  normalizeRotation,
+  orientationOf,
+  previewVideoStyle,
+  rotatedSize,
+  type CaptureOrientation,
+  type Rotation,
+} from '../utils/cameraOrientation';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -76,44 +86,47 @@ function loadJsQR(): Promise<JsQRFunction> {
   return jsQRPromise;
 }
 
-// 720p-class preview is plenty for QR/barcode decoding. Asking for the
-// camera's maximum resolution makes every decode pass process megapixels.
-const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1280, max: 1280 },
-    height: { ideal: 720, max: 720 },
-    frameRate: { ideal: 30, max: 30 },
-  },
-  audio: false,
-};
+type InvoiceOrientation = CaptureOrientation;
 
-// Portrait invoice capture: a long invoice photographed vertically, at a
-// resolution high enough for full-text OCR to read every line.
-const INVOICE_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
-  video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1080, max: 1440 },
-    height: { ideal: 1920, max: 2560 },
-    aspectRatio: { ideal: 9 / 16 },
-    frameRate: { ideal: 30, max: 30 },
-  },
-  audio: false,
-};
-
-// Landscape invoice capture: same high resolution, horizontal frame.
-const INVOICE_LANDSCAPE_CONSTRAINTS: MediaStreamConstraints = {
-  video: {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1920, max: 2560 },
-    height: { ideal: 1080, max: 1440 },
-    aspectRatio: { ideal: 16 / 9 },
-    frameRate: { ideal: 30, max: 30 },
-  },
-  audio: false,
-};
-
-type InvoiceOrientation = 'portrait' | 'landscape';
+// Camera constraint ladders, strictest first.
+//
+// Root cause of "التصوير عرضي" on the HONOR Magic V5: phone sensors are
+// landscape-native, so a single request with only `ideal` portrait
+// dimensions (1080x1920) is satisfied with the closest landscape sensor
+// size (e.g. 1440x1080) — `ideal` never forces the browser/WebView to swap
+// width and height, and the preview/capture stayed landscape.
+//
+// Each ladder therefore starts with strict minimums in the chosen
+// orientation, then falls back to a high-resolution sensor frame. Whatever
+// orientation the device actually returns is normalized afterwards by
+// rotating the preview and the captured image (see cameraOrientation.ts),
+// so the final capture is portrait/landscape as chosen on every device.
+function cameraConstraintLadder(
+  mode: ScanMode,
+  orientation: InvoiceOrientation
+): MediaStreamConstraints[] {
+  const base = { facingMode: { ideal: 'environment' }, frameRate: { ideal: 30, max: 30 } };
+  if (mode !== 'invoice') {
+    // 720p-class is plenty for QR/barcode decoding; asking for the camera's
+    // maximum resolution makes every decode pass process megapixels.
+    return [
+      { video: { ...base, width: { ideal: 720, min: 480 }, height: { ideal: 1280, min: 720 }, aspectRatio: { ideal: 9 / 16 } }, audio: false },
+      { video: { ...base, width: { ideal: 1280, min: 640 }, height: { ideal: 720, min: 480 } }, audio: false },
+      { video: { facingMode: { ideal: 'environment' } }, audio: false },
+    ];
+  }
+  // Invoice capture needs resolution high enough for full-text OCR.
+  const strict =
+    orientation === 'portrait'
+      ? { width: { ideal: 1440, min: 1080 }, height: { ideal: 2560, min: 1920 }, aspectRatio: { ideal: 9 / 16 } }
+      : { width: { ideal: 2560, min: 1920 }, height: { ideal: 1440, min: 1080 }, aspectRatio: { ideal: 16 / 9 } };
+  return [
+    { video: { ...base, ...strict }, audio: false },
+    { video: { ...base, width: { ideal: 2560, min: 1280 }, height: { ideal: 1440, min: 720 } }, audio: false },
+    { video: { ...base, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false },
+    { video: { facingMode: { ideal: 'environment' } }, audio: false },
+  ];
+}
 
 // Longest edge of the frame handed to the decoder.
 const DECODE_MAX_DIMENSION = 800;
@@ -121,17 +134,23 @@ const DECODE_MAX_DIMENSION = 800;
 function drawVideoFrame(
   video: HTMLVideoElement,
   canvas: HTMLCanvasElement,
-  maxDimension = DECODE_MAX_DIMENSION
+  maxDimension = DECODE_MAX_DIMENSION,
+  rotation: Rotation = 0
 ): boolean {
   const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
   const width = Math.max(1, Math.round(video.videoWidth * scale));
   const height = Math.max(1, Math.round(video.videoHeight * scale));
+  const out = rotatedSize(width, height, rotation);
   // Resizing a canvas resets it, so only touch the size when it changes.
-  if (canvas.width !== width) canvas.width = width;
-  if (canvas.height !== height) canvas.height = height;
+  if (canvas.width !== out.width) canvas.width = out.width;
+  if (canvas.height !== out.height) canvas.height = out.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
   if (!ctx) return false;
-  ctx.drawImage(video, 0, 0, width, height);
+  ctx.save();
+  ctx.translate(out.width / 2, out.height / 2);
+  ctx.rotate((rotation * Math.PI) / 180);
+  ctx.drawImage(video, -width / 2, -height / 2, width, height);
+  ctx.restore();
   return true;
 }
 
@@ -207,7 +226,24 @@ export function ScanInvoiceView({
   const [ocrFilledCount, setOcrFilledCount] = useState(0);
   const mountedRef = useRef(true);
   const detectedLockRef = useRef(false);
-  const startingCameraRef = useRef(false);
+  // Generation token: switching mode/orientation while getUserMedia is still
+  // pending must not let the stale request win and keep the old (landscape)
+  // constraints. Only the newest start may attach its stream.
+  const cameraGenerationRef = useRef(0);
+  const [frameSize, setFrameSize] = useState<{ width: number; height: number } | null>(null);
+  const [rotationOffset, setRotationOffset] = useState(0);
+
+  // Barcode scanning is also held portrait; only the invoice tab can choose
+  // landscape. The actual sensor frame may disagree — rotate to match.
+  const desiredOrientation: CaptureOrientation =
+    scanMode === 'invoice' ? invoiceOrientation : 'portrait';
+  const rotation: Rotation = normalizeRotation(
+    autoRotation(frameSize?.width ?? 0, frameSize?.height ?? 0, desiredOrientation) +
+      rotationOffset
+  );
+  const captureSize = frameSize
+    ? rotatedSize(frameSize.width, frameSize.height, rotation)
+    : null;
 
   const liveVerification = useMemo(() => {
     if (!draft) return null;
@@ -393,7 +429,9 @@ export function ScanInvoiceView({
   );
 
   const startCamera = useCallback(async (mode: ScanMode = 'barcode', orientation: InvoiceOrientation = 'portrait') => {
-    if (startingCameraRef.current || streamRef.current) return;
+    const generation = ++cameraGenerationRef.current;
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
     if (
       typeof navigator === 'undefined' ||
       !navigator.mediaDevices ||
@@ -403,41 +441,62 @@ export function ScanInvoiceView({
       return;
     }
 
-    startingCameraRef.current = true;
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia(
-        mode === 'invoice'
-          ? orientation === 'landscape'
-            ? INVOICE_LANDSCAPE_CONSTRAINTS
-            : INVOICE_CAMERA_CONSTRAINTS
-          : CAMERA_CONSTRAINTS
-      );
-      if (!mountedRef.current) {
+    const isCurrent = () => mountedRef.current && cameraGenerationRef.current === generation;
+    let lastError: unknown = null;
+    for (const constraints of cameraConstraintLadder(mode, orientation)) {
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (error) {
+        lastError = error;
+        // Strict orientation/resolution minimums the sensor cannot meet:
+        // fall through to the next, looser rung. Permission denial and
+        // missing camera will fail every rung the same way, so stop early.
+        const name = (error as { name?: string })?.name;
+        if (name === 'OverconstrainedError' || name === 'ConstraintNotSatisfiedError') {
+          if (!isCurrent()) return;
+          continue;
+        }
+        break;
+      }
+      if (!isCurrent()) {
+        // A newer mode/orientation switch superseded this start; never let
+        // the stale stream (old constraints) attach.
         stopMediaStream(stream);
         return;
       }
       streamRef.current = stream;
+      setFrameSize(null);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play().catch(() => {});
+        if (!isCurrent()) return;
+        if (videoRef.current.videoWidth && videoRef.current.videoHeight) {
+          setFrameSize({
+            width: videoRef.current.videoWidth,
+            height: videoRef.current.videoHeight,
+          });
+        }
       }
       const videoTrack = stream.getVideoTracks()[0];
+      const settings = videoTrack?.getSettings?.();
+      if (settings?.width && settings?.height) {
+        setFrameSize({ width: settings.width, height: settings.height });
+      }
       const caps = videoTrack?.getCapabilities?.() as { torch?: boolean } | undefined;
       setTorchSupported(Boolean(caps?.torch));
       setCameraState('live');
-    } catch (error) {
-      if (!mountedRef.current) return;
-      setCameraState('fallback');
-      if ((error as { name?: string })?.name === 'NotAllowedError') {
-        onNotify(
-          lang === 'ar'
-            ? 'تم رفض إذن الكاميرا. اسمح بالوصول إلى الكاميرا من إعدادات المتصفح ثم أعد فتح شاشة المسح، أو ارفع صورة الفاتورة من الاستوديو.'
-            : 'Camera permission was denied. Allow camera access in your browser settings, then reopen the scanner, or upload the invoice image instead.',
-          'error'
-        );
-      }
-    } finally {
-      startingCameraRef.current = false;
+      return;
+    }
+    if (!isCurrent()) return;
+    setCameraState('fallback');
+    if ((lastError as { name?: string })?.name === 'NotAllowedError') {
+      onNotify(
+        lang === 'ar'
+          ? 'تم رفض إذن الكاميرا. اسمح بالوصول إلى الكاميرا من إعدادات المتصفح ثم أعد فتح شاشة المسح، أو ارفع صورة الفاتورة من الاستوديو.'
+          : 'Camera permission was denied. Allow camera access in your browser settings, then reopen the scanner, or upload the invoice image instead.',
+        'error'
+      );
     }
   }, [lang, onNotify]);
 
@@ -446,6 +505,7 @@ export function ScanInvoiceView({
     void startCamera();
     return () => {
       mountedRef.current = false;
+      cameraGenerationRef.current += 1;
       stopMediaStream(streamRef.current);
       streamRef.current = null;
     };
@@ -500,7 +560,7 @@ export function ScanInvoiceView({
           // canvas first was the main per-tick cost on the phone.
           const results = await detector.detect(video);
           if (!cancelled && results.length > 0 && results[0].rawValue) {
-            drawVideoFrame(video, canvas, 1920);
+            drawVideoFrame(video, canvas, 1920, rotation);
             const snapshotUrl = canvas.toDataURL('image/jpeg', 0.85);
             handleDecodedPayload(results[0].rawValue, {
               name: `scan-${Date.now()}.jpg`,
@@ -511,7 +571,7 @@ export function ScanInvoiceView({
             return;
           }
         } else {
-          if (!drawVideoFrame(video, canvas)) {
+          if (!drawVideoFrame(video, canvas, DECODE_MAX_DIMENSION, rotation)) {
             schedule();
             return;
           }
@@ -548,7 +608,7 @@ export function ScanInvoiceView({
       cancelled = true;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [cameraState, handleDecodedPayload, scanMode]);
+  }, [cameraState, handleDecodedPayload, rotation, scanMode]);
 
   const handleToggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -577,7 +637,7 @@ export function ScanInvoiceView({
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, scanMode === 'invoice' ? 2560 : 1920)) {
+      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, scanMode === 'invoice' ? 2560 : 1920, rotation)) {
         const snapshotUrl = canvas.toDataURL('image/jpeg', 0.88);
         const attachment: ReceiptAttachment = {
           name: `invoice-${Date.now()}.jpg`,
@@ -666,6 +726,8 @@ export function ScanInvoiceView({
       return;
     }
     setScanMode(mode);
+    setRotationOffset(0);
+    setFrameSize(null);
     detectedLockRef.current = false;
     setScanningStatus('idle');
     setDetectedTransfer(null);
@@ -681,6 +743,8 @@ export function ScanInvoiceView({
   const handleOrientationSwitch = (orientation: InvoiceOrientation) => {
     if (orientation === invoiceOrientation) return;
     setInvoiceOrientation(orientation);
+    setRotationOffset(0);
+    setFrameSize(null);
     detectedLockRef.current = false;
     stopMediaStream(streamRef.current);
     streamRef.current = null;
@@ -782,9 +846,9 @@ export function ScanInvoiceView({
       <section className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-4 shadow-xs sm:p-5">
         <div
           className={`relative w-full overflow-hidden rounded-2xl bg-[#0b291a] ${
-            scanMode === 'invoice' && invoiceOrientation === 'portrait'
+            desiredOrientation === 'portrait'
               ? 'mx-auto aspect-[3/4] max-h-[560px] max-w-[430px]'
-              : 'aspect-[4/3] max-h-[420px] sm:aspect-[16/9]'
+              : 'aspect-[4/3] max-h-[420px]'
           }`}
         >
           <canvas ref={canvasRef} className="hidden" />
@@ -792,8 +856,36 @@ export function ScanInvoiceView({
             ref={videoRef}
             playsInline
             muted
-            className={`h-full w-full object-cover ${cameraState === 'live' ? 'block' : 'hidden'}`}
+            onLoadedMetadata={(event) => {
+              const el = event.currentTarget;
+              if (el.videoWidth && el.videoHeight) {
+                setFrameSize({ width: el.videoWidth, height: el.videoHeight });
+              }
+            }}
+            style={previewVideoStyle(rotation, desiredOrientation === 'portrait' ? 3 / 4 : 4 / 3)}
+            className={`absolute left-1/2 top-1/2 max-w-none object-contain ${cameraState === 'live' ? 'block' : 'hidden'}`}
           />
+
+          {cameraState === 'live' && (
+            <>
+              <button
+                type="button"
+                onClick={() => setRotationOffset((offset) => offset + 90)}
+                aria-label={lang === 'ar' ? 'تدوير الكاميرا' : 'Rotate camera'}
+                className="absolute bottom-3 right-3 z-20 flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#09291a]/88 px-3 py-2 text-[12px] font-semibold text-white"
+              >
+                <RotateCw className="h-4 w-4" />
+                <span>{lang === 'ar' ? 'تدوير' : 'Rotate'}</span>
+              </button>
+              {captureSize && (
+                <span className="absolute bottom-3 left-3 z-20 rounded-xl bg-[#09291a]/88 px-3 py-1.5 text-[12px] font-semibold text-white">
+                  {lang === 'ar'
+                    ? `التصوير: ${orientationOf(captureSize.width, captureSize.height) === 'portrait' ? 'عمودي' : 'أفقي'}`
+                    : `Capture: ${orientationOf(captureSize.width, captureSize.height)}`}
+                </span>
+              )}
+            </>
+          )}
 
           {cameraState !== 'live' && (
             <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-[#0d3521] via-[#0b2a1b] to-[#082015] px-6 text-center text-white">
@@ -851,7 +943,7 @@ export function ScanInvoiceView({
           </div>
 
           {(scanningStatus === 'verifying' || scanningStatus === 'detected') && (
-            <div className="absolute inset-x-4 bottom-3.5 z-20 mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white ">
+            <div className="absolute inset-x-4 bottom-14 z-20 mx-auto flex max-w-md items-center justify-center gap-2 rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white ">
               {scanningStatus === 'verifying' ? (
                 <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4ade80]" />
               ) : (
