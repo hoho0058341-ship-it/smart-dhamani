@@ -315,7 +315,7 @@ export function MerchantWarrantiesTab({
         w.branch || '',
         w.invoice,
         w.serialNumber || '',
-        w.consumerPhone || '',
+        maskPhone(w.consumerPhone),
         w.purchase,
         String(w.months),
         w.price || '',
@@ -336,7 +336,7 @@ export function MerchantWarrantiesTab({
           `Warranty ID: ${w.id}`,
           `Product: ${w.product}`,
           `Invoice: ${w.invoice}`,
-          `Customer Mobile: ${w.consumerPhone || '—'}`,
+          `Customer Mobile: ${maskPhone(w.consumerPhone) || '—'}`,
           `Duration: ${formatDuration(w.months)} (Expires: ${formatDate(st.endDate)})`,
         ].join('\n')
       : [
@@ -344,7 +344,7 @@ export function MerchantWarrantiesTab({
           `رقم الضمان: ${w.id}`,
           `المنتج: ${w.product}`,
           `رقم الفاتورة: ${w.invoice}`,
-          `جوال العميل: ${w.consumerPhone || '—'}`,
+          `جوال العميل: ${maskPhone(w.consumerPhone) || '—'}`,
           `مدة الضمان: ${formatDuration(w.months)} (ينتهي: ${formatDate(st.endDate)})`,
         ].join('\n');
     try {

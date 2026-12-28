@@ -51,6 +51,7 @@ interface WarrantyDetailModalProps {
     status: WarrantyStatusInfo,
     receipt: ReceiptAttachment | null
   ) => void;
+  onSharePublicVerification?: (warranty: Warranty, status: WarrantyStatusInfo) => void;
 }
 
 export function WarrantyDetailModal({
@@ -65,6 +66,7 @@ export function WarrantyDetailModal({
   onAddServiceRecord,
   onDeleteServiceRecord,
   onShareOrPrint,
+  onSharePublicVerification,
 }: WarrantyDetailModalProps) {
   const {
     t,
@@ -772,6 +774,16 @@ export function WarrantyDetailModal({
               <Share2 className="h-4 w-4" />
               <span>{t.warranties.printCard}</span>
             </button>
+            {onSharePublicVerification && (
+              <button
+                type="button"
+                onClick={() => onSharePublicVerification(warranty, status)}
+                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d9efe1]"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                <span>{lang === 'ar' ? 'رابط تحقق عام للإعلان' : 'Public verification link'}</span>
+              </button>
+            )}
           </div>
 
           {loadedReceipt && (

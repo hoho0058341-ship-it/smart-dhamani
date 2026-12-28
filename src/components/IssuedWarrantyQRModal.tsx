@@ -17,6 +17,7 @@ import type { Warranty } from '../types/warranty';
 import { useLanguage } from '../i18n';
 import { buildIssuedAcceptUrl, buildWhatsAppIssuedUrl } from '../utils/transferLink';
 import { auth } from '../firebase';
+import { maskPhone } from '../utils/warrantyLogic';
 import { publishTransferCode } from '../services/cloudSync';
 
 interface IssuedWarrantyQRModalProps {
@@ -240,7 +241,7 @@ export function IssuedWarrantyQRModal({
                           : 'معلّق — بانتظار تسجيل دخول المستهلك بنفس الرقم'}
               </p>
               <p className="mt-0.5 font-mono text-[11.5px] opacity-85" dir="ltr">
-                {warranty.consumerPhone}
+                {maskPhone(warranty.consumerPhone)}
               </p>
             </div>
           </div>

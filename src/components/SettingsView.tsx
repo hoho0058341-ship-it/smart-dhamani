@@ -21,6 +21,7 @@ interface SettingsViewProps {
   onImportJSON: (jsonText: string) => void;
   onRequestClearAllData: () => void;
   onOpenConsumerQR?: () => void;
+  onOpenPrivacy?: () => void;
   syncCard?: React.ReactNode;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
@@ -37,6 +38,7 @@ export function SettingsView({
   onImportJSON,
   onRequestClearAllData,
   onOpenConsumerQR,
+  onOpenPrivacy,
   syncCard,
   onNotify,
 }: SettingsViewProps) {
@@ -466,6 +468,16 @@ export function SettingsView({
               <span>{t.settings.importBackup}</span>
             </button>
           </div>
+        </section>
+
+        <section className="rounded-2xl border border-[#dcebe2] bg-white p-5">
+          <h3 className="text-[14px] font-bold text-[#0f5132]">{lang === 'ar' ? 'الخصوصية وحذف الحساب' : 'Privacy & account deletion'}</h3>
+          <p className="mt-1 text-[12px] leading-relaxed text-[#5d786a]">
+            {lang === 'ar' ? 'بياناتك لتوثيق الضمان فقط، ولا تُباع ولا تُشارك. اقرأ السياسة أو احذف حسابك وبياناتك نهائياً.' : 'Your data is only for warranty documentation, never sold or shared. Read the policy or permanently delete your account and data.'}
+          </p>
+          <button type="button" onClick={onOpenPrivacy} className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#0f5132] px-3 text-[12.5px] font-extrabold text-white hover:bg-[#0b3e26]">
+            {lang === 'ar' ? 'سياسة الخصوصية وحذف الحساب' : 'Privacy policy & delete account'}
+          </button>
         </section>
 
         <section className="rounded-2xl border border-[#f2d0d0] bg-[#fffafa] p-5">

@@ -77,7 +77,7 @@ import {
   getReceiptFromDB,
   saveReceiptToDB,
 } from './utils/receiptDb';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { deleteUser, onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
 import { parseTransferCodeFromUrl, parseIssuedClaimFromUrl, parseIssuedCodeFromUrl } from './utils/transferLink';
 import {
@@ -100,12 +100,16 @@ import {
   saveUserProfile,
   syncTransfers,
   syncUserData,
+  deleteMyCloudData,
+  publishPublicVerification,
 } from './services/cloudSync';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot, type SharedTransferRecord } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
+import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
+import { PublicVerifyView } from './components/PublicVerifyView';
 import { appendAudit, applyLockedEdit, isArchiveOnly, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
@@ -365,6 +369,13 @@ export default function App() {
     } catch { /* link cleanup is best-effort */ }
   }, [pendingAcceptCode, portalSession?.accountId]);
   const [consumerQROpen, setConsumerQROpen] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [publicVerifyToken] = useState<string | null>(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('verify') || '';
+      return /^[a-f0-9]{24,64}$/i.test(v) ? v : null;
+    } catch { return null; }
+  });
   const [incomingModalState, setIncomingModalState] = useState<{
     open: boolean;
     initialId: string | null;
@@ -2126,6 +2137,41 @@ export default function App() {
     }
   };
 
+  const handleDeleteAccount = async () => {
+    const uid = portalSession?.accountId;
+    if (!uid || !auth.currentUser) throw Object.assign(new Error('no-session'), { code: 'auth/no-session' });
+    await deleteMyCloudData(uid);
+    await deleteUser(auth.currentUser);
+    clearAllStoredKeys();
+    await clearAllReceiptsFromDB().catch(() => undefined);
+    cloudLoadedForRef.current = null;
+    setWarranties([]);
+    setClaims([]);
+    setPortalSession(null);
+    setPrivacyOpen(false);
+    setShowFullAuth(true);
+    showToast(isEn ? 'Your account and data were deleted.' : 'تم حذف حسابك وبياناتك نهائياً.');
+  };
+
+  const handleSharePublicVerification = async (warranty: Warranty, status: WarrantyStatusInfo) => {
+    const uid = portalSession?.accountId;
+    if (!uid) { showToast(isEn ? 'Sign in first.' : 'سجّل دخولك أولاً.', 'error'); return; }
+    try {
+      const token = await publishPublicVerification(uid, {
+        status: status.label,
+        productType: warranty.category || warranty.product,
+        brand: warranty.brand,
+        expiryDate: status.endDateIso,
+        zatcaVerified: warranty.verifiedStore === true || warranty.verificationStatus === 'verified',
+      });
+      const url = `https://hoho0058341-ship-it.github.io/smart-dhamani/?verify=${token}`;
+      await navigator.clipboard?.writeText(url).catch(() => undefined);
+      showToast(isEn ? 'Public verification link copied (no personal data).' : 'نُسخ رابط التحقق العام (دون أي بيانات شخصية).');
+    } catch {
+      showToast(isEn ? 'Could not publish the verification link yet.' : 'تعذّر نشر رابط التحقق حالياً.', 'error');
+    }
+  };
+
   const handleLogoutPortal = () => {
     void signOut(auth).catch(() => undefined);
     cloudLoadedForRef.current = null;
@@ -2522,6 +2568,7 @@ export default function App() {
   }, [portalSession, warranties]);
 
   const renderAppContent = () => {
+    if (publicVerifyToken) return <PublicVerifyView token={publicVerifyToken} />;
     if (demoMerchant) {
       const demo = demoMerchant;
       const patchDemo = (patch: Partial<DemoMerchantState>) =>
@@ -2745,7 +2792,9 @@ export default function App() {
             }}
             onLogout={handleLogoutPortal}
             onNotify={showToast}
+            onOpenPrivacy={() => setPrivacyOpen(true)}
           />
+          <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
           {portalAuthOpen && (
           <PortalAuthModal
             open={portalAuthOpen}
@@ -3003,6 +3052,7 @@ export default function App() {
               onImportJSON={handleImportJSON}
               onRequestClearAllData={() => setConfirmAction({ kind: 'clear_all' })}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
+              onOpenPrivacy={() => setPrivacyOpen(true)}
               syncCard={<SyncNowCard syncState={syncState} localOnlyCount={localOnlyCount} localCount={warranties.length + claims.length} onSyncNow={() => void handleSyncNow()} />}
               onNotify={showToast}
             />
@@ -3035,8 +3085,11 @@ export default function App() {
         onShareOrPrint={(warranty, status, receipt) =>
           void handleShareOrPrintWarranty(warranty, status, receipt)
         }
+        onSharePublicVerification={(warranty, status) => void handleSharePublicVerification(warranty, status)}
       />
       )}
+
+      <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
 
       {ministryReportContext && (
       <MinistryReportModal

@@ -61,6 +61,10 @@ service cloud.firestore {
         && optString('vatNumber', 32)
         && optString('vatAmount', 64)
         && optString('consumerPhone', 40)
+        && optString('ownerId', 128)
+        && optString('consumerAcceptanceStatus', 40)
+        && optString('consumerRejectionReason', 500)
+        && optDateLike('consumerDecisionAt')
         && optString('merchantCR', 32)
         && optDateLike('purchase')
         && optDateLike('createdAt')
@@ -197,9 +201,17 @@ service cloud.firestore {
         && coreUnchanged('issuedByMerchant');
     }
     match /users/{uid}/warranties/{warrantyId} {
-      allow read, delete: if isOwner(uid);
-      allow create: if isOwner(uid) && validWarranty();
+      // Individual warranties: only the owner (path uid, and ownerId
+      // field when present must match it). Merchant-issued copies live
+      // under the merchant until the consumer accepts via transfers/{code},
+      // then the consumer's own locked copy lives under the consumer.
+      allow read, delete: if isOwner(uid)
+        && (!('ownerId' in resource.data) || resource.data.ownerId == uid);
+      allow create: if isOwner(uid) && validWarranty()
+        && (!('ownerId' in data()) || data().ownerId == uid);
       allow update: if isOwner(uid) && validWarranty()
+        && (!('ownerId' in data()) || data().ownerId == uid)
+        && (!('ownerId' in resource.data) || resource.data.ownerId == uid)
         && (!warrantyLocked() || lockedCoreUnchanged())
         && (resource.data.get('transferredOut', false) != true
             || (coreUnchanged('notes') && coreUnchanged('serviceHistory')));
@@ -286,6 +298,27 @@ service cloud.firestore {
         && optString('claimedBy', 200)
         && optDateLike('claimedAt');
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
+    }
+
+    // ---------- التحقق العام للإعلانات ----------
+    // publicVerifications/{token}: حالة ومنتج وماركة وانتهاء وشارة
+    // ZATCA فقط — لا أسماء ولا جوالات ولا بريد ولا أرقام فواتير.
+    // القراءة بمستند واحد لمن يعرف الرمز العشوائي (get فقط، لا list)،
+    // والإنشاء/الحذف لصاحبها المسجل فقط، ولا تعديل بعد النشر.
+    match /publicVerifications/{token} {
+      allow get: if true;
+      allow create: if signedIn()
+        && data().ownerUid == request.auth.uid
+        && data().size() <= 8
+        && data().keys().hasOnly(['ownerUid', 'status', 'productType',
+             'brand', 'expiryDate', 'zatcaVerified', 'createdAt'])
+        && optString('status', 40)
+        && optString('productType', 200)
+        && optString('brand', 200)
+        && optString('expiryDate', 32)
+        && data().zatcaVerified is bool
+        && optDateLike('createdAt');
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
 
     // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).

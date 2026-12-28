@@ -256,7 +256,16 @@ export function loadPortalAccounts(): StoredPortalAccount[] {
     const raw = localStorage.getItem(STORAGE_KEYS.portalAccounts);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as StoredPortalAccount[]) : [];
+    if (!Array.isArray(parsed)) return [];
+    // Privacy: never keep credential material in localStorage. Legacy
+    // local-only accounts stored a salted hash; strip it on first load
+    // (real sign-in is Firebase Auth, which manages its own session).
+    const clean = parsed.map((a) => {
+      const { passwordHash: _drop, ...rest } = (a ?? {}) as Record<string, unknown>;
+      return rest as unknown as StoredPortalAccount;
+    });
+    try { localStorage.setItem(STORAGE_KEYS.portalAccounts, JSON.stringify(clean)); } catch { /* ignore */ }
+    return clean;
   } catch {
     return [];
   }
@@ -264,7 +273,7 @@ export function loadPortalAccounts(): StoredPortalAccount[] {
 
 export function savePortalAccounts(accounts: StoredPortalAccount[]): boolean {
   try {
-    localStorage.setItem(STORAGE_KEYS.portalAccounts, JSON.stringify(accounts));
+    localStorage.setItem(STORAGE_KEYS.portalAccounts, JSON.stringify(accounts.map((a) => { const { passwordHash: _drop, ...rest } = a as unknown as Record<string, unknown>; return rest; })));
     return true;
   } catch {
     return false;

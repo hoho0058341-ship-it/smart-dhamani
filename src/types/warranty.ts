@@ -53,7 +53,8 @@ export interface StoredPortalAccount {
   city?: string;
   phone: string;
   email?: string;
-  passwordHash: string;
+  /** Legacy only; never persisted (stripped in storage utils). */
+  passwordHash?: string;
   createdAt: string;
 }
 

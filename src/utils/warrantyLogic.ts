@@ -65,9 +65,18 @@ export function isTransferredOut(w: Pick<Warranty, 'transferredOut'> | null | un
 
 /** Mask a phone for display: 05****5862. Non-phone values pass through. */
 export function maskPhone(value?: string | null): string {
-  const digits = String(value ?? '').replace(/[^0-9]/g, '');
-  if (digits.length < 7) return String(value ?? '');
+  let digits = String(value ?? '').replace(/[^0-9]/g, '');
+  if (digits.startsWith('966') && digits.length >= 12) digits = `0${digits.slice(3)}`;
+  if (digits.length < 7) return digits ? '****' : '';
   return `${digits.slice(0, 2)}****${digits.slice(-4)}`;
+}
+
+/** Mask an email for display/export: h***@example.com. */
+export function maskEmail(value?: string | null): string {
+  const raw = String(value ?? '').trim();
+  const at = raw.indexOf('@');
+  if (at <= 0) return raw ? '***' : '';
+  return `${raw.slice(0, 1)}***${raw.slice(at)}`;
 }
 
 /**

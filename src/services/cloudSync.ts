@@ -575,3 +575,87 @@ export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{c
   }
   return out;
 }
+
+/* ---------- Public verification (ads) + account deletion (PDPL) ---------- */
+
+export interface PublicVerification {
+  status: string;
+  productType: string;
+  brand: string;
+  expiryDate: string;
+  zatcaVerified: boolean;
+}
+
+/**
+ * Publish a SAFE public verification doc: status, product type, brand,
+ * expiry and the ZATCA badge only — never names, phones, emails, invoice
+ * numbers or prices. Readable by anyone who has the unguessable token
+ * link (rules: get only, no list). Owner keeps a pointer under their
+ * account so account deletion can remove it.
+ */
+export async function publishPublicVerification(
+  uid: string,
+  data: PublicVerification
+): Promise<string> {
+  assertOwner(uid);
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  await setDoc(doc(db, 'publicVerifications', token), {
+    ownerUid: uid,
+    status: data.status.slice(0, 40),
+    productType: data.productType.slice(0, 200),
+    brand: data.brand.slice(0, 200),
+    expiryDate: data.expiryDate.slice(0, 32),
+    zatcaVerified: data.zatcaVerified === true,
+    createdAt: serverTimestamp(),
+  });
+  await setDoc(doc(db, 'users', uid, 'publicVerifications', token), {
+    createdAt: serverTimestamp(),
+  });
+  return token;
+}
+
+export async function fetchPublicVerification(
+  token: string
+): Promise<PublicVerification | null> {
+  if (!/^[a-f0-9]{24,64}$/i.test(token)) return null;
+  const snap = await getDoc(doc(db, 'publicVerifications', token));
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return {
+    status: typeof d.status === 'string' ? d.status : '',
+    productType: typeof d.productType === 'string' ? d.productType : '',
+    brand: typeof d.brand === 'string' ? d.brand : '',
+    expiryDate: typeof d.expiryDate === 'string' ? d.expiryDate : '',
+    zatcaVerified: d.zatcaVerified === true,
+  };
+}
+
+/**
+ * Delete the signed-in user's cloud data: known subcollections, shared
+ * transfer docs they created, their public verifications, and the
+ * profile doc. The caller then deletes the Firebase Auth user itself.
+ * Locked warranties are deletable by their owner in the rules, so this
+ * works for verified/transferred records too.
+ */
+export async function deleteMyCloudData(uid: string): Promise<void> {
+  assertOwner(uid);
+  const subcollections = [
+    'warranties', 'claims', 'transfers', 'fcmTokens', 'profile',
+    'meta', 'publicVerifications',
+  ];
+  for (const name of subcollections) {
+    const snap = await getDocs(collection(db, 'users', uid, name));
+    for (const d of snap.docs) {
+      if (name === 'transfers') {
+        // Remove the shared code doc too (owner-only delete in rules).
+        await deleteDoc(doc(db, 'transfers', d.id)).catch(() => undefined);
+      }
+      if (name === 'publicVerifications') {
+        await deleteDoc(doc(db, 'publicVerifications', d.id)).catch(() => undefined);
+      }
+      await deleteDoc(d.ref);
+    }
+  }
+  await deleteDoc(doc(db, 'users', uid)).catch(() => undefined);
+}

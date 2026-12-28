@@ -33,6 +33,7 @@ interface MerchantSettingsTabProps {
   onSaveSession: (next: PortalSession) => void;
   onSaveSettings: (next: MerchantSettings) => void;
   onNotify: (msg: string) => void;
+  onOpenPrivacy?: () => void;
 }
 
 export function MerchantSettingsTab({
@@ -44,6 +45,7 @@ export function MerchantSettingsTab({
   onSaveSession,
   onSaveSettings,
   onNotify,
+  onOpenPrivacy,
 }: MerchantSettingsTabProps) {
   const { lang, formatDuration } = useLanguage();
   const isEn = lang === 'en';
@@ -449,6 +451,12 @@ export function MerchantSettingsTab({
           </div>
         </section>
       </div>
+
+      {onOpenPrivacy && (
+        <button type="button" onClick={onOpenPrivacy} className="mt-4 inline-flex min-h-[46px] w-full items-center justify-center rounded-2xl border border-[#dcebe2] bg-white px-4 text-[13px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]">
+          {isEn ? 'Privacy policy & delete account' : 'سياسة الخصوصية وحذف الحساب'}
+        </button>
+      )}
 
       {/* Sticky save bar: always visible above the merchant bottom nav
           (64/72px + safe-area) on folded and open widths alike. */}

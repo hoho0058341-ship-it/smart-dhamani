@@ -14,6 +14,7 @@ import {
 } from './AppIcons';
 import type { NavView, PortalSession, UserProfile } from '../types/warranty';
 import { useLanguage } from '../i18n';
+import { maskEmail, maskPhone } from '../utils/warrantyLogic';
 
 interface SidebarProps {
   activeView: NavView;
@@ -213,7 +214,7 @@ export function Sidebar({
                 </span>
               </span>
               <span className="block truncate text-[11px] text-[#bfe3d0]" dir="ltr">
-                {portalSession?.phone || profile.phone || profile.email}
+                {maskPhone(portalSession?.phone || profile.phone) || maskEmail(profile.email)}
               </span>
             </span>
           </button>

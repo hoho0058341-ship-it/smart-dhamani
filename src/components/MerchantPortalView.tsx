@@ -77,6 +77,7 @@ interface MerchantPortalViewProps {
   onLogout: () => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
   onRefresh?: () => void;
+  onOpenPrivacy?: () => void;
   refreshing?: boolean;
 }
 
@@ -122,6 +123,7 @@ export function MerchantPortalView({
   onLogout,
   onNotify,
   onRefresh,
+  onOpenPrivacy,
   refreshing = false,
 }: MerchantPortalViewProps) {
   const {
@@ -851,7 +853,7 @@ export function MerchantPortalView({
                             </div>
                             <p className="mt-0.5 text-[12px] text-[#5d786a]">
                               {formatClaimType(claim.type)} • {t.warranties.invoiceNo}:{' '}
-                              {claim.invoice || '—'} • <span dir="ltr">{claim.contactPhone}</span>
+                              {claim.invoice || '—'} • <span dir="ltr">{maskPhone(claim.contactPhone)}</span>
                             </p>
                           </div>
                           <span className={`text-[12.5px] font-bold ${st.colorClass}`}>
@@ -918,6 +920,7 @@ export function MerchantPortalView({
               onSaveSession={onUpdateSession}
               onSaveSettings={onUpdateSettings}
               onNotify={(msg) => onNotify(msg)}
+              onOpenPrivacy={onOpenPrivacy}
             />
           )}
         </main>

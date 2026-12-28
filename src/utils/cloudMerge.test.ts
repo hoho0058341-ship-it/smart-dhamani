@@ -68,6 +68,6 @@ test('sender warranty restored from unclaimed transfer snapshot', async () => {
 
 test('terminal consumer decision never regresses to pending', () => {
   const local = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', consumerAcceptanceStatus: 'accepted', consumerDecisionAt: '2026-12-28T07:21:00Z' }];
-  const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-28T07:22:00Z', consumerAcceptanceStatus: 'pending_acceptance' }];
+  const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-28T07:22:00Z', consumerAcceptanceStatus: 'pending_acceptance', consumerDecisionAt: '' }];
   assert.equal(mergeById(local, cloud)[0].consumerAcceptanceStatus, 'accepted');
 });

@@ -10,6 +10,7 @@ import {
   getReturnWindowStatus,
   getWarrantyStatus,
   markTransferredOut,
+  maskEmail,
   maskPhone,
   toISODateUTC,
   validateWarrantyForm,
@@ -285,4 +286,7 @@ test('transferred-out: tab filter, stats exclusion, marking, phone mask', () => 
   assert.equal(issuedClaim, sampleWarranties);
   assert.equal(maskPhone('0501235862'), '05****5862');
   assert.equal(maskPhone(undefined), '');
+  assert.equal(maskPhone('+966501235862'), '05****5862');
+  assert.equal(maskEmail('hassan@example.com'), 'h***@example.com');
+  assert.equal(maskEmail(''), '');
 });

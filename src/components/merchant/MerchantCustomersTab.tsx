@@ -9,7 +9,7 @@ import {
   Users,
 } from 'lucide-react';
 import type { Claim, Warranty } from '../../types/warranty';
-import { getWarrantyStatus } from '../../utils/warrantyLogic';
+import { getWarrantyStatus, maskPhone } from '../../utils/warrantyLogic';
 import { triggerFileDownload } from '../../utils/storage';
 import { useLanguage } from '../../i18n';
 import { CustomersIcon } from '../AppIcons';
@@ -97,7 +97,7 @@ export function MerchantCustomersTab({
       : ['رقم الجوال', 'عدد الضمانات', 'الضمانات النشطة', 'قريب الانتهاء', 'المشتريات ر.س', 'آخر شراء'];
     const rows = customers.map((c) =>
       [
-        c.hasPhone ? c.phone : isEn ? 'Unregistered' : 'غير مسجل',
+        c.hasPhone ? maskPhone(c.phone) : isEn ? 'Unregistered' : 'غير مسجل',
         c.totalWarranties,
         c.activeCount,
         c.expiringCount,
@@ -182,7 +182,7 @@ export function MerchantCustomersTab({
         <div className="grid gap-3 md:grid-cols-2">
           {filtered.map((customer) => (
             <article
-              key={customer.hasPhone ? customer.phone : '__unregistered__'}
+              key={customer.hasPhone ? maskPhone(customer.phone) : '__unregistered__'}
               className="flex flex-col justify-between rounded-2xl border border-[#dcebe2] bg-[#fbfefd] p-4 transition-shadow hover:shadow-sm"
             >
               <div>
@@ -193,7 +193,7 @@ export function MerchantCustomersTab({
                     </span>
                     <div>
                       <h3 className="font-mono text-[15px] font-extrabold text-[#0f2e20]" dir="ltr">
-                        {customer.hasPhone ? customer.phone : isEn ? 'Unregistered' : 'غير مسجل'}
+                        {customer.hasPhone ? maskPhone(customer.phone) : isEn ? 'Unregistered' : 'غير مسجل'}
                       </h3>
                       <p className="text-[11.5px] text-[#5d786a]">
                         {isEn ? 'Last purchase:' : 'آخر شراء:'} {formatDate(customer.lastPurchase)}
