@@ -98,7 +98,14 @@ export function cleanRecordForCloud<T extends Record<string, unknown>>(
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(record)) {
-    if (value === undefined || value === null || key === 'receipt') continue;
+    // receiptMeta describes the on-device receipt photo (name/mime/size).
+    // The photo itself stays on the device until Storage (Blaze), so its
+    // metadata is local-only too: sending it made locked (verified)
+    // warranties refuse sync whenever the local metadata differed from
+    // the cloud copy (2026-12-28: 19 records refused for receiptMeta).
+    // Omitting it from the merge keeps any cloud copy untouched and
+    // never alters local data.
+    if (value === undefined || value === null || key === 'receipt' || key === 'receiptMeta') continue;
     if (key === 'imageUrl') {
       // Inline data URLs and over-long URLs are rejected by the rules;
       // the photo itself stays on-device until Storage (Blaze) is on.
@@ -157,19 +164,6 @@ export function cleanRecordForCloud<T extends Record<string, unknown>>(
       // Objects/arrays in a string field are dropped, never sent to be refused.
       continue;
     }
-    if (key === 'receiptMeta') {
-      if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const m = value as Record<string, unknown>;
-        const meta: Record<string, unknown> = {};
-        if (typeof m.name === 'string') meta.name = m.name.slice(0, 200);
-        if (typeof m.mimeType === 'string') meta.mimeType = m.mimeType.slice(0, 100);
-        if (typeof m.sizeBytes === 'number' && Number.isFinite(m.sizeBytes)) {
-          meta.sizeBytes = Math.max(0, Math.floor(m.sizeBytes));
-        }
-        if (Object.keys(meta).length > 0) out[key] = meta;
-      }
-      continue;
-    }
     // Unknown fields: never let a legacy/extra field refuse the record.
     // Inline data URLs and over-long strings are dropped/truncated;
     // nested maps/lists are size-capped recursively.
@@ -213,7 +207,7 @@ function shapeUnknown(value: unknown, depth = 0): unknown {
 export const LOCKED_CORE_FIELDS = [
   'product','brand','store','branch','invoice','vatNumber','vatAmount',
   'invoiceTime','serialNumber','purchase','months','price','category',
-  'receiptMeta','imageUrl','verifiedStore','verificationStatus','transferred',
+  'imageUrl','verifiedStore','verificationStatus','transferred',
 ] as const;
 
 const RULE_STRING_CAPS: Record<string, number> = {

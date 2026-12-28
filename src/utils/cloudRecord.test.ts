@@ -37,7 +37,7 @@ test('objects in string fields and nested undefined are dropped', () => {
   });
   assert.equal('store' in out, false);
   assert.deepEqual(out.auditLog, [{ id: 'a1', action: 'note' }]);
-  assert.deepEqual(out.receiptMeta, { name: 'inv.png', sizeBytes: 10 });
+  assert.equal('receiptMeta' in out, false); // local-only photo metadata, never sent
 });
 
 test('claim enums outside the rules are dropped only for claims', () => {
@@ -70,7 +70,7 @@ test('every rule limit is shaped: unknown data-url/huge fields, receiptMeta, fie
   const out = cleanRecordForCloud(rec);
   assert.deepEqual(diagnoseCloudRefusal(out, 'warranties', null), []);
   assert.equal('unknownData' in out, false);
-  assert.equal((out.receiptMeta as Record<string, unknown>).dataUrl, undefined);
+  assert.equal('receiptMeta' in out, false);
 });
 
 test('diagnosis names legacy cloud fields and locked core diffs, values never shown', () => {
@@ -82,4 +82,11 @@ test('diagnosis names legacy cloud fields and locked core diffs, values never sh
   assert.ok(!bad.includes('notes')); // shaped notes replace cloud notes in merge
   const cloudBad = diagnoseCloudRefusal({}, 'warranties', cloud);
   assert.ok(cloudBad.includes('imageUrl') && cloudBad.includes('notes'));
+});
+
+test('receiptMeta never refuses a locked warranty sync (2026-12-28 regression)', () => {
+  const cloud = { verifiedStore: true, product: 'تلفزيون', receiptMeta: { name: 'old.png', mimeType: 'image/png', sizeBytes: 999 } };
+  const shaped = cleanRecordForCloud({ product: 'تلفزيون', notes: 'ok', receiptMeta: { name: 'new.jpg', mimeType: 'image/jpeg', sizeBytes: 123 } });
+  assert.equal('receiptMeta' in shaped, false);
+  assert.deepEqual(diagnoseCloudRefusal(shaped, 'warranties', cloud), []);
 });
