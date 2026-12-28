@@ -1,7 +1,7 @@
 /* Smart Dhamani service worker: makes the website installable/full-screen
    on iPhone (Add to Home Screen) and usable offline after first visit.
    Network-first so users always get the newest version when online. */
-const CACHE = 'smart-dhamani-v43-20261228';
+const CACHE = 'smart-dhamani-v44-20261228';
 const CORE = ['./', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -23,6 +23,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // Update check must always read the published version, never a cached one.
+  if (url.pathname.endsWith('/version.json')) return;
 
   event.respondWith(
     fetch(request)
@@ -43,4 +45,8 @@ self.addEventListener('fetch', (event) => {
         return Response.error();
       })
   );
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
 });

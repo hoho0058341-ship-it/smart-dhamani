@@ -15,6 +15,7 @@ import {
 import type { NavView, PortalSession, UserProfile } from '../types/warranty';
 import { useLanguage } from '../i18n';
 import { maskEmail, maskPhone } from '../utils/warrantyLogic';
+import { AppUpdateMenuItem } from './AppUpdateMenuItem';
 
 interface SidebarProps {
   activeView: NavView;
@@ -149,6 +150,8 @@ export function Sidebar({
               </button>
             );
           })}
+          {/* تحت الإعدادات مباشرة كما طلب حسن */}
+          <AppUpdateMenuItem />
         </nav>
 
         <div className="mt-auto space-y-2 border-t border-white/15 p-4">

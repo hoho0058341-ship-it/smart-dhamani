@@ -49,6 +49,7 @@ import { MerchantOffersTab } from './merchant/MerchantOffersTab';
 import { MerchantCustomersTab } from './merchant/MerchantCustomersTab';
 import { MerchantBranchesTab } from './merchant/MerchantBranchesTab';
 import { MerchantSettingsTab } from './merchant/MerchantSettingsTab';
+import { AppUpdateMenuItem } from './AppUpdateMenuItem';
 
 interface MerchantPortalViewProps {
   /** Demo business: sample data only; badges/exit labels say so plainly. */
@@ -378,6 +379,8 @@ export function MerchantPortalView({
               </button>
             );
           })}
+          {/* تحت إعدادات المنشأة مباشرة */}
+          <AppUpdateMenuItem />
         </nav>
 
         <div className="mt-auto space-y-2 border-t border-white/15 p-4">
