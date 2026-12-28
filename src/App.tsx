@@ -614,9 +614,9 @@ export default function App() {
                   : `تم استرجاع ${mergedWarranties.length} من ضماناتك من حسابك.`
               );
             }
-            void syncUserData(user.uid, mergedWarranties, mergedClaims, allDeleted).catch(() => {
-              /* stays local; retried on reconnect / next change */
-            });
+            // Manual sync only (Hassan, 2026-12-28): login restores and
+            // merges the account copy for display, but uploading waits
+            // until he presses «مزامنة الآن» or «تحديث».
             const mergedPending = (() => {
               const byCode = new Map(pendingTransfersRef.current.map((r) => [r.code, r]));
               for (const r of cloudTransfers) {
@@ -629,11 +629,7 @@ export default function App() {
             const marked = markTransferredOut(mergedWarranties, mergedPending, user.uid);
             if (marked !== mergedWarranties) setWarranties(marked);
             setPendingTransfers(mergedPending);
-            // Republish unclaimed codes (e.g. created on an old cached
-            // version) so they exist in the shared collection.
-            void syncTransfers(user.uid, mergedPending).catch(() => {
-              /* explicit publish on opening the transfer modal surfaces it */
-            });
+            // Transfer codes publish on explicit creation / manual sync.
             void registerPushNotifications(user.uid, (title, body) =>
               showToast(body ? `${title}: ${body}` : title)
             );
@@ -647,75 +643,10 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Sync this user's warranties/claims to their own Firestore space.
-  // Runs on change, right after login (merge above) and when the
-  // connection comes back. Without a live session data stays on-device
-  // with clear guidance to sign in — never a misleading denial.
-  useEffect(() => {
-    const uid = portalSession?.accountId;
-    if (!uid || cloudLoadedForRef.current !== uid) return;
-    if (!auth.currentUser || auth.currentUser.uid !== uid) return;
-    const timer = window.setTimeout(() => {
-      if (syncLockRef.current) { syncQueuedRef.current = true; return; }
-      syncLockRef.current = true;
-      setSyncState((prev) => ({ ...prev, phase: 'syncing', error: null }));
-      void syncUserData(uid, warranties, claims, deletedIdsRef.current)
-        .then((result) => {
-          if (result.failed === 0) {
-            markSynced(warranties, claims, warranties.length + claims.length);
-          } else {
-            markSynced(warranties, claims, result.synced, result.failedIds);
-            const message = isEn
-              ? `Synced ${result.synced} records; ${result.failed} were refused by the cloud and stay on this device.`
-              : `تمت مزامنة ${result.synced} سجل، و${result.failed} رفضتها السحابة وبقيت على هذا الجهاز.${result.failedFields.length ? ` الحقول المرفوضة: ${result.failedFields.join('، ')}.` : ''}`;
-            setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
-            if (!cloudPermissionWarnedRef.current) {
-              cloudPermissionWarnedRef.current = true;
-              showToast(message, 'error');
-            }
-          }
-        })
-        .catch((error: unknown) => {
-          const message = syncErrorMessage(error, isEn);
-          setSyncState((prev) => ({ ...prev, phase: 'error', error: message }));
-          if (!cloudPermissionWarnedRef.current) {
-            cloudPermissionWarnedRef.current = true;
-            showToast(message, 'error');
-          }
-        })
-        .finally(() => {
-          syncLockRef.current = false;
-          if (syncQueuedRef.current) {
-            syncQueuedRef.current = false;
-            window.setTimeout(() => { void handleSyncNowRef.current(); }, 400);
-          }
-        });
-    }, 600);
-    return () => window.clearTimeout(timer);
-  }, [portalSession?.accountId, warranties, claims, deletedIds, isEn, markSynced, showToast]);
-
-  // Re-sync automatically when connectivity returns.
-  useEffect(() => {
-    const onOnline = () => {
-      const uid = auth.currentUser?.uid;
-      if (!uid || cloudLoadedForRef.current !== uid) return;
-      void handleSyncNowRef.current();
-    };
-    window.addEventListener('online', onOnline);
-    return () => window.removeEventListener('online', onOnline);
-  }, []);
-
-  // Keep transfer codes synced under the signed-in owner.
-  useEffect(() => {
-    const uid = auth.currentUser?.uid;
-    if (!uid || cloudLoadedForRef.current !== uid) return;
-    const timer = window.setTimeout(() => {
-      void syncTransfers(uid, pendingTransfers).catch(() => {
-        /* retried on next change / login */
-      });
-    }, 800);
-    return () => window.clearTimeout(timer);
-  }, [pendingTransfers, portalSession?.accountId]);
+  // Manual sync only (Hassan, 2026-12-28): no sync on change, on
+  // reconnect, or for transfer codes. Sync runs only when he presses
+  // «مزامنة الآن» or the header «تحديث» button. Unsynced changes are
+  // counted in the sync card as a warning instead.
 
   useEffect(() => {
     saveMerchantOffers(offers);

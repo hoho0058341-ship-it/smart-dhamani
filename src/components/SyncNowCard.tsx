@@ -56,8 +56,8 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
               <p className="mt-0.5 flex items-center gap-1 text-[12px] font-bold text-[#9a6206]">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 {isEn
-                  ? `${localOnlyCount} records are only on this device and have not reached your account yet.`
-                  : `${localOnlyCount} سجل على هذا الجهاز فقط ولم يصل حسابك بعد.`}
+                  ? `${localOnlyCount} unsynced changes on this device. Press “Sync now” to upload them.`
+                  : `${localOnlyCount} تغيير غير مزامن على هذا الجهاز. اضغط «مزامنة الآن» لرفعه.`}
               </p>
             )}
             {!syncing && verdict && (
