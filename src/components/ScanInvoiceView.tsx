@@ -88,11 +88,28 @@ const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
   audio: false,
 };
 
+// Portrait invoice capture: a long invoice photographed vertically, at a
+// resolution high enough for full-text OCR to read every line.
+const INVOICE_CAMERA_CONSTRAINTS: MediaStreamConstraints = {
+  video: {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1080, max: 1440 },
+    height: { ideal: 1920, max: 2560 },
+    aspectRatio: { ideal: 9 / 16 },
+    frameRate: { ideal: 30, max: 30 },
+  },
+  audio: false,
+};
+
 // Longest edge of the frame handed to the decoder.
 const DECODE_MAX_DIMENSION = 800;
 
-function drawVideoFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
-  const scale = Math.min(1, DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight));
+function drawVideoFrame(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  maxDimension = DECODE_MAX_DIMENSION
+): boolean {
+  const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
   const width = Math.max(1, Math.round(video.videoWidth * scale));
   const height = Math.max(1, Math.round(video.videoHeight * scale));
   // Resizing a canvas resets it, so only touch the size when it changes.
@@ -360,7 +377,7 @@ export function ScanInvoiceView({
     [existingWarranties, lang, onLogSecurityAlert, runOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
-  const startCamera = useCallback(async () => {
+  const startCamera = useCallback(async (mode: ScanMode = 'barcode') => {
     if (startingCameraRef.current || streamRef.current) return;
     if (
       typeof navigator === 'undefined' ||
@@ -373,7 +390,9 @@ export function ScanInvoiceView({
 
     startingCameraRef.current = true;
     try {
-      const stream = await navigator.mediaDevices.getUserMedia(CAMERA_CONSTRAINTS);
+      const stream = await navigator.mediaDevices.getUserMedia(
+        mode === 'invoice' ? INVOICE_CAMERA_CONSTRAINTS : CAMERA_CONSTRAINTS
+      );
       if (!mountedRef.current) {
         stopMediaStream(stream);
         return;
@@ -416,7 +435,7 @@ export function ScanInvoiceView({
   }, []);
 
   useEffect(() => {
-    if (cameraState !== 'live') return;
+    if (cameraState !== 'live' || scanMode !== 'barcode') return;
 
     const DetectorCtor = (
       globalThis as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
@@ -462,8 +481,8 @@ export function ScanInvoiceView({
           // canvas first was the main per-tick cost on the phone.
           const results = await detector.detect(video);
           if (!cancelled && results.length > 0 && results[0].rawValue) {
-            drawVideoFrame(video, canvas);
-            const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
+            drawVideoFrame(video, canvas, 1920);
+            const snapshotUrl = canvas.toDataURL('image/jpeg', 0.85);
             handleDecodedPayload(results[0].rawValue, {
               name: `scan-${Date.now()}.jpg`,
               mimeType: 'image/jpeg',
@@ -510,7 +529,7 @@ export function ScanInvoiceView({
       cancelled = true;
       if (timer !== undefined) window.clearTimeout(timer);
     };
-  }, [cameraState, handleDecodedPayload]);
+  }, [cameraState, handleDecodedPayload, scanMode]);
 
   const handleToggleTorch = async () => {
     const track = streamRef.current?.getVideoTracks()[0];
@@ -539,8 +558,8 @@ export function ScanInvoiceView({
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas)) {
-        const snapshotUrl = canvas.toDataURL('image/jpeg', 0.85);
+      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, 1920)) {
+        const snapshotUrl = canvas.toDataURL('image/jpeg', 0.88);
         const attachment: ReceiptAttachment = {
           name: `invoice-${Date.now()}.jpg`,
           mimeType: 'image/jpeg',
@@ -550,6 +569,10 @@ export function ScanInvoiceView({
         const text = await decodeImageDataUrl(snapshotUrl);
         if (text) {
           handleDecodedPayload(text, attachment);
+        } else if (scanMode === 'invoice') {
+          // Portrait invoice photo: read the full text with on-device OCR
+          // and auto-fill the fields, even without a QR code.
+          handleDecodedPayload('', attachment);
         } else {
           // Nothing decoded: let the user crop the QR/barcode area.
           stopMediaStream(streamRef.current);
@@ -590,7 +613,7 @@ export function ScanInvoiceView({
         dataUrl,
       };
       const qrText = isImage ? await decodeImageDataUrl(dataUrl) : '';
-      if (isImage && !qrText) {
+      if (isImage && !qrText && scanMode !== 'invoice') {
         // No QR/barcode found automatically: manual crop before giving up.
         setReceipt(attachment);
         setCropImage({ dataUrl, receipt: attachment });
@@ -644,11 +667,12 @@ export function ScanInvoiceView({
     setScanningStatus('idle');
     setDetectedTransfer(null);
     setDetectedIssuedClaim(null);
-    // Camera stops after a successful decode; switching mode scans again.
-    if (!streamRef.current) {
-      setCameraState('initializing');
-      void startCamera();
-    }
+    // Restart the camera so invoice mode is portrait and barcode mode is
+    // landscape; also rescans after a successful decode stopped it.
+    stopMediaStream(streamRef.current);
+    streamRef.current = null;
+    setCameraState('initializing');
+    void startCamera(mode);
   };
 
   const handleConfirm = () => {
@@ -743,7 +767,13 @@ export function ScanInvoiceView({
 
       {/* Camera / Fallback Viewport */}
       <section className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-4 shadow-xs sm:p-5">
-        <div className="relative aspect-[4/3] max-h-[360px] w-full overflow-hidden rounded-2xl bg-[#0b291a] sm:aspect-[16/9]">
+        <div
+          className={`relative w-full overflow-hidden rounded-2xl bg-[#0b291a] ${
+            scanMode === 'invoice'
+              ? 'mx-auto aspect-[3/4] max-h-[560px] max-w-[430px]'
+              : 'aspect-[4/3] max-h-[360px] sm:aspect-[16/9]'
+          }`}
+        >
           <canvas ref={canvasRef} className="hidden" />
           <video
             ref={videoRef}
@@ -782,8 +812,20 @@ export function ScanInvoiceView({
             </div>
           )}
 
+          {scanMode === 'invoice' && cameraState === 'live' && (
+            <div className="absolute inset-x-4 top-3.5 z-20 mx-auto max-w-md rounded-xl bg-[#09291a]/88 px-3.5 py-2 text-center text-[12px] font-semibold text-white">
+              {lang === 'ar'
+                ? 'صوّر الفاتورة بالطول داخل الإطار، وسيُقرأ نصها كاملاً وتُعبّأ الخانات تلقائياً'
+                : 'Photograph the invoice vertically inside the frame; its full text will be read and the fields filled automatically'}
+            </div>
+          )}
+
           {/* Corners + laser */}
-          <div className="pointer-events-none absolute inset-6 z-10 sm:inset-10">
+          <div
+            className={`pointer-events-none absolute z-10 ${
+              scanMode === 'invoice' ? 'inset-x-5 inset-y-14' : 'inset-6 sm:inset-10'
+            }`}
+          >
             <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#198754]" />
             <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#198754]" />
             <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#198754]" />

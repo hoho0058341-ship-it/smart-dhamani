@@ -22,6 +22,7 @@ type TesseractWorker = {
     options?: Record<string, unknown>,
     output?: Record<string, unknown>
   ) => Promise<{ data: { text: string } }>;
+  setParameters?: (params: Record<string, string>) => Promise<unknown>;
   terminate: () => Promise<unknown>;
 };
 
@@ -43,6 +44,11 @@ async function getWorker(): Promise<TesseractWorker> {
           }
         },
       });
+      // Full-page invoice: uniform block of text, preserve spacing so
+      // label/value lines stay together for field extraction.
+      await (worker as unknown as TesseractWorker)
+        .setParameters?.({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' })
+        .catch(() => undefined);
       return worker as unknown as TesseractWorker;
     })();
     // A failed first download (offline) must not poison later retries.
@@ -65,7 +71,7 @@ async function preprocessImage(dataUrl: string): Promise<string> {
       el.onerror = () => reject(new Error('image-load'));
       el.src = dataUrl;
     });
-    const maxSide = 2200;
+    const maxSide = 2800;
     const minWidth = 1600;
     let scale = 1;
     const longest = Math.max(img.naturalWidth, img.naturalHeight);

@@ -45,11 +45,11 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
 
   for (const line of lines) {
     if (!out.invoice) {
-      const m = line.match(/(?:رقم\s*الفاتورة|فاتورة\s*رقم|invoice\s*(?:no\.?|number|#)?)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})/i);
+      const m = line.match(/(?:رقم\s*الفاتورة|فاتورة\s*رقم|رقم\s*المستند|invoice\s*(?:no\.?|number|#)?|inv\.?\s*(?:no\.?|#))\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9\-/]{2,})/i);
       if (m && !/^\d{15}$/.test(m[1])) out.invoice = m[1];
     }
     if (!out.product) {
-      const m = line.match(/(?:اسم\s*المنتج|المنتج|الصنف|product|item)\s*[:：]\s*(.+)$/i);
+      const m = line.match(/(?:اسم\s*المنتج|المنتج|الصنف|البيان|الوصف|product|item|description)\s*[:：]\s*(.+)$/i);
       if (m && cleanValue(m[1]).length >= 2) out.product = cleanValue(m[1]);
     }
     if (!out.store) {
@@ -57,7 +57,7 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       if (m && cleanValue(m[1]).length >= 2) out.store = cleanValue(m[1]);
     }
     if (!out.brand) {
-      const m = line.match(/(?:العلامة\s*التجارية|الماركة|brand)\s*[:：]\s*(.+)$/i);
+      const m = line.match(/(?:العلامة\s*التجارية|الماركة|الصانع|brand|manufacturer)\s*[:：]\s*(.+)$/i);
       if (m && cleanValue(m[1]).length >= 2) out.brand = cleanValue(m[1]);
     }
     if (!out.serialNumber) {
@@ -73,13 +73,13 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       else if (months) out.months = String(Number(months[1]));
       if (out.months && (Number(out.months) < 1 || Number(out.months) > 240)) delete out.months;
     }
-    if (!out.totalAmount && /(الإجمالي|إجمالي|المجموع|grand\s*total|total\s*due)/i.test(line) && !/قبل\s*الضريبة/.test(line)) {
+    if (!out.totalAmount && /(الإجمالي|إجمالي|المجموع|المبلغ\s*المستحق|المبلغ\s*الإجمالي|grand\s*total|total\s*due|amount\s*due|net\s*total)/i.test(line) && !/قبل\s*الضريبة/.test(line)) {
       const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+/g)]
         .map((m) => Number(m[0].replace(/,/g, '')))
         .filter((n) => n >= 1);
       if (amounts.length) out.totalAmount = formatAmountEn(amounts[amounts.length - 1]);
     }
-    if (!out.vatAmount && /(ضريبة\s*القيمة\s*المضافة|vat\s*amount)/i.test(line) && !/(الإجمالي|شامل)/.test(line)) {
+    if (!out.vatAmount && /(ضريبة\s*القيمة\s*المضافة|قيمة\s*الضريبة|مبلغ\s*الضريبة|vat\s*amount|tax\s*amount)/i.test(line) && !/(الإجمالي|شامل)/.test(line)) {
       const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}/g)]
         .map((m) => Number(m[0].replace(/,/g, '')))
         .filter((n) => n > 0);
@@ -123,6 +123,10 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
     for (const [re, name] of brands) {
       if (re.test(text)) { out.brand = name; break; }
     }
+  }
+  if (!out.invoice) {
+    const inv = text.match(/\bINV[-/]?\d{4}[-/]\d{2,}\b|\bINV-\d{3,}\b/i);
+    if (inv) out.invoice = inv[0].toUpperCase();
   }
   // Standalone IMEI: 15 digits that is not a Saudi VAT number (3...3).
   if (!out.serialNumber) {

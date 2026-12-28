@@ -72,3 +72,28 @@ test('OCR extraction: brand and serial/IMEI only when printed', () => {
   assert.equal(h.product, 'سماعات لاسلكية');
   assert.equal(h.months, '24');
 });
+
+test('OCR full portrait invoice text fills every printed field', () => {
+  const f = extractOcrFields([
+    'شركة النور للإلكترونيات',
+    'فاتورة ضريبية مبسطة',
+    'INV-2026-103',
+    'التاريخ 28/12/2026',
+    'البيان: شاشة سامسونج 90 بوصة',
+    'الرقم التسلسلي: SN90-778812',
+    'ضمان سنتين من تاريخ الشراء',
+    'المبلغ قبل الضريبة 14782.61',
+    'قيمة الضريبة 2217.39',
+    'المبلغ المستحق 17000.00 ريال',
+    'الرقم الضريبي 310122393500003',
+  ].join('\n'));
+  assert.equal(f.store, 'شركة النور للإلكترونيات');
+  assert.equal(f.invoice, 'INV-2026-103');
+  assert.equal(f.product, 'شاشة سامسونج 90 بوصة');
+  assert.equal(f.brand, 'Samsung');
+  assert.equal(f.serialNumber, 'SN90-778812');
+  assert.equal(f.months, '24');
+  assert.equal(f.totalAmount, '17000.00');
+  assert.equal(f.vatAmount, '2217.39');
+  assert.equal(f.date, '2026-12-28');
+});
