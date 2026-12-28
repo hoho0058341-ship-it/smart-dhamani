@@ -6,7 +6,7 @@
 // so its share/version links fall back to the published Pages site
 // derived from that same repository link.
 export const APK_DOWNLOAD_URL =
-  'https://github.com/hoho0058341-ship-it/smart-dhamani/releases/download/android-latest/smart-dhamani.apk';
+  'https://github.com/smart-dhamani/smart-dhamani/releases/download/android-latest/smart-dhamani.apk';
 
 /** Published Pages site derived from the APK repository link. */
 export function publishedSiteFallback(apkUrl: string = APK_DOWNLOAD_URL): string {
