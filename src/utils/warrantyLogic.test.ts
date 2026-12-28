@@ -275,6 +275,14 @@ test('transferred-out: tab filter, stats exclusion, marking, phone mask', () => 
     claimed: true, claimedByUid: 'seller-uid',
   }], 'seller-uid');
   assert.equal(own, sampleWarranties);
+  // A claimed store-issued link never marks the merchant copy transferred.
+  const issuedClaim = markTransferredOut(sampleWarranties, [{
+    code: 'DHM-ISS-2026-ABCD2345', warrantyId: 'w2',
+    warrantySnapshot: { ...sampleWarranties[1], issuedByMerchant: true },
+    fromOwner: 'متجر', originalInvoiceFingerprint: 'fp', createdAt: '', expiresAt: '',
+    claimed: true, claimedBy: 'سارة', claimedByUid: 'buyer-uid',
+  }], 'seller-uid');
+  assert.equal(issuedClaim, sampleWarranties);
   assert.equal(maskPhone('0501235862'), '05****5862');
   assert.equal(maskPhone(undefined), '');
 });

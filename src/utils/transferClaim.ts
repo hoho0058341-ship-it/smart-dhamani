@@ -126,3 +126,51 @@ export function buildSharedTransferDoc(
     docHash: String(record.originalInvoiceFingerprint ?? '').slice(0, 300),
   };
 }
+
+/** Marker stored in claimedBy when the consumer rejects a store link. */
+export const ISSUED_REJECT_PREFIX = '__rejected__:';
+
+export function isIssuedSnapshot(snapshot: unknown): boolean {
+  return Boolean(
+    snapshot && typeof snapshot === 'object' &&
+    (snapshot as { issuedByMerchant?: unknown }).issuedByMerchant === true
+  );
+}
+
+/**
+ * Consumer copy after accepting a store-issued link: locked merchant
+ * warranty (issuedByMerchant + verified), no receipt photo carried over.
+ */
+export function buildAcceptedIssuedWarranty(
+  record: SharedTransferRecord,
+  consumerPhone: string,
+  nowIso: string,
+  newId: string
+): Warranty {
+  const snapshot = record.warrantySnapshot;
+  const { receipt, ...rest } = snapshot as Warranty & { receipt?: unknown };
+  void receipt;
+  return {
+    ...rest,
+    id: newId,
+    consumerPhone: consumerPhone || rest.consumerPhone,
+    issuedByMerchant: true,
+    verifiedStore: true,
+    verificationStatus: 'verified',
+    deliveryStatus: 'claimed_via_qr',
+    consumerAcceptanceStatus: 'accepted',
+    consumerRejectionReason: undefined,
+    consumerDecisionAt: nowIso,
+    claimedAt: nowIso,
+    claimCode: record.code,
+    auditLog: [
+      {
+        id: `audit-${newId}`,
+        action: 'issued_link_accepted',
+        at: nowIso,
+        details: record.code,
+      },
+      ...(((snapshot as Warranty).auditLog as unknown[]) ?? []),
+    ],
+  } as unknown as Warranty;
+}

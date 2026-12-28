@@ -79,7 +79,7 @@ import {
 } from './utils/receiptDb';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { auth } from './firebase';
-import { parseTransferCodeFromUrl, parseIssuedClaimFromUrl } from './utils/transferLink';
+import { parseTransferCodeFromUrl, parseIssuedClaimFromUrl, parseIssuedCodeFromUrl } from './utils/transferLink';
 import {
   DEMO_MERCHANT_NAME,
   loadDemoMerchantState,
@@ -93,6 +93,7 @@ import {
   notifyInvoiceAccepted,
   registerPushNotifications,
   claimSharedTransfer,
+  fetchSharedTransfer,
   loadTransfers,
   publishTransferCode,
   saveUserProfile,
@@ -100,7 +101,7 @@ import {
   syncUserData,
 } from './services/cloudSync';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
-import { buildTransferredWarranty } from './utils/transferClaim';
+import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot, type SharedTransferRecord } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
@@ -335,6 +336,12 @@ export default function App() {
   const [pendingIssuedClaim, setPendingIssuedClaim] = useState<string | null>(() =>
     typeof window !== 'undefined' ? parseIssuedClaimFromUrl(window.location.search) : null
   );
+  // Store-issued temporary link (?i=DHM-ISS-...): after individual
+  // sign-in, show the invoice with accept/reject (24h, one use).
+  const [pendingIssuedCode, setPendingIssuedCode] = useState<string | null>(() =>
+    typeof window !== 'undefined' ? parseIssuedCodeFromUrl(window.location.search) : null
+  );
+  const [issuedLink, setIssuedLink] = useState<{ code: string; record: SharedTransferRecord; warranty: Warranty } | null>(null);
   useEffect(() => {
     if (!pendingAcceptCode) return;
     if (!portalSession?.accountId) {
@@ -2145,8 +2152,76 @@ export default function App() {
     [isEn, showToast]
   );
 
+  const openIssuedLink = useCallback(
+    async (code: string) => {
+      try {
+        const record = await fetchSharedTransfer(code);
+        if (!isIssuedSnapshot(record.warrantySnapshot)) {
+          showToast(isEn ? 'This link is not a store invoice link.' : 'هذا الرابط ليس رابط فاتورة متجر.', 'error');
+          return;
+        }
+        const warranty: Warranty = {
+          ...record.warrantySnapshot,
+          consumerAcceptanceStatus: 'pending_acceptance',
+        };
+        setIssuedLink({ code, record, warranty });
+        setIncomingModalState({ open: true, initialId: warranty.id });
+      } catch (error) {
+        const errCode = (error as { code?: string })?.code ?? '';
+        const msg =
+          errCode === 'transfer/expired'
+            ? isEn
+              ? 'This invoice link has expired (valid 24 hours). Ask the store to send a new link.'
+              : 'انتهت صلاحية رابط الفاتورة (صالح 24 ساعة). اطلب من المتجر إرسال رابط جديد.'
+            : errCode === 'transfer/claimed'
+              ? isEn
+                ? 'This invoice link was already used and cannot be used again.'
+                : 'هذا رابط الفاتورة استُخدم مسبقاً ولا يمكن استخدامه مرة أخرى.'
+              : errCode === 'transfer/own-code'
+                ? isEn
+                  ? 'This is your store link; the consumer must open it from their individual account.'
+                  : 'هذا رابط متجرك؛ المستهلك يفتحه من حسابه الفرد.'
+                : errCode === 'auth/no-session'
+                  ? isEn
+                    ? 'Sign in with your individual account to review the invoice.'
+                    : 'سجّل دخولك بحسابك الفرد لمراجعة الفاتورة.'
+                  : isEn
+                    ? 'Invoice link not found. Ask the store to resend it from the updated app.'
+                    : 'لم يتم العثور على رابط الفاتورة. اطلب من المتجر إعادة إرساله من التطبيق المحدّث.';
+        showToast(msg, 'error');
+      }
+    },
+    [isEn, showToast]
+  );
+
+  useEffect(() => {
+    if (!pendingIssuedCode) return;
+    if (!portalSession?.accountId) {
+      setPortalAuthInitialRole('consumer');
+      setShowFullAuth(true);
+      return;
+    }
+    const code = pendingIssuedCode;
+    setPendingIssuedCode(null);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('i');
+      window.history.replaceState({}, '', url.toString());
+    } catch { /* link cleanup is best-effort */ }
+    void openIssuedLink(code);
+  }, [pendingIssuedCode, portalSession?.accountId, openIssuedLink]);
+
   const handleClaimIssuedWarranty = useCallback(
     (rawPayloadOrCode: string) => {
+      const issuedCode =
+        parseIssuedCodeFromUrl(rawPayloadOrCode.split('?')[1] || '') ||
+        (/^DHM-ISS-[A-Z0-9-]+$/i.test(rawPayloadOrCode.trim())
+          ? rawPayloadOrCode.trim().toUpperCase()
+          : null);
+      if (issuedCode) {
+        void openIssuedLink(issuedCode);
+        return;
+      }
       const result = claimIssuedWarrantyByQROrCode({
         rawInput: rawPayloadOrCode,
         consumerPhone: portalSession?.phone || profile.phone,
@@ -2168,14 +2243,14 @@ export default function App() {
 
       const claimed = result.warranty;
       setWarranties((prev) => [claimed, ...prev.filter((w) => w.id !== claimed.id)]);
-      setActiveView('warranties');
+      setIncomingModalState({ open: true, initialId: claimed.id });
       showToast(
         isEn
-          ? `Warranty "${claimed.product}" added to your account!`
-          : `تم استلام ضمان «${claimed.product}» وإضافته إلى ضماناتك بنجاح!`
+          ? `Review the invoice from ${claimed.store}, then accept or reject it.`
+          : `راجع الفاتورة الصادرة من ${claimed.store}، ثم اقبلها أو ارفضها.`
       );
     },
-    [portalSession?.phone, profile.phone, warranties, isEn, showToast]
+    [portalSession?.phone, profile.phone, warranties, isEn, showToast, openIssuedLink]
   );
 
   useEffect(() => {
@@ -2196,7 +2271,46 @@ export default function App() {
   }, [pendingIssuedClaim, portalSession?.accountId, handleClaimIssuedWarranty]);
 
   const handleAcceptIncomingWarranty = useCallback(
-    (warranty: Warranty) => {
+    async (warranty: Warranty) => {
+      if (issuedLink && warranty.id === issuedLink.warranty.id) {
+        const label = profile.name || (isEn ? 'Consumer' : 'المستهلك');
+        try {
+          const record = await claimSharedTransfer(issuedLink.code, label, 'accepted');
+          const nowIso = new Date().toISOString();
+          const copy = buildAcceptedIssuedWarranty(
+            record,
+            portalSession?.phone || profile.phone || '',
+            nowIso,
+            `w-iss-${Date.now().toString(36)}`
+          );
+          setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
+          setIssuedLink(null);
+          setIncomingModalState({ open: false, initialId: null });
+          setActiveView('warranties');
+          showToast(
+            isEn
+              ? `Invoice from ${copy.store} accepted; warranty saved in your account.`
+              : `تم قبول فاتورة ${copy.store} وحفظ الضمان في حسابك.`
+          );
+        } catch (error) {
+          const errCode = (error as { code?: string })?.code ?? '';
+          showToast(
+            errCode === 'transfer/expired'
+              ? isEn
+                ? 'This invoice link has expired (valid 24 hours). Ask the store for a new link.'
+                : 'انتهت صلاحية رابط الفاتورة (صالح 24 ساعة). اطلب من المتجر رابطاً جديداً.'
+              : errCode === 'transfer/claimed'
+                ? isEn
+                  ? 'This invoice link was already used.'
+                  : 'هذا رابط الفاتورة استُخدم مسبقاً.'
+                : isEn
+                  ? 'Could not accept the invoice. Check your connection and try again.'
+                  : 'تعذّر قبول الفاتورة. تحقق من الاتصال وحاول مرة أخرى.',
+            'error'
+          );
+        }
+        return;
+      }
       const accepted = acceptIncomingWarranty(warranty);
       setWarranties((prev) => prev.map((w) => (w.id === accepted.id ? accepted : w)));
       setNotificationStates((prev) => ({
@@ -2214,11 +2328,42 @@ export default function App() {
           : `تم قبول ضمان «${warranty.product}» وتحديث حالته إلى «مقبول وموثّق» في ضماناتي!`
       );
     },
-    [incomingPendingWarranties.length, isEn, showToast]
+    [incomingPendingWarranties.length, isEn, showToast, issuedLink, profile.name, profile.phone, portalSession?.phone]
   );
 
   const handleRejectIncomingWarranty = useCallback(
-    (warranty: Warranty, reason: string) => {
+    async (warranty: Warranty, reason: string) => {
+      if (issuedLink && warranty.id === issuedLink.warranty.id) {
+        const label = profile.name || (isEn ? 'Consumer' : 'المستهلك');
+        try {
+          await claimSharedTransfer(issuedLink.code, label, 'rejected');
+          setIssuedLink(null);
+          setIncomingModalState({ open: false, initialId: null });
+          showToast(
+            isEn
+              ? 'Invoice rejected; it was not added to your warranties.'
+              : 'تم رفض الفاتورة ولم تُضف إلى ضماناتك.',
+            'error'
+          );
+        } catch (error) {
+          const errCode = (error as { code?: string })?.code ?? '';
+          showToast(
+            errCode === 'transfer/expired'
+              ? isEn
+                ? 'This invoice link has expired (valid 24 hours).'
+                : 'انتهت صلاحية رابط الفاتورة (صالح 24 ساعة).'
+              : errCode === 'transfer/claimed'
+                ? isEn
+                  ? 'This invoice link was already used.'
+                  : 'هذا رابط الفاتورة استُخدم مسبقاً.'
+                : isEn
+                  ? 'Could not reject the invoice. Check your connection and try again.'
+                  : 'تعذّر رفض الفاتورة. تحقق من الاتصال وحاول مرة أخرى.',
+            'error'
+          );
+        }
+        return;
+      }
       const rejected = rejectIncomingWarranty(warranty, reason);
       setWarranties((prev) => prev.map((w) => (w.id === rejected.id ? rejected : w)));
       setNotificationStates((prev) => ({
@@ -2235,7 +2380,7 @@ export default function App() {
         'error'
       );
     },
-    [incomingPendingWarranties.length, isEn, showToast]
+    [incomingPendingWarranties.length, isEn, showToast, issuedLink, profile.name]
   );
 
   const handleReturnToMerchant = useCallback(() => {
@@ -2940,14 +3085,14 @@ export default function App() {
       {incomingModalState.open && (
       <IncomingWarrantyModal
         open={incomingModalState.open}
-        warranties={incomingPendingWarranties}
+        warranties={issuedLink ? [issuedLink.warranty] : incomingPendingWarranties}
         initialWarrantyId={incomingModalState.initialId}
         warningThresholdDays={threshold}
         canReturnToMerchant={Boolean(lastMerchantSession)}
         onAccept={handleAcceptIncomingWarranty}
         onReject={handleRejectIncomingWarranty}
         onReturnToMerchant={handleReturnToMerchant}
-        onClose={() => setIncomingModalState({ open: false, initialId: null })}
+        onClose={() => { setIssuedLink(null); setIncomingModalState({ open: false, initialId: null }); }}
       />
       )}
 

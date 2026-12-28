@@ -25,7 +25,7 @@ import type {
   WarrantyCategory,
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES, formatFileSize } from '../utils/warrantyLogic';
-import { parseIssuedClaimFromUrl } from '../utils/transferLink';
+import { parseIssuedClaimFromUrl, parseIssuedCodeFromUrl } from '../utils/transferLink';
 import { compressImageFile, readFileAsDataUrl, validateReceiptFile } from '../utils/receiptDb';
 import {
   buildDraftFromBarcode,
@@ -275,6 +275,13 @@ export function ScanInvoiceView({
 
       // Check for merchant backup issued warranty QR code (`DHM-CLAIM:...`),
       // raw or inside the accept link (?c=DHM-CLAIM:...) like individuals.
+      const issuedLinkCode = rawValue ? parseIssuedCodeFromUrl(rawValue.split('?')[1] || '') : null;
+      if (issuedLinkCode) {
+        setDraft(null);
+        onClaimIssuedWarranty?.(issuedLinkCode);
+        setScanningStatus('detected');
+        return;
+      }
       const issuedRaw = rawValue ? (parseIssuedClaimFromUrl(rawValue.split('?')[1] || '') || rawValue) : rawValue;
       const issuedClaimQr = issuedRaw ? decodeIssuedWarrantyBackupQR(issuedRaw) : null;
       if (issuedClaimQr) {
@@ -915,7 +922,7 @@ export function ScanInvoiceView({
               onClick={() => onClaimIssuedWarranty?.(detectedIssuedClaim.raw)}
               className="rounded-xl bg-[#198754] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#146c43]"
             >
-              {lang === 'ar' ? 'استلام الضمان الآن' : 'Claim Warranty Now'}
+              {lang === 'ar' ? 'مراجعة الفاتورة والقبول أو الرفض' : 'Review Invoice: Accept or Reject'}
             </button>
           </div>
         </section>

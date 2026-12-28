@@ -313,6 +313,31 @@ export async function syncTransfers(uid: string, transfers: PendingTransferRecor
 }
 
 /**
+ * Read a shared code without consuming it (store-issued link review:
+ * the consumer sees the invoice and chooses accept or reject first).
+ * Throws the same coded errors as claiming.
+ */
+export async function fetchSharedTransfer(code: string): Promise<SharedTransferRecord> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw codedError('auth/no-session');
+  const snap = await getDoc(doc(db, 'transfers', code));
+  const raw = snap.exists() ? snap.data() : null;
+  const record = raw
+    ? {
+        ...(raw as SharedTransferRecord),
+        code: snap.id,
+        expiresAt:
+          raw.expiresAt && typeof raw.expiresAt.toDate === 'function'
+            ? raw.expiresAt.toDate().toISOString()
+            : raw.expiresAt,
+      }
+    : null;
+  const status = transferClaimStatus(record, uid);
+  if (status !== 'ok' || !record) throw codedError(`transfer/${status}`);
+  return record;
+}
+
+/**
  * Atomically claim a shared transfer code for the signed-in recipient.
  * The transaction guarantees the code can be redeemed only once, even
  * if two people enter it at the same moment. Throws coded errors:
@@ -320,7 +345,8 @@ export async function syncTransfers(uid: string, transfers: PendingTransferRecor
  */
 export async function claimSharedTransfer(
   code: string,
-  ownerLabel: string
+  ownerLabel: string,
+  decision: 'accepted' | 'rejected' = 'accepted'
 ): Promise<SharedTransferRecord> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
@@ -351,7 +377,10 @@ export async function claimSharedTransfer(
     tx.update(ref, {
       claimed: true,
       status: 'claimed',
-      claimedBy: ownerLabel.slice(0, 200),
+      // Rejecting a store-issued link consumes it once, exactly like
+      // accepting; the marker lets the merchant tell the two apart
+      // within the already-published transfers/{code} rules.
+      claimedBy: (decision === 'rejected' ? `__rejected__:${ownerLabel}` : ownerLabel).slice(0, 200),
       claimedByUid: uid,
       claimedAt: new Date().toISOString(),
     });

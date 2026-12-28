@@ -70,3 +70,25 @@ test('shared doc matches firestore.rules key list exactly', async () => {
   assert.equal(snap.receipt, undefined);
   assert.equal(snap.product, 'جوال هونر');
 });
+
+test('accepted store link copy is locked merchant warranty', async () => {
+  const { buildAcceptedIssuedWarranty, isIssuedSnapshot } = await import('./transferClaim');
+  const issued = {
+    ...record,
+    code: 'DHM-ISS-2026-ABCD2345',
+    warrantySnapshot: {
+      ...record.warrantySnapshot,
+      store: 'متجر النور',
+      issuedByMerchant: true,
+      consumerAcceptanceStatus: 'pending_acceptance' as const,
+    },
+  };
+  assert.equal(isIssuedSnapshot(issued.warrantySnapshot), true);
+  assert.equal(isIssuedSnapshot(record.warrantySnapshot), false);
+  const copy = buildAcceptedIssuedWarranty(issued, '0501234567', '2026-12-28T06:00:00.000Z', 'w-iss-1');
+  assert.equal(copy.issuedByMerchant, true);
+  assert.equal(copy.verifiedStore, true);
+  assert.equal(copy.consumerAcceptanceStatus, 'accepted');
+  assert.equal(copy.consumerPhone, '0501234567');
+  assert.equal(copy.claimCode, 'DHM-ISS-2026-ABCD2345');
+});

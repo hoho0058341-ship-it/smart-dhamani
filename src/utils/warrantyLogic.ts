@@ -82,7 +82,13 @@ export function markTransferredOut(
   currentUid?: string | null
 ): Warranty[] {
   const claimed = records.filter(
-    (r) => r?.claimed && r.warrantyId && !(currentUid && r.claimedByUid === currentUid)
+    (r) =>
+      r?.claimed &&
+      r.warrantyId &&
+      !(currentUid && r.claimedByUid === currentUid) &&
+      // A store-issued invoice link is not a consumer transfer: the
+      // merchant copy must never become archival «منقولة».
+      !(r.warrantySnapshot as { issuedByMerchant?: unknown } | undefined)?.issuedByMerchant
   );
   if (claimed.length === 0) return warranties;
   let changed = false;

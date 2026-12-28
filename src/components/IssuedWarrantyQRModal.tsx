@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import type { Warranty } from '../types/warranty';
 import { useLanguage } from '../i18n';
-import { buildIssuedAcceptUrl, buildWhatsAppTransferUrl } from '../utils/transferLink';
+import { buildIssuedAcceptUrl, buildWhatsAppIssuedUrl } from '../utils/transferLink';
+import { auth } from '../firebase';
+import { publishTransferCode } from '../services/cloudSync';
 
 interface IssuedWarrantyQRModalProps {
   isOpen: boolean;
@@ -40,17 +42,64 @@ export function IssuedWarrantyQRModal({
   const [qrUrl, setQrUrl] = useState('');
   const [copied, setCopied] = useState<'code' | 'qr' | null>(null);
   const [waOpening, setWaOpening] = useState(false);
+  // Temporary store link: published to transfers/{code} and confirmed
+  // before QR/WhatsApp are enabled — never show a link that would fail
+  // for the consumer (same publish-first rule as individual transfers).
+  const [linkState, setLinkState] = useState<'idle' | 'publishing' | 'ready' | 'error'>('idle');
+  const [linkError, setLinkError] = useState('');
+  const [publishTick, setPublishTick] = useState(0);
+  const acceptUrl = warranty?.claimCode ? buildIssuedAcceptUrl(warranty.claimCode) : '';
 
   useEffect(() => { setWaOpening(false); }, [isOpen, warranty?.id]);
 
   useEffect(() => {
-    if (!isOpen || !backupQRString) {
+    if (!isOpen || !warranty?.claimCode) { setLinkState('idle'); return; }
+    let active = true;
+    setLinkState('publishing');
+    setLinkError('');
+    const uid = auth.currentUser?.uid;
+    if (!uid) {
+      setLinkState('error');
+      setLinkError(isEn ? 'Sign in with the store account first, then retry publishing the link.' : 'سجّل دخولك بحساب المتجر أولاً، ثم أعد نشر الرابط.');
+      return;
+    }
+    const expiresAt = warranty.claimExpiresAt && new Date(warranty.claimExpiresAt).getTime() > Date.now()
+      ? warranty.claimExpiresAt
+      : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    publishTransferCode(uid, {
+      code: warranty.claimCode,
+      warrantyId: warranty.id,
+      warrantySnapshot: warranty,
+      fromOwner: warranty.store,
+      originalInvoiceFingerprint: warranty.invoiceFingerprint || '',
+      createdAt: new Date().toISOString(),
+      expiresAt,
+    })
+      .then(() => { if (active) setLinkState('ready'); })
+      .catch((error: unknown) => {
+        if (!active) return;
+        const code = (error as { code?: string })?.code ?? '';
+        setLinkState('error');
+        setLinkError(
+          code === 'transfer/claimed'
+            ? (isEn ? 'This link was already used. Issue a new warranty link.' : 'هذا الرابط استُخدم مسبقاً. أصدر رابطاً جديداً.')
+            : code.includes('permission-denied')
+              ? (isEn ? 'The cloud refused to publish the link (permission denied).' : 'رفضت السحابة نشر الرابط (لا توجد صلاحية).')
+              : (isEn ? 'Could not publish the temporary link. Check the connection and retry.' : 'تعذّر نشر الرابط المؤقت. تحقق من الاتصال وحاول مرة أخرى.')
+        );
+      });
+    return () => { active = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, warranty?.id, publishTick]);
+
+  useEffect(() => {
+    if (!isOpen || linkState !== 'ready' || !acceptUrl) {
       setQrUrl('');
       setCopied(null);
       return;
     }
     let active = true;
-    QRCode.toDataURL(buildIssuedAcceptUrl(backupQRString), {
+    QRCode.toDataURL(acceptUrl, {
       width: 240,
       margin: 2,
       color: { dark: '#0f5132', light: '#ffffff' },
@@ -64,7 +113,7 @@ export function IssuedWarrantyQRModal({
     return () => {
       active = false;
     };
-  }, [isOpen, backupQRString]);
+  }, [isOpen, linkState, acceptUrl]);
 
   if (!isOpen || !warranty) return null;
 
@@ -96,8 +145,8 @@ export function IssuedWarrantyQRModal({
           ? 'Backup claim code copied'
           : 'تم نسخ كود الاستلام الاحتياطي'
         : isEn
-          ? 'Backup QR link copied'
-          : 'تم نسخ رمز QR الاحتياطي'
+          ? 'Temporary link copied'
+          : 'تم نسخ الرابط المؤقت'
     );
     window.setTimeout(() => setCopied(null), 1800);
   };
@@ -197,8 +246,8 @@ export function IssuedWarrantyQRModal({
           <div className="rounded-2xl border-2 border-dashed border-[#b7dcc6] bg-[#f7fbf8] p-4 text-center">
             <p className="mb-2 text-[12px] font-bold text-[#0f5132]">
               {isEn
-                ? 'Backup Cashier QR Code (Valid 24h)'
-                : 'باركود QR احتياطي للاستلام الفوري (صالح 24 ساعة)'}
+                ? 'Temporary Accept Link + QR (Valid 24h, one use)'
+                : 'رابط قبول مؤقت + QR (صالح 24 ساعة، مرة واحدة)'}
             </p>
             {qrUrl ? (
               <img
@@ -227,10 +276,23 @@ export function IssuedWarrantyQRModal({
               </div>
             )}
             <p className="mt-2 text-[11px] text-[#5d786a]">
-              {isEn
-                ? 'Ask the customer to scan this QR with the Damani Smart camera to claim instantly.'
-                : 'اطلب من العميل مسح هذا الرمز بكاميرا «ضماني الذكي» لاستلام الضمان مباشرة عند الزحام.'}
+              {linkState === 'publishing'
+                ? (isEn ? 'Publishing the temporary link…' : 'جارٍ نشر الرابط المؤقت…')
+                : linkState === 'error'
+                  ? linkError
+                  : isEn
+                    ? 'Temporary link valid 24 hours, used once: the consumer signs in to their individual account and accepts or rejects the invoice.'
+                    : 'رابط مؤقت صالح 24 ساعة ويُستخدم مرة واحدة: المستهلك يسجّل دخوله بحسابه الفرد ويقبل الفاتورة أو يرفضها.'}
             </p>
+            {linkState === 'error' && (
+              <button
+                type="button"
+                onClick={() => setPublishTick((n) => n + 1)}
+                className="mt-2 rounded-lg bg-[#0f5132] px-4 py-2 text-[12px] font-extrabold text-white"
+              >
+                {isEn ? 'Retry publishing the link' : 'إعادة نشر الرابط'}
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-3 gap-2 rounded-xl border border-[#e8f2ec] bg-[#fbfefd] p-2.5 text-center text-[11.5px]">
@@ -254,12 +316,12 @@ export function IssuedWarrantyQRModal({
 
           <button
             type="button"
-            disabled={waOpening || !backupQRString}
+            disabled={waOpening || linkState !== 'ready'}
             onClick={() => {
               if (waOpening) return;
               setWaOpening(true);
               window.open(
-                buildWhatsAppTransferUrl(warranty.product, buildIssuedAcceptUrl(backupQRString), lang),
+                buildWhatsAppIssuedUrl(warranty.store, warranty.product, acceptUrl, lang),
                 '_blank',
                 'noopener,noreferrer',
               );
@@ -287,7 +349,7 @@ export function IssuedWarrantyQRModal({
             )}
             <button
               type="button"
-              onClick={() => void copyValue(backupQRString, 'qr')}
+              onClick={() => void copyValue(acceptUrl, 'qr')}
               className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
             >
               {copied === 'qr' ? (

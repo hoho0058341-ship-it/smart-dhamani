@@ -130,7 +130,12 @@ export function normalizePhoneNumber(raw?: string | null): string {
 /** Generate a short human-readable backup claim code (e.g. DHM-ISS-2026-A7K2). */
 export function generateBackupClaimCode(): string {
   const year = new Date().getFullYear();
-  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  // The code is the only secret in the temporary WhatsApp link, so it
+  // needs real entropy: 8 crypto-random chars, not Math.random x4.
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  const suffix = [...bytes].map((b) => alphabet[b % alphabet.length]).join('');
   return `DHM-ISS-${year}-${suffix}`;
 }
 
@@ -415,9 +420,9 @@ export function claimIssuedWarrantyByQROrCode(params: {
           ...existing,
           consumerPhone: normalizedPhone || existing.consumerPhone,
           deliveryStatus: 'claimed_via_qr',
-          consumerAcceptanceStatus: 'accepted',
+          consumerAcceptanceStatus: 'pending_acceptance',
           consumerRejectionReason: undefined,
-          consumerDecisionAt: nowIso,
+          consumerDecisionAt: undefined,
           claimedAt: nowIso,
         },
       };
@@ -448,8 +453,8 @@ export function claimIssuedWarrantyByQROrCode(params: {
         issuedByMerchant: true,
         deliveryStatus: 'claimed_via_qr',
         claimCode: decoded.claimCode,
-        consumerAcceptanceStatus: 'accepted',
-        consumerDecisionAt: nowIso,
+        consumerAcceptanceStatus: 'pending_acceptance',
+        consumerDecisionAt: undefined,
         claimedAt: nowIso,
         createdAt: getTodayISODate(),
       },
@@ -473,9 +478,9 @@ export function claimIssuedWarrantyByQROrCode(params: {
       ...match,
       consumerPhone: normalizedPhone || match.consumerPhone,
       deliveryStatus: 'claimed_via_qr',
-      consumerAcceptanceStatus: 'accepted',
+      consumerAcceptanceStatus: 'pending_acceptance',
       consumerRejectionReason: undefined,
-      consumerDecisionAt: nowIso,
+      consumerDecisionAt: undefined,
       claimedAt: nowIso,
     },
   };

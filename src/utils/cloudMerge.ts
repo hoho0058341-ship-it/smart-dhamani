@@ -78,6 +78,7 @@ export function restoreMissingFromTransfers<T extends WithId>(
   for (const t of transfers) {
     const snap = t.warrantySnapshot;
     if (!snap || t.claimed) continue;
+    if ((snap as { issuedByMerchant?: unknown }).issuedByMerchant) continue;
     if (present.has(t.warrantyId) || present.has(snap.id)) continue;
     if (dead.has(t.warrantyId) || dead.has(snap.id)) continue;
     restored.push(snap);
