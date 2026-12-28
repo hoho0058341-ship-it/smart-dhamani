@@ -2142,23 +2142,39 @@ export default function App() {
   };
 
   const [merchantRefreshing, setMerchantRefreshing] = useState(false);
+  const merchantRefreshingRef = useRef(false);
+  const refreshIssuedStatuses = useCallback(async (): Promise<number> => {
+    const pending = warrantiesRef.current.filter((w) => w.issuedByMerchant && w.claimCode && (w.consumerAcceptanceStatus ?? 'pending_acceptance') === 'pending_acceptance');
+    if (!pending.length) return 0;
+    const results = await checkIssuedLinkStatuses(pending.map((w) => w.claimCode!));
+    if (!results.length) return 0;
+    const byCode = new Map(results.map((r) => [r.code, r]));
+    const nowIso = new Date().toISOString();
+    setWarranties((prev) => prev.map((w) => {
+      const r = w.claimCode ? byCode.get(w.claimCode) : undefined;
+      if (!r) return w;
+      return { ...w, consumerAcceptanceStatus: r.decision, consumerRejectionReason: r.decision === 'rejected' ? (r.reason || w.consumerRejectionReason) : w.consumerRejectionReason, consumerDecisionAt: r.claimedAt || nowIso, updatedAt: nowIso };
+    }));
+    return results.length;
+  }, []);
   const handleMerchantRefresh = useCallback(async () => {
-    if (merchantRefreshing) return;
+    if (merchantRefreshingRef.current) return;
+    merchantRefreshingRef.current = true;
     setMerchantRefreshing(true);
     try {
-      const pending = warranties.filter((w) => w.issuedByMerchant && w.claimCode && (w.consumerAcceptanceStatus ?? 'pending_acceptance') === 'pending_acceptance');
-      const results = await checkIssuedLinkStatuses(pending.map((w) => w.claimCode!));
-      if (results.length) {
-        const byCode = new Map(results.map((r) => [r.code, r]));
-        setWarranties((prev) => prev.map((w) => {
-          const r = w.claimCode ? byCode.get(w.claimCode) : undefined;
-          if (!r) return w;
-          return { ...w, consumerAcceptanceStatus: r.decision, consumerRejectionReason: r.decision === 'rejected' ? (r.reason || w.consumerRejectionReason) : w.consumerRejectionReason, consumerDecisionAt: r.claimedAt || new Date().toISOString() };
-        }));
-      }
-      showToast(isEn ? 'Business data refreshed' : 'تم تحديث بيانات المنشأة');
-    } finally { setMerchantRefreshing(false); }
-  }, [merchantRefreshing, warranties, isEn, showToast]);
+      const changed = await refreshIssuedStatuses();
+      showToast(changed ? (isEn ? `Updated ${changed} consumer decision(s)` : `تم تحديث ${changed} قرار مستهلك`) : (isEn ? 'Business data refreshed' : 'تم تحديث بيانات المنشأة'));
+    } finally { merchantRefreshingRef.current = false; setMerchantRefreshing(false); }
+  }, [refreshIssuedStatuses, isEn, showToast]);
+  // Opening the merchant portal reads issued-link outcomes (read-only;
+  // sync/upload still happens only on the user's press).
+  const merchantStatusCheckedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (portalSession?.role !== 'merchant' || !portalSession.accountId) return;
+    if (merchantStatusCheckedForRef.current === portalSession.accountId) return;
+    merchantStatusCheckedForRef.current = portalSession.accountId;
+    void refreshIssuedStatuses().catch(() => undefined);
+  }, [portalSession?.role, portalSession?.accountId, refreshIssuedStatuses]);
 
   const handleSaveIssuedWarranty = useCallback(
     (newWarranty: Warranty) => {
@@ -2335,6 +2351,12 @@ export default function App() {
         }
         return;
       }
+      // Banner acceptance must also write the decision to the shared
+      // issued-link doc, otherwise the merchant record stays pending.
+      if (warranty.claimCode) {
+        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'accepted'); }
+        catch (e) { if ((e as {code?:string})?.code !== 'transfer/claimed' && (e as {code?:string})?.code !== 'transfer/own-code') { /* local decision stands; merchant refresh retries via link */ } }
+      }
       const accepted = acceptIncomingWarranty(warranty);
       setWarranties((prev) => prev.map((w) => (w.id === accepted.id ? accepted : w)));
       setNotificationStates((prev) => ({
@@ -2387,6 +2409,10 @@ export default function App() {
           );
         }
         return;
+      }
+      if (warranty.claimCode) {
+        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'rejected', reason); }
+        catch (e) { if ((e as {code?:string})?.code !== 'transfer/claimed' && (e as {code?:string})?.code !== 'transfer/own-code') { /* local decision stands */ } }
       }
       const rejected = rejectIncomingWarranty(warranty, reason);
       setWarranties((prev) => prev.map((w) => (w.id === rejected.id ? rejected : w)));

@@ -65,3 +65,9 @@ test('sender warranty restored from unclaimed transfer snapshot', async () => {
   // explicit deletion wins
   assert.equal(restoreMissingFromTransfers([], transfers, ['w1']).length, 0);
 });
+
+test('terminal consumer decision never regresses to pending', () => {
+  const local = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', consumerAcceptanceStatus: 'accepted', consumerDecisionAt: '2026-12-28T07:21:00Z' }];
+  const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-28T07:22:00Z', consumerAcceptanceStatus: 'pending_acceptance' }];
+  assert.equal(mergeById(local, cloud)[0].consumerAcceptanceStatus, 'accepted');
+});

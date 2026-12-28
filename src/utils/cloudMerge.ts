@@ -33,6 +33,13 @@ export function mergeById<T extends WithId>(local: T[], cloud: T[]): T[] {
   for (const r of local) {
     const existing = byId.get(r.id);
     if (!existing || stamp(r) >= stamp(existing)) byId.set(r.id, r);
+    // A terminal consumer decision (accepted/rejected) never regresses
+    // to pending_acceptance through a stale cloud/local copy.
+    const winner = byId.get(r.id) as T & { consumerAcceptanceStatus?: string };
+    const loser = (winner === r ? existing : r) as (T & { consumerAcceptanceStatus?: string; consumerRejectionReason?: string; consumerDecisionAt?: string }) | undefined;
+    if (winner.consumerAcceptanceStatus === 'pending_acceptance' && loser && (loser.consumerAcceptanceStatus === 'accepted' || loser.consumerAcceptanceStatus === 'rejected')) {
+      byId.set(r.id, { ...winner, consumerAcceptanceStatus: loser.consumerAcceptanceStatus, consumerRejectionReason: loser.consumerRejectionReason, consumerDecisionAt: loser.consumerDecisionAt } as T);
+    }
   }
   return [...byId.values()];
 }
