@@ -34,13 +34,13 @@ function loadJsQR(): Promise<JsQRFunction> {
   return jsQRPromise;
 }
 
-function createQrDetector(): BarcodeDetectorInstance | null {
+function createQrDetector(rawMode = false): BarcodeDetectorInstance | null {
   const DetectorCtor = (
     globalThis as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }
   ).BarcodeDetector;
   if (!DetectorCtor) return null;
   try {
-    return new DetectorCtor({ formats: ['qr_code'] });
+    return new DetectorCtor({ formats: rawMode ? ['qr_code','code_128','code_39','ean_13','ean_8','upc_a','upc_e','itf','data_matrix'] : ['qr_code'] });
   } catch {
     return null;
   }
@@ -54,6 +54,8 @@ const DECODE_MAX_DIMENSION = 720;
 interface CustomerQRScannerModalProps {
   isOpen: boolean;
   onDetected: (customer: ConsumerIdentityQRPayload) => void;
+  /** Raw barcode mode (product serial): any decoded value is returned. */
+  onRawValue?: (value: string) => void;
   onClose: () => void;
 }
 
@@ -61,6 +63,7 @@ export function CustomerQRScannerModal({
   isOpen,
   onDetected,
   onClose,
+  onRawValue,
 }: CustomerQRScannerModalProps) {
   const { lang, dir } = useLanguage();
   const isEn = lang === 'en';
@@ -109,6 +112,7 @@ export function CustomerQRScannerModal({
 
   const parseAndEmit = useCallback(
     (raw: string): boolean => {
+      if (onRawValue && raw.trim()) { stopCamera(); onRawValue(raw.trim()); onCloseRef.current(); return true; }
       const decoded = decodeConsumerQRPayload(raw);
       if (decoded) {
         stopCamera();
@@ -130,7 +134,7 @@ export function CustomerQRScannerModal({
       }
       return false;
     },
-    [stopCamera]
+    [stopCamera, onRawValue]
   );
 
   const scanFrame = useCallback(() => {
@@ -141,7 +145,7 @@ export function CustomerQRScannerModal({
       return;
     }
     if (detectorRef.current === undefined) {
-      detectorRef.current = createQrDetector();
+      detectorRef.current = createQrDetector(Boolean(onRawValue));
     }
     const now = performance.now();
     const interval = detectorRef.current ? 90 : 200;

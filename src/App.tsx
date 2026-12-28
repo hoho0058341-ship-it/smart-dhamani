@@ -93,6 +93,7 @@ import {
   notifyInvoiceAccepted,
   registerPushNotifications,
   claimSharedTransfer,
+  checkIssuedLinkStatuses,
   fetchSharedTransfer,
   loadTransfers,
   publishTransferCode,
@@ -2136,6 +2137,25 @@ export default function App() {
     setShowFullAuth(true);
   };
 
+  const [merchantRefreshing, setMerchantRefreshing] = useState(false);
+  const handleMerchantRefresh = useCallback(async () => {
+    if (merchantRefreshing) return;
+    setMerchantRefreshing(true);
+    try {
+      const pending = warranties.filter((w) => w.issuedByMerchant && w.claimCode && (w.consumerAcceptanceStatus ?? 'pending_acceptance') === 'pending_acceptance');
+      const results = await checkIssuedLinkStatuses(pending.map((w) => w.claimCode!));
+      if (results.length) {
+        const byCode = new Map(results.map((r) => [r.code, r]));
+        setWarranties((prev) => prev.map((w) => {
+          const r = w.claimCode ? byCode.get(w.claimCode) : undefined;
+          if (!r) return w;
+          return { ...w, consumerAcceptanceStatus: r.decision, consumerRejectionReason: r.decision === 'rejected' ? (r.reason || w.consumerRejectionReason) : w.consumerRejectionReason, consumerDecisionAt: r.claimedAt || new Date().toISOString() };
+        }));
+      }
+      showToast(isEn ? 'Business data refreshed' : 'تم تحديث بيانات المنشأة');
+    } finally { setMerchantRefreshing(false); }
+  }, [merchantRefreshing, warranties, isEn, showToast]);
+
   const handleSaveIssuedWarranty = useCallback(
     (newWarranty: Warranty) => {
       setWarranties((prev) => [newWarranty, ...prev.filter((w) => w.id !== newWarranty.id)]);
@@ -2336,7 +2356,7 @@ export default function App() {
       if (issuedLink && warranty.id === issuedLink.warranty.id) {
         const label = profile.name || (isEn ? 'Consumer' : 'المستهلك');
         try {
-          await claimSharedTransfer(issuedLink.code, label, 'rejected');
+          await claimSharedTransfer(issuedLink.code, label, 'rejected', reason);
           setIssuedLink(null);
           setIncomingModalState({ open: false, initialId: null });
           showToast(
@@ -2642,7 +2662,12 @@ export default function App() {
               setPortalSession(next);
               showToast(isEn ? 'Business details updated' : 'تم تحديث بيانات المنشأة');
             }}
-            onUpdateSettings={setMerchantSettings}
+            onRefresh={() => void handleMerchantRefresh()}
+            refreshing={merchantRefreshing}
+            onUpdateSettings={(next) => {
+              setMerchantSettings(next);
+              if (portalSession?.accountId) void saveUserProfile(portalSession, { vatNumber: next.vatNumber, city: next.city, address: next.address, contactPhone: next.supportPhone }).catch(() => undefined);
+            }}
             onSwitchToConsumer={(phone, targetView = 'warranties') => {
               const targetPhone = phone || profile.phone;
               const synced = syncPendingWarrantiesForConsumer({
@@ -2774,6 +2799,7 @@ export default function App() {
               portalSession={portalSession}
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
               pendingAcceptanceCount={incomingPendingWarranties.length}
+              pendingStoreName={incomingPendingWarranties[0]?.store}
               activeOffersCount={activeOffersForConsumerCount}
               canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}

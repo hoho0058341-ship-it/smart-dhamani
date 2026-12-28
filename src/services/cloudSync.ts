@@ -57,7 +57,7 @@ function assertOwner(uid: string): void {
   }
 }
 
-export async function saveUserProfile(session: PortalSession): Promise<void> {
+export async function saveUserProfile(session: PortalSession, merchant?: { vatNumber?: string; city?: string; address?: string; contactPhone?: string }): Promise<void> {
   if (!session.accountId) return;
   assertOwner(session.accountId);
   await setDoc(
@@ -70,7 +70,10 @@ export async function saveUserProfile(session: PortalSession): Promise<void> {
       branch: session.branch,
       phone: session.phone,
       email: session.email,
-      city: session.city,
+      city: merchant?.city || session.city,
+      merchantVat: merchant?.vatNumber,
+      merchantAddressLine: merchant?.address,
+      contactPhone: merchant?.contactPhone,
       updatedAt: serverTimestamp(),
     } as Record<string, unknown>),
     { merge: true }
@@ -346,7 +349,8 @@ export async function fetchSharedTransfer(code: string): Promise<SharedTransferR
 export async function claimSharedTransfer(
   code: string,
   ownerLabel: string,
-  decision: 'accepted' | 'rejected' = 'accepted'
+  decision: 'accepted' | 'rejected' = 'accepted',
+  rejectionReason?: string
 ): Promise<SharedTransferRecord> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
@@ -380,7 +384,7 @@ export async function claimSharedTransfer(
       // Rejecting a store-issued link consumes it once, exactly like
       // accepting; the marker lets the merchant tell the two apart
       // within the already-published transfers/{code} rules.
-      claimedBy: (decision === 'rejected' ? `__rejected__:${ownerLabel}` : ownerLabel).slice(0, 200),
+      claimedBy: (decision === 'rejected' ? `__rejected__:${(rejectionReason || ownerLabel).trim()}` : ownerLabel).slice(0, 200),
       claimedByUid: uid,
       claimedAt: new Date().toISOString(),
     });
@@ -554,4 +558,20 @@ export async function ocrInvoice(imageBase64: string, mimeType: string): Promise
 export async function deleteFcmToken(uid: string, token: string): Promise<void> {
   assertOwner(uid);
   await deleteDoc(doc(db, 'users', uid, 'fcmTokens', token));
+}
+
+/** Merchant manual refresh: read issued-link outcomes (accept/reject). */
+export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string}>> {
+  const out: Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string}> = [];
+  for (const code of codes.slice(0, 50)) {
+    try {
+      const snap = await getDoc(doc(db, 'transfers', code));
+      if (!snap.exists()) continue;
+      const d = snap.data();
+      if (!d.claimed && d.status !== 'claimed') continue;
+      const by = typeof d.claimedBy === 'string' ? d.claimedBy : '';
+      out.push({ code, decision: by.startsWith('__rejected__:') ? 'rejected' : 'accepted', reason: by.startsWith('__rejected__:') ? by.slice('__rejected__:'.length) : undefined, claimedAt: typeof d.claimedAt === 'string' ? d.claimedAt : undefined });
+    } catch { /* offline: keep local state */ }
+  }
+  return out;
 }

@@ -55,6 +55,7 @@ interface DashboardViewProps {
   portalSession?: PortalSession | null;
   linkedMerchantWarrantiesCount?: number;
   pendingAcceptanceCount?: number;
+  pendingStoreName?: string;
   activeOffersCount?: number;
   canReturnToMerchant?: boolean;
   onOpenPortal?: (role: PortalRole) => void;
@@ -89,6 +90,7 @@ export function DashboardView({
   portalSession,
   linkedMerchantWarrantiesCount = 0,
   pendingAcceptanceCount = 0,
+  pendingStoreName,
   activeOffersCount = 0,
   canReturnToMerchant = false,
   onOpenPortal,
@@ -415,8 +417,8 @@ export function DashboardView({
             <div className="flex flex-wrap items-center gap-2">
               <span>
                 {lang === 'ar'
-                  ? `لديك ${linkedMerchantWarrantiesCount} ضمان رقمي صادر من المتاجر ومرتبط برقمك ${portalSession.phone}`
-                  : `You have ${linkedMerchantWarrantiesCount} digital warranties linked to ${portalSession.phone}`}
+                  ? (pendingAcceptanceCount > 0 && pendingStoreName ? `لديك ضمان رقمي صادر من ${pendingStoreName} — مراجعة وقبول` : `لديك ${linkedMerchantWarrantiesCount} ضمان رقمي صادر من المتاجر ومرتبط برقمك ${portalSession.phone}`)
+                  : (pendingAcceptanceCount > 0 && pendingStoreName ? `You have a digital warranty issued by ${pendingStoreName} — review & accept` : `You have ${linkedMerchantWarrantiesCount} digital warranties linked to ${portalSession.phone}`)}
               </span>
               {pendingAcceptanceCount > 0 && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#fff0d9] px-2.5 py-0.5 text-[11px] font-extrabold text-[#a5560e]">

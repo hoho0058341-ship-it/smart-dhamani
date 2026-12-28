@@ -30,7 +30,8 @@ import type {
   WarrantyCategory,
   WarrantyStatusKey,
 } from '../../types/warranty';
-import { getWarrantyStatus } from '../../utils/warrantyLogic';
+import { getWarrantyStatus, maskPhone } from '../../utils/warrantyLogic';
+import { formatTransferDateTime } from '../../utils/transferTime';
 import { triggerFileDownload } from '../../utils/storage';
 import { findDuplicateSerial } from '../../utils/zatcaDecoder';
 import {
@@ -44,9 +45,6 @@ import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
 import { useLanguage } from '../../i18n';
 import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
 import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
-import { buildIssuedAcceptUrl } from '../../utils/transferLink';
-import { publishTransferCode } from '../../services/cloudSync';
-import { auth } from '../../firebase';
 
 interface MerchantWarrantiesTabProps {
   isDemo?: boolean;
@@ -121,68 +119,18 @@ export function MerchantWarrantiesTab({
   const [issueCategory, setIssueCategory] = useState<WarrantyCategory>('أجهزة منزلية');
   const [issueBranch, setIssueBranch] = useState(branches[0]?.name || '');
   const [issueNotes, setIssueNotes] = useState('');
+  const [issuePurchase, setIssuePurchase] = useState(() => new Date().toISOString().slice(0, 10));
+  const [serialScannerOpen, setSerialScannerOpen] = useState(false);
+  const [correcting, setCorrecting] = useState<Warranty | null>(null);
   const [error, setError] = useState('');
 
   // Backup QR confirmation modal
   const [whatsAppSendingId, setWhatsAppSendingId] = useState<string | null>(null);
 
-  const handleSendWhatsApp = async (w: Warranty) => {
+  const handleSendWhatsApp = (w: Warranty) => {
     if (whatsAppSendingId) return;
     setWhatsAppSendingId(w.id);
     const st = getWarrantyStatus(w, settings.autoNotifyExpiringDays || 30);
-    let acceptUrl = '';
-    if (!isDemo) {
-      // Real business: publish the one-use accept code to
-      // transfers/{code} and confirm it by read-back BEFORE opening
-      // WhatsApp, so the customer never gets a link that fails.
-      // Demo sample data never publishes anything.
-      const uid = auth.currentUser?.uid;
-      if (!uid) {
-        onNotify(
-          isEn
-            ? 'Sign in with the business account first, then send the accept link.'
-            : 'سجّل دخولك بحساب المنشأة أولاً، ثم أرسل رابط القبول.',
-          'error'
-        );
-        setWhatsAppSendingId(null);
-        return;
-      }
-      const code = w.claimCode || `DHM-ISS-${new Date().getFullYear()}-${w.id.slice(-4).toUpperCase()}`;
-      const expiresAt =
-        w.claimExpiresAt && new Date(w.claimExpiresAt).getTime() > Date.now()
-          ? w.claimExpiresAt
-          : new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-      try {
-        await publishTransferCode(uid, {
-          code,
-          warrantyId: w.id,
-          warrantySnapshot: { ...w, claimCode: code, claimExpiresAt: expiresAt, issuedByMerchant: true },
-          fromOwner: merchantName,
-          originalInvoiceFingerprint: w.invoiceFingerprint || '',
-          createdAt: new Date().toISOString(),
-          expiresAt,
-        });
-        acceptUrl = buildIssuedAcceptUrl(code);
-      } catch (error) {
-        const errCode = (error as { code?: string })?.code ?? '';
-        onNotify(
-          errCode === 'transfer/claimed'
-            ? isEn
-              ? 'This accept link was already used. Issue a new warranty link.'
-              : 'رابط القبول هذا استُخدم مسبقاً. أصدر رابطاً جديداً.'
-            : errCode.includes('permission-denied')
-              ? isEn
-                ? 'The cloud refused to publish the accept link (permission denied).'
-                : 'رفضت السحابة نشر رابط القبول (لا توجد صلاحية).'
-              : isEn
-                ? 'Could not publish the accept link. Check your connection and try again.'
-                : 'تعذّر نشر رابط القبول. تحقق من الاتصال وحاول مرة أخرى.',
-          'error'
-        );
-        setWhatsAppSendingId(null);
-        return;
-      }
-    }
     const url = buildMerchantWarrantyWhatsAppUrl(
       {
         product: w.product,
@@ -192,7 +140,6 @@ export function MerchantWarrantiesTab({
         expiryDate: formatDate(st.endDate),
         statusLabel: formatWarrantyStatus(st.key),
         isDemo,
-        acceptUrl,
       },
       isEn ? 'en' : 'ar'
     );
@@ -211,8 +158,8 @@ export function MerchantWarrantiesTab({
   const [statusFilter, setStatusFilter] = useState<WarrantyStatusKey | 'all'>('all');
 
   const duplicateSerialMatch = useMemo(
-    () => (issueSerial.trim() ? findDuplicateSerial(allWarranties, issueSerial.trim()) : null),
-    [allWarranties, issueSerial]
+    () => (issueSerial.trim() ? findDuplicateSerial(allWarranties.filter((w) => w.id !== correcting?.id), issueSerial.trim()) : null),
+    [allWarranties, issueSerial, correcting]
   );
 
   const filtered = useMemo(() => {
@@ -264,6 +211,8 @@ export function MerchantWarrantiesTab({
         serialNumber: issueSerial,
         branch: issueBranch,
         notes: issueNotes,
+        purchase: issuePurchase,
+        previousAttemptId: correcting?.id,
       },
     });
 
@@ -297,6 +246,7 @@ export function MerchantWarrantiesTab({
     }
 
     onSaveIssuedWarranty(result.warranty);
+    setCorrecting(null);
     setBackupModalState({
       open: true,
       warranty: result.warranty,
@@ -484,6 +434,12 @@ export function MerchantWarrantiesTab({
           </div>
         )}
 
+        {correcting && (
+          <div className="mb-4 rounded-xl border border-[#e8c38e] bg-[#fffaf2] px-3.5 py-2.5 text-[13px] font-bold text-[#7a4a12]">
+            {isEn ? `Correcting rejected warranty ${correcting.invoice} — edit the wrong fields and resend; the previous attempt stays in the log.` : `تصحيح الضمان المرفوض ${correcting.invoice} — عدّل الحقول الخاطئة وأعد الإرسال، وتبقى المحاولة السابقة في السجل.`}
+            {correcting.consumerRejectionReason ? <span className="block font-medium">{isEn ? 'Reason: ' : 'السبب: '}{correcting.consumerRejectionReason}</span> : null}
+          </div>
+        )}
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Quick 2-tab Delivery Method Switcher */}
           <div className="rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-3">
@@ -615,6 +571,7 @@ export function MerchantWarrantiesTab({
             <label htmlFor="issue-serial" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
               {t.warranties.serialLabel}
             </label>
+            <div className="flex gap-2">
             <input
               id="issue-serial"
               type="text"
@@ -628,6 +585,8 @@ export function MerchantWarrantiesTab({
                   : 'border-[#c2dccd] bg-[#f7fbf8] focus:border-[#198754]'
               }`}
             />
+            <button type="button" onClick={() => setSerialScannerOpen(true)} className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-3 text-[12px] font-bold text-[#0f5132]"><ScanLine className="h-4 w-4" /><span>{isEn ? 'Scan barcode' : 'مسح الباركود'}</span></button>
+            </div>
             {duplicateSerialMatch && (
               <p className="mt-1 flex items-center gap-1 text-[11.5px] font-bold text-[#b42318]">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
@@ -741,6 +700,17 @@ export function MerchantWarrantiesTab({
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[12px] font-bold text-[#3f5c4d]">{isEn ? 'Quick duration:' : 'مدة سريعة:'}</span>
+            {[6, 12, 24, 36].map((m) => (
+              <button key={m} type="button" onClick={() => { setDurationUnit('months'); setDurationValue(String(m)); }} className={`min-h-[34px] rounded-lg px-3 text-[12px] font-bold ${durationUnit === 'months' && Number(durationValue) === m ? 'bg-[#0f5132] text-white' : 'bg-[#edf6f0] text-[#3f5c4d]'}`}>{m} {isEn ? 'months' : 'شهراً'}</button>
+            ))}
+            <label className="ms-auto flex items-center gap-2 text-[12px] font-bold text-[#3f5c4d]">
+              <span>{isEn ? 'Purchase date' : 'تاريخ الشراء'}</span>
+              <input type="date" lang="en" value={issuePurchase} onChange={(e) => setIssuePurchase(e.target.value)} className="min-h-[38px] rounded-lg border border-[#c2dccd] bg-[#f7fbf8] px-2 font-mono text-[12.5px]" />
+            </label>
+          </div>
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="issue-brand" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
@@ -776,7 +746,7 @@ export function MerchantWarrantiesTab({
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <PlusCircle className="h-5 w-5" />
-            <span>{isEn ? 'Send Warranty to Consumer' : 'إرسال الضمان للمستهلك'}</span>
+            <span>{correcting ? (isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال') : (isEn ? 'Issue & Send to Consumer' : 'إصدار وإرسال للمستهلك')}</span>
           </button>
         </form>
       </section>
@@ -925,7 +895,7 @@ export function MerchantWarrantiesTab({
                     <div className="flex items-center gap-1.5">
                       <User className="h-3.5 w-3.5 text-[#198754]" />
                       <span className="font-mono font-semibold text-[#0f2e20]" dir="ltr">
-                        {normalizePhoneNumber(w.consumerPhone) || '—'}
+                        {maskPhone(w.consumerPhone) || '—'}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
@@ -936,7 +906,7 @@ export function MerchantWarrantiesTab({
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Calendar className="h-3.5 w-3.5 text-[#198754]" />
-                      <span>{formatDate(w.purchase)}</span>
+                      <span>{formatDate(w.purchase)} • {formatTransferDateTime(w.consumerDecisionAt || w.createdAt, isEn ? 'en' : 'ar')}</span>
                     </div>
                     {w.price && (
                       <div className="font-extrabold text-[#0f5132]">{formatSAR(w.price)}</div>
@@ -984,14 +954,19 @@ export function MerchantWarrantiesTab({
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
+                    {w.consumerAcceptanceStatus === 'rejected' && (
+                      <button type="button" onClick={() => { setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit('months'); setDurationValue(String(w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
+                        {isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال'}
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={whatsAppSendingId !== null}
-                      onClick={() => void handleSendWhatsApp(w)}
+                      onClick={() => handleSendWhatsApp(w)}
                       className="inline-flex min-h-[40px] w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#128c4a] px-3 text-[12.5px] font-extrabold text-white shadow-sm transition hover:bg-[#0e7a3f] disabled:cursor-wait disabled:opacity-60 min-[431px]:w-auto"
                     >
                       <WhatsAppIcon className="h-6 w-6 shrink-0" />
-                      <span>{whatsAppSendingId === w.id && !isDemo ? (isEn ? 'Publishing accept link…' : 'جارٍ نشر رابط القبول…') : isEn ? 'Send warranty via WhatsApp' : 'إرسال الضمان عبر واتساب'}</span>
+                      <span>{isEn ? 'Send warranty via WhatsApp' : 'إرسال الضمان عبر واتساب'}</span>
                     </button>
                     <button
                       type="button"
@@ -1027,13 +1002,18 @@ export function MerchantWarrantiesTab({
       </section>
 
       <CustomerQRScannerModal
+        isOpen={serialScannerOpen}
+        onDetected={() => undefined}
+        onRawValue={(value) => { setIssueSerial(value); onNotify(isEn ? 'Serial captured from barcode' : 'تم التقاط الرقم التسلسلي من الباركود'); }}
+        onClose={() => setSerialScannerOpen(false)}
+      />
+      <CustomerQRScannerModal
         isOpen={customerScannerOpen}
         onDetected={handleCustomerQRDetected}
         onClose={() => setCustomerScannerOpen(false)}
       />
 
       <IssuedWarrantyQRModal
-        isDemo={isDemo}
         isOpen={backupModalState.open}
         warranty={backupModalState.warranty}
         backupQRString={backupModalState.qrString}

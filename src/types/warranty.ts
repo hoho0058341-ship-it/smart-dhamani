@@ -102,6 +102,9 @@ export interface MerchantSettings {
   whatsappNumber: string;
   website: string;
   logoTagline: string;
+  /** Merchant onboarding: city / short address shown on issued warranties. */
+  city?: string;
+  address?: string;
 }
 
 export type WarrantySortKey =
@@ -207,6 +210,8 @@ export interface Warranty {
   consumerPhone?: string;
   /** Optional merchant Commercial Registration number */
   merchantCR?: string;
+  merchantCity?: string;
+  merchantAddress?: string;
   /** True when issued digitally from the business portal */
   issuedByMerchant?: boolean;
   /** Delivery status for merchant-to-consumer direct warranty linking */

@@ -41,6 +41,9 @@ import {
   getWarrantyStatus,
 } from '../utils/warrantyLogic';
 import { LanguageToggleButton, useLanguage } from '../i18n';
+import { maskPhone } from '../utils/warrantyLogic';
+import { formatTransferDateTime } from '../utils/transferTime';
+import { RefreshCw } from 'lucide-react';
 import { MerchantWarrantiesTab } from './merchant/MerchantWarrantiesTab';
 import { MerchantOffersTab } from './merchant/MerchantOffersTab';
 import { MerchantCustomersTab } from './merchant/MerchantCustomersTab';
@@ -73,6 +76,8 @@ interface MerchantPortalViewProps {
   onSwitchToConsumer: (phone?: string, targetView?: 'warranties' | 'offers') => void;
   onLogout: () => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
+  onRefresh?: () => void;
+  refreshing?: boolean;
 }
 
 type MerchantNavSection =
@@ -116,6 +121,8 @@ export function MerchantPortalView({
   onSwitchToConsumer,
   onLogout,
   onNotify,
+  onRefresh,
+  refreshing = false,
 }: MerchantPortalViewProps) {
   const {
     t,
@@ -134,6 +141,7 @@ export function MerchantPortalView({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [claimFilter, setClaimFilter] = useState<ClaimStatusKey | 'all'>('all');
   const [offerPrefillPhone, setOfferPrefillPhone] = useState('');
+  const [acceptFilter, setAcceptFilter] = useState<'all'|'pending_acceptance'|'accepted'|'rejected'>('all');
 
   const sectionTitles: Record<MerchantNavSection, string> = useMemo(
     () => ({
@@ -159,6 +167,14 @@ export function MerchantPortalView({
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     [warranties, merchantName]
   );
+
+  const acceptanceCounts = useMemo(() => ({
+    total: merchantWarranties.length,
+    pending: merchantWarranties.filter((w) => (w.consumerAcceptanceStatus ?? 'pending_acceptance') === 'pending_acceptance').length,
+    accepted: merchantWarranties.filter((w) => w.consumerAcceptanceStatus === 'accepted').length,
+    rejected: merchantWarranties.filter((w) => w.consumerAcceptanceStatus === 'rejected').length,
+  }), [merchantWarranties]);
+  const recentFiltered = useMemo(() => acceptFilter === 'all' ? merchantWarranties : merchantWarranties.filter((w) => (w.consumerAcceptanceStatus ?? 'pending_acceptance') === acceptFilter), [merchantWarranties, acceptFilter]);
 
   const merchantClaims = useMemo(
     () =>
@@ -432,6 +448,12 @@ export function MerchantPortalView({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {onRefresh && (
+                <button type="button" onClick={onRefresh} disabled={refreshing} aria-label={isEn ? 'Refresh' : 'تحديث'} className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3 text-[12px] font-bold text-white hover:bg-white/20 disabled:opacity-60">
+                  <RefreshCw className={`h-4 w-4 ${refreshing ? 'animate-spin' : ''}`} />
+                  <span className="hidden sm:inline">{isEn ? 'Refresh' : 'تحديث'}</span>
+                </button>
+              )}
               <LanguageToggleButton variant="header" className="min-h-[38px]" />
               <button
                 type="button"
@@ -480,6 +502,12 @@ export function MerchantPortalView({
                   {isEn ? 'Last updated: today' : 'آخر تحديث: اليوم'}
                 </p>
               </section>
+              {(!settings.city || !settings.address || !settings.vatNumber) && (
+                <button type="button" onClick={() => setActiveSection('settings')} className="flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#e8c38e] bg-[#fffaf2] px-4 py-3 text-start text-[13px] font-bold text-[#7a4a12]">
+                  <span>{isEn ? 'Complete your business details (city, address, VAT) so they appear on issued warranties.' : 'أكمل بيانات منشأتك (المدينة، العنوان، الرقم الضريبي) لتظهر على الضمانات الصادرة.'}</span>
+                  <span className="rounded-lg bg-[#a5560e] px-3 py-1.5 text-white">{isEn ? 'Set up now' : 'إعداد سريع'}</span>
+                </button>
+              )}
               {/* Verified Merchant Badge Banner */}
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#b7dcc6] bg-gradient-to-r from-[#e8f5ee] to-white px-4 py-3.5 sm:px-5">
                 <div className="flex items-center gap-3">
@@ -543,91 +571,19 @@ export function MerchantPortalView({
                 </div>
               </section>
 
-              {/* Executive KPIs */}
+              {/* Merchant acceptance KPIs: exactly the four requested cards */}
               <section className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
-                <button
-                  type="button"
-                  onClick={() => setActiveSection('warranties')}
-                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
-                >
-                  <div className="flex w-full flex-col items-center gap-1">
-                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
-                      {t.merchant.issuedWarrantiesStat}
-                    </span>
-                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><MyWarrantiesIcon className="h-12 w-12" /></span>
-                  </div>
-                  <div>
-                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#0f5132] tabular-nums">
-                      {merchantWarranties.length}
-                    </span>
-                    <span className="text-[11.5px] text-[#5d786a]">
-                      {isEn ? `${activeWarrantiesCount} valid` : `${activeWarrantiesCount} سارية المفعول`}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveSection('customers')}
-                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
-                >
-                  <div className="flex w-full flex-col items-center gap-1">
-                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
-                      {isEn ? 'Protected Sales' : 'المبيعات المضمونة'}
-                    </span>
-                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><WalletIcon className="h-12 w-12" /></span>
-                  </div>
-                  <div>
-                    <span className="block text-[22px] font-extrabold text-[#198754] tabular-nums sm:text-[25px]">
-                      {formatSAR(totalValue)}
-                    </span>
-                    <span className="text-[11.5px] text-[#5d786a]">
-                      {isEn ? `${uniqueCustomersCount} customers` : `${uniqueCustomersCount} عميل مسجّل`}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveSection('offers')}
-                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
-                >
-                  <div className="flex w-full flex-col items-center gap-1">
-                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
-                      {t.merchant.activeOffersStat}
-                    </span>
-                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><OffersIcon className="h-12 w-12" /></span>
-                  </div>
-                  <div>
-                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#0f5132] tabular-nums">
-                      {activeOffersCount}
-                    </span>
-                    <span className="text-[11.5px] text-[#5d786a]">
-                      {isEn ? `of ${merchantOffers.length} total` : `من إجمالي ${merchantOffers.length} عروض`}
-                    </span>
-                  </div>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveSection('claims')}
-                  className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9] px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5"
-                >
-                  <div className="flex w-full flex-col items-center gap-1">
-                    <span className="order-2 max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">
-                      {t.dashboard.openClaims}
-                    </span>
-                    <span className="icon-3d grid place-items-center rounded-2xl bg-white/45 p-1"><ClaimsIcon className="h-12 w-12" /></span>
-                  </div>
-                  <div>
-                    <span className="block text-[30px] font-extrabold leading-none sm:text-[34px] text-[#c96f18] tabular-nums">
-                      {openClaimsCount}
-                    </span>
-                    <span className="text-[11.5px] text-[#5d786a]">
-                      {isEn ? `${merchantBranches.length} branches` : `${merchantBranches.length} فروع متصلة`}
-                    </span>
-                  </div>
-                </button>
+                {[
+                  { key: 'all' as const, label: isEn ? 'Total Issued' : 'إجمالي الضمانات الصادرة', value: acceptanceCounts.total, color: 'text-[#0f5132]' },
+                  { key: 'pending_acceptance' as const, label: isEn ? 'Pending Consumer Acceptance' : 'بانتظار قبول المستهلك', value: acceptanceCounts.pending, color: 'text-[#a5560e]' },
+                  { key: 'accepted' as const, label: isEn ? 'Accepted & Verified' : 'مقبولة وموثّقة', value: acceptanceCounts.accepted, color: 'text-[#198754]' },
+                  { key: 'rejected' as const, label: isEn ? 'Rejected / Needs Correction' : 'مرفوضة أو تحتاج تصحيح', value: acceptanceCounts.rejected, color: 'text-[#c84b4b]' },
+                ].map((c) => (
+                  <button key={c.key} type="button" onClick={() => setAcceptFilter(c.key)} aria-pressed={acceptFilter === c.key} className={`flex min-w-0 flex-col items-center gap-1 rounded-2xl border px-2 py-4 text-center shadow-sm transition-transform hover:-translate-y-0.5 active:scale-[.98] sm:py-5 ${acceptFilter === c.key ? 'border-[#198754] bg-[#e2f2e9]' : 'border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9]'}`}>
+                    <span className="max-w-full text-center text-[12.5px] font-bold leading-tight text-[#33523f]">{c.label}</span>
+                    <span className={`block text-[30px] font-extrabold leading-none tabular-nums sm:text-[34px] ${c.color}`}>{c.value}</span>
+                  </button>
+                ))}
               </section>
 
               {/* Quick Actions */}
@@ -689,7 +645,17 @@ export function MerchantPortalView({
                     </button>
                   </div>
 
-                  {merchantWarranties.length === 0 ? (
+                  <div className="mb-3 flex flex-wrap gap-1.5">
+                    {([
+                      { id: 'all', label: isEn ? 'All' : 'الكل' },
+                      { id: 'pending_acceptance', label: isEn ? 'Pending' : 'بانتظار القبول' },
+                      { id: 'accepted', label: isEn ? 'Accepted' : 'مقبول' },
+                      { id: 'rejected', label: isEn ? 'Rejected' : 'مرفوض' },
+                    ] as const).map((f) => (
+                      <button key={f.id} type="button" onClick={() => setAcceptFilter(f.id)} className={`min-h-[32px] rounded-lg px-2.5 text-[11.5px] font-bold ${acceptFilter === f.id ? 'bg-[#0f5132] text-white' : 'bg-[#edf6f0] text-[#3f5c4d]'}`}>{f.label}</button>
+                    ))}
+                  </div>
+                  {recentFiltered.length === 0 ? (
                     <div className="rounded-xl border border-dashed border-[#c2dccd] bg-[#f7fbf8] p-6 text-center text-[13px] text-[#5d786a]">
                       {isEn
                         ? 'No warranties issued yet — click "Issue Warranty" to start.'
@@ -697,7 +663,7 @@ export function MerchantPortalView({
                     </div>
                   ) : (
                     <ul className="divide-y divide-[#e8f2ec]">
-                      {merchantWarranties.slice(0, 4).map((w) => (
+                      {recentFiltered.slice(0, 6).map((w) => (
                         <li key={w.id} className="flex items-center justify-between gap-3 py-3">
                           <div className="min-w-0">
                             <p className="truncate text-[13.5px] font-bold text-[#0f2e20]">
@@ -708,12 +674,12 @@ export function MerchantPortalView({
                                 {w.invoice}
                               </span>{' '}
                               • {isEn ? 'Customer:' : 'العميل:'}{' '}
-                              <span dir="ltr">{w.consumerPhone || '—'}</span>
+                              <span dir="ltr">{maskPhone(w.consumerPhone) || '—'}</span> • {formatTransferDateTime(w.consumerDecisionAt || w.createdAt, isEn ? 'en' : 'ar')}
                             </p>
                           </div>
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#e8f5ee] px-2.5 py-0.5 text-[11px] font-bold text-[#146c43]">
+                          <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${w.consumerAcceptanceStatus === 'rejected' ? 'bg-[#fceeee] text-[#b42318]' : w.consumerAcceptanceStatus === 'accepted' ? 'bg-[#e8f5ee] text-[#146c43]' : 'bg-[#fff4e6] text-[#a5560e]'}`}>
                             <BadgeCheck className="h-3 w-3" />
-                            <span>{formatDuration(w.months)}</span>
+                            <span>{w.consumerAcceptanceStatus === 'rejected' ? (isEn ? 'Rejected' : 'مرفوض') : w.consumerAcceptanceStatus === 'accepted' ? (isEn ? 'Accepted' : 'مقبول') : (isEn ? 'Pending acceptance' : 'بانتظار القبول')} · {formatDuration(w.months)}</span>
                           </span>
                         </li>
                       ))}

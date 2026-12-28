@@ -22,6 +22,7 @@ import type {
 import { triggerFileDownload } from '../../utils/storage';
 import { useLanguage } from '../../i18n';
 import { SettingsGearIcon, StoreIcon } from '../AppIcons';
+import { normalizeSaudiPhone } from '../../utils/phoneAuth';
 
 interface MerchantSettingsTabProps {
   session: PortalSession;
@@ -57,6 +58,8 @@ export function MerchantSettingsTab({
   const [supportEmail, setSupportEmail] = useState(settings.supportEmail || session.email || '');
   const [whatsappNumber, setWhatsappNumber] = useState(settings.whatsappNumber);
   const [website, setWebsite] = useState(settings.website);
+  const [city, setCity] = useState(settings.city || session.city || '');
+  const [address, setAddress] = useState(settings.address || '');
 
   const [defaultWarrantyMonths, setDefaultWarrantyMonths] = useState(
     String(settings.defaultWarrantyMonths)
@@ -80,7 +83,8 @@ export function MerchantSettingsTab({
       ...session,
       merchantName: merchantName.trim(),
       merchantCR: merchantCR.trim() || '4031000000',
-      phone: supportPhone.trim(),
+      city: city.trim() || undefined,
+      phone: normalizeSaudiPhone(supportPhone) || supportPhone.trim(),
       email: supportEmail.trim() || undefined,
     });
 
@@ -93,7 +97,9 @@ export function MerchantSettingsTab({
       invoicePrefix: invoicePrefix.trim() || 'INV-2026-',
       receiptFooterNote: receiptFooterNote.trim(),
       supportEmail: supportEmail.trim(),
-      supportPhone: supportPhone.trim(),
+      supportPhone: normalizeSaudiPhone(supportPhone) || supportPhone.trim(),
+      city: city.trim(),
+      address: address.trim(),
       whatsappNumber: whatsappNumber.trim(),
       website: website.trim(),
       logoTagline: logoTagline.trim(),
@@ -224,6 +230,17 @@ export function MerchantSettingsTab({
                 onChange={(e) => setLogoTagline(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
               />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="set-city" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">{isEn ? 'City' : 'المدينة'}</label>
+                <input id="set-city" type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder={isEn ? 'Riyadh' : 'الرياض'} className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white" />
+              </div>
+              <div>
+                <label htmlFor="set-address" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">{isEn ? 'Short Address' : 'العنوان المختصر'}</label>
+                <input id="set-address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={isEn ? 'District, street' : 'الحي، الشارع'} className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white" />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

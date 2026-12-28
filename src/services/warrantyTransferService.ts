@@ -97,6 +97,8 @@ export interface IssueWarrantyInput {
   serialNumber?: string;
   branch?: string;
   notes?: string;
+  purchase?: string;
+  previousAttemptId?: string;
 }
 
 export interface IssueWarrantyResult {
@@ -312,7 +314,7 @@ export function issueAndSendWarranty(params: {
     return { ok: false, errorCode: 'duplicate_serial' };
   }
 
-  const today = getTodayISODate();
+  const today = input.purchase?.trim() || getTodayISODate();
   const merchantName = merchantSession?.merchantName || 'Elite Electronics Store';
   const merchantCR = merchantSession?.merchantCR || '4031000000';
 
@@ -362,6 +364,8 @@ export function issueAndSendWarranty(params: {
     invoiceFingerprint: fingerprint,
     consumerPhone: phone,
     merchantCR,
+    merchantCity: merchantSettings.city || merchantSession?.city || undefined,
+    merchantAddress: merchantSettings.address || undefined,
     issuedByMerchant: true,
     deliveryStatus,
     claimCode,
@@ -369,7 +373,8 @@ export function issueAndSendWarranty(params: {
     issuedToAccountId: input.consumerAccountId,
     claimedAt: registered ? new Date().toISOString() : undefined,
     consumerAcceptanceStatus: 'pending_acceptance',
-    createdAt: today,
+    auditLog: input.previousAttemptId ? [{ id: `issue-${Date.now()}`, action: 'correct_resend', at: new Date().toISOString(), details: `previous:${input.previousAttemptId}` }] : undefined,
+    createdAt: new Date().toISOString(),
   };
 
   const backupQRString = encodeIssuedWarrantyBackupQR(warranty, claimCode, claimExpiresAt);

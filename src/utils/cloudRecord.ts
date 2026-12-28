@@ -32,6 +32,7 @@ const STRING_CAPS: Record<string, number> = {
   transferredToName: 200, transferredToPhone: 40, transferReference: 100,
   claimedBy: 200, claimedByUid: 200,
   invoiceStatus: 40, pendingTransferCode: 100,
+  merchantCity: 100, merchantAddress: 300, merchantVat: 32, merchantAddressLine: 300,
 };
 
 const BOOL_FIELDS = new Set([
