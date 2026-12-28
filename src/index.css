@@ -191,11 +191,12 @@ button:hover .icon-bell { animation: bellWiggle .45s ease; transform-origin: 50%
   input, select, textarea { max-width: 100%; min-width: 0; }
   main .flex > *, [class~="fixed"][class~="inset-0"] .flex > * { min-width: 0; }
   main .truncate, [class~="fixed"][class~="inset-0"] .truncate {
-    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere;
+    white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: break-word;
   }
-  main button, [class~="fixed"][class~="inset-0"] button { overflow-wrap: anywhere; }
-  main button[class~="whitespace-nowrap"]:not([role="tab"]),
-  [class~="fixed"][class~="inset-0"] button[class~="whitespace-nowrap"] { white-space: normal; }
+  /* Never break Arabic words letter-by-letter: buttons wrap as whole rows. */
+  main button, [class~="fixed"][class~="inset-0"] button {
+    overflow-wrap: normal; word-break: keep-all;
+  }
   [class~="grid-cols-2"] { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
   [class~="grid-cols-3"] { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
   [class~="grid-cols-5"] { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; }

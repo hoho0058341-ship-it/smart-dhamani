@@ -58,8 +58,8 @@ export function Topbar({
         aria-hidden="true"
       />
 
-      <div className="relative flex h-[64px] items-center justify-between gap-1 px-2 min-[431px]:h-[74px] sm:gap-3 sm:px-6 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
-        <div className="flex min-w-0 items-center gap-3">
+      <div className="relative flex h-[64px] w-full max-w-full items-center justify-between gap-1 px-1.5 min-[431px]:h-[74px] sm:gap-3 sm:px-6 sm:gap-3 sm:px-6 lg:h-[78px] lg:px-8">
+        <div className="flex shrink-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenMobileMenu}
@@ -89,7 +89,7 @@ export function Topbar({
               className="h-full w-full object-contain"
             />
           </span>
-          <span className="whitespace-nowrap text-[13px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
+          <span className="whitespace-nowrap text-[14px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
         </button>

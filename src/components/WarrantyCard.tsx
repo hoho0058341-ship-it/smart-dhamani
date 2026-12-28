@@ -76,7 +76,7 @@ export function WarrantyCard({
 
   return (
     <article className="dhamani-card group flex flex-col overflow-hidden border border-[#e3efe8] bg-white transition-all hover:border-[#b7d6c4]">
-      <div className="relative aspect-[16/9] max-h-[156px] w-full overflow-hidden border-b border-[#e8f2ec]">
+      <div className="relative aspect-[16/9] max-h-[92px] w-full overflow-hidden border-b border-[#e8f2ec] min-[431px]:max-h-[156px]">
         <ProductThumbnail warranty={warranty} className="h-full w-full" />
 
         {hasReceipt && (
@@ -100,11 +100,11 @@ export function WarrantyCard({
         ) : null}
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex flex-1 flex-col p-3 min-[431px]:p-4">
         <div className="mb-2.5">
           <div className="flex items-start justify-between gap-2">
             <h3
-              className="truncate text-[15px] font-extrabold text-[#0f5132]"
+              className="min-w-0 flex-1 break-words text-[15px] font-extrabold leading-snug text-[#0f5132]"
               title={warranty.product}
             >
               {warranty.product}
@@ -119,7 +119,7 @@ export function WarrantyCard({
               </span>
             )}
           </div>
-          <p className="mt-0.5 truncate text-[12.5px] font-medium text-[#5d786a]">
+          <p className="mt-0.5 break-words text-[12.5px] font-medium leading-snug text-[#5d786a]">
             {warranty.brand}
             <span className="mx-1.5 text-[#c2dccd]" aria-hidden="true">
               ·

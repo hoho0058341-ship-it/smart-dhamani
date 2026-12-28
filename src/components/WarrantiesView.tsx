@@ -142,11 +142,11 @@ export function WarrantiesView({
               )}
             </div>
 
-            <div className="relative min-w-0 flex-1 sm:flex-initial">
+            <div className="relative w-[calc(50%-4px)] shrink-0 sm:w-auto sm:shrink sm:flex-initial">
               <select
                 value={categoryFilter}
                 onChange={(e) => onCategoryFilterChange(e.target.value as WarrantyCategory | 'all')}
-                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-2 pe-7 text-[12px] font-medium text-[#0f2e20] sm:px-3 sm:pe-8"
               >
                 <option value="all">{t.warranties.allCategories}</option>
                 {WARRANTY_CATEGORIES.map((cat) => (
@@ -158,11 +158,11 @@ export function WarrantiesView({
               <ChevronDown className="pointer-events-none absolute top-1/2 end-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
             </div>
 
-            <div className="relative min-w-0 flex-1 sm:flex-initial">
+            <div className="relative w-[calc(50%-4px)] shrink-0 sm:w-auto sm:shrink sm:flex-initial">
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value as WarrantySortKey)}
-                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-3 pe-8 text-[12px] font-medium text-[#0f2e20]"
+                className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-white px-2 pe-7 text-[12px] font-medium text-[#0f2e20] sm:px-3 sm:pe-8"
               >
                 <option value="expiry_asc">{t.warranties.sortExpiry}</option>
                 <option value="purchase_desc">{t.warranties.sortPurchase}</option>
@@ -172,7 +172,7 @@ export function WarrantiesView({
               <ChevronDown className="pointer-events-none absolute top-1/2 end-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[#5d786a]" />
             </div>
 
-            <div className="inline-flex min-h-[44px] items-center rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-1">
+            <div className="order-6 inline-flex min-h-[44px] shrink-0 items-center rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-1 sm:order-none">
               <button
                 type="button"
                 onClick={() => onViewModeChange('grid')}
@@ -202,7 +202,7 @@ export function WarrantiesView({
             <button
               type="button"
               onClick={onOpenRedeemTransfer}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#198754]/40 sm:flex-initial bg-[#e8f5ee] px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#d6eddf]"
+              className="order-4 inline-flex min-h-[44px] w-full basis-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-3.5 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#d6eddf] sm:order-none sm:w-auto sm:basis-auto sm:text-[12px]"
             >
               <ArrowLeftRight className="h-4 w-4 text-[#198754]" />
               <span>{t.transfer.claimButton}</span>
@@ -211,7 +211,7 @@ export function WarrantiesView({
             <button
               type="button"
               onClick={onExportCSV}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 sm:flex-initial text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+              className="order-5 inline-flex min-h-[44px] min-w-[128px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12.5px] font-semibold text-[#0f5132] hover:bg-[#f4faf6] sm:order-none sm:flex-initial sm:text-[12px]"
             >
               <Download className="h-4 w-4 text-[#198754]" />
               <span>{t.warranties.exportCSV}</span>
