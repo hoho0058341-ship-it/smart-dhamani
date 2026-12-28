@@ -183,18 +183,13 @@ export async function decodeImageDataUrl(
     }
   }
 
-  // Rotated retries: invoices are photographed horizontally and
-  // vertically, so try the FULL frame rotated (the QR may sit anywhere),
-  // then the focus region. Sideways QR/barcodes decode this way too.
-  const full: CropRegion = { x: 0, y: 0, width: 1, height: 1 };
+  // Rotated retries on the most promising region (crop, else bottom).
   const focus = crop ?? { x: 0, y: 0.55, width: 1, height: 0.45 };
-  for (const region of crop ? [focus] : [full, focus]) {
-    for (const rotation of [90, 270, 180]) {
-      const rotated = renderVariant(img, region, { rotation, enhance: true, upscale: true });
-      if (!rotated) continue;
-      const text = await tryDecodeCanvas(rotated, detector);
-      if (text) return text;
-    }
+  for (const rotation of [90, 180, 270]) {
+    const rotated = renderVariant(img, focus, { rotation, enhance: true, upscale: true });
+    if (!rotated) continue;
+    const text = await tryDecodeCanvas(rotated, detector);
+    if (text) return text;
   }
   return '';
 }

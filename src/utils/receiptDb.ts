@@ -135,7 +135,7 @@ export async function compressImageFile(file: File): Promise<string> {
       const img = new Image();
       img.onload = () => {
         if (img.width > 8000 || img.height > 8000) { reject(new Error('image_too_large')); return; }
-        const maxDim = 2200; // keep invoice text readable for on-device OCR
+        const maxDim = 1280;
         let { width, height } = img;
         if (width > maxDim || height > maxDim) {
           if (width >= height) {
@@ -152,7 +152,7 @@ export async function compressImageFile(file: File): Promise<string> {
         const ctx = canvas.getContext('2d');
         if (!ctx) { reject(new Error('canvas_unavailable')); return; }
         ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/jpeg', 0.85));
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
       };
       img.onerror = () => reject(new Error('invalid_image'));
       img.src = rawDataUrl;
