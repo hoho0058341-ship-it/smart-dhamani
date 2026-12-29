@@ -25,6 +25,24 @@ export type TransferClaimStatus = 'ok' | 'not-found' | 'claimed' | 'expired' | '
 export interface SharedTransferRecord extends PendingTransferRecord {
   fromUid?: string;
   claimedByUid?: string;
+  /** Burned one-time token: set together with claimed on acceptance. */
+  tokenUsed?: boolean;
+  claimChannel?: ClaimChannel;
+  acceptedBy?: string;
+}
+
+export type ClaimChannel = 'link' | 'qr' | 'manual' | 'banner' | 'in_app';
+
+/**
+ * Normalize a manually typed claim code: full DHM-ISS/DHM-TR codes and
+ * the short DHM-XXXX form all resolve to the transfers/{code} document
+ * id. Returns null for anything else so the UI can say so plainly.
+ */
+export function normalizeManualClaimCode(raw: string): string | null {
+  const cleaned = String(raw ?? '').trim().toUpperCase().replace(/\s+/g, '');
+  if (/^DHM-(ISS|TR)-[A-Z0-9]+(-[A-Z0-9]+)*$/.test(cleaned)) return cleaned;
+  if (/^DHM-[A-Z0-9]{4,10}$/.test(cleaned)) return cleaned;
+  return null;
 }
 
 /** Decide whether a shared transfer code may be claimed, and why not. */
@@ -34,7 +52,7 @@ export function transferClaimStatus(
   nowMs: number = Date.now()
 ): TransferClaimStatus {
   if (!record) return 'not-found';
-  if (record.claimed || (record as { status?: string }).status === 'claimed') return 'claimed';
+  if (record.claimed || record.tokenUsed === true || (record as { status?: string }).status === 'claimed') return 'claimed';
   const expiresMs = toMillis(record.expiresAt);
   if (expiresMs === null || expiresMs <= nowMs) return 'expired';
   if (record.fromUid && record.fromUid === uid) return 'own-code';
@@ -51,7 +69,8 @@ export function buildTransferredWarranty(
   ownerLabel: string,
   transferredAtIso: string,
   newId: string,
-  note: string
+  note: string,
+  channel: ClaimChannel = 'manual'
 ): Warranty {
   const snapshot = record.warrantySnapshot;
   const { receipt, ...rest } = snapshot as Warranty & { receipt?: unknown };
@@ -61,6 +80,10 @@ export function buildTransferredWarranty(
     id: newId,
     transferred: true,
     transferCode: record.code,
+    claimToken: record.code,
+    tokenUsed: true,
+    claimChannel: channel,
+    acceptedAt: transferredAtIso,
     invoiceFingerprint: snapshot.invoiceFingerprint || record.originalInvoiceFingerprint,
     transferHistory: [
       {
@@ -77,7 +100,7 @@ export function buildTransferredWarranty(
     auditLog: [
       {
         id: `audit-${newId}`,
-        action: 'transfer_claimed',
+        action: 'transfer_accepted',
         at: transferredAtIso,
         details: record.code,
       },
@@ -160,7 +183,8 @@ export function buildAcceptedIssuedWarranty(
   record: SharedTransferRecord,
   consumerPhone: string,
   nowIso: string,
-  newId: string
+  newId: string,
+  channel: ClaimChannel = 'link'
 ): Warranty {
   const snapshot = record.warrantySnapshot;
   // ownerId on the merchant's copy names the merchant, not the consumer:
@@ -187,6 +211,11 @@ export function buildAcceptedIssuedWarranty(
     consumerDecisionAt: nowIso,
     claimedAt: nowIso,
     claimCode: record.code,
+    status: 'accepted',
+    acceptedAt: nowIso,
+    claimToken: record.code,
+    tokenUsed: true,
+    claimChannel: channel,
     auditLog: [
       {
         id: `audit-${newId}`,

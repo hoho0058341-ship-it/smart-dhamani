@@ -249,6 +249,18 @@ export interface Warranty {
   merchantCR?: string;
   /** Issuing merchant account uid; routes consumer claims to that merchant. */
   merchantId?: string;
+  /** Issuing staff identity copied from the merchant record, when set. */
+  issuedByName?: string;
+  issuedByStaffId?: string;
+  issuedByRole?: string;
+  /** Acceptance state on the merchant original / consumer copy. */
+  status?: string;
+  acceptedBy?: string;
+  acceptedAt?: string;
+  /** One-time claim token (the DHM code) and how it was redeemed. */
+  claimToken?: string;
+  tokenUsed?: boolean;
+  claimChannel?: 'link' | 'qr' | 'manual' | 'banner' | 'in_app';
   merchantCity?: string;
   merchantAddress?: string;
   /** True when issued digitally from the business portal */

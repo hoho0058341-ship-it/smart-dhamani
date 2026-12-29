@@ -30,6 +30,8 @@ interface IncomingWarrantyModalProps {
   warningThresholdDays?: number;
   canReturnToMerchant?: boolean;
   accountPhone?: string;
+  /** Peer-transfer preview has no registered recipient phone to gate on. */
+  phoneGate?: boolean;
   onAccept: (warranty: Warranty, enteredPhone: string) => void;
   onReject: (warranty: Warranty, reason: string) => void;
   onReturnToMerchant?: () => void;
@@ -66,6 +68,7 @@ export function IncomingWarrantyModal({
   warningThresholdDays = 30,
   canReturnToMerchant = false,
   accountPhone,
+  phoneGate = true,
   onAccept,
   onReject,
   onReturnToMerchant,
@@ -148,7 +151,7 @@ export function IncomingWarrantyModal({
   };
 
   const phoneCheck = validateAcceptPhone({ entered: phoneInput, consumerPhone: warranty.consumerPhone, accountPhone });
-  const phoneGateOpen = phoneConfirmedFor !== warranty.id;
+  const phoneGateOpen = phoneGate && phoneConfirmedFor !== warranty.id;
   const confirmPhone = () => {
     if (!normalizePhone(phoneInput)) { setPhoneError(isEn ? 'Enter a valid mobile (05xxxxxxxx)' : 'أدخل رقم جوال صحيح (05xxxxxxxx)'); return; }
     if (!phoneCheck.ok) { setPhoneError(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR); return; }
@@ -369,6 +372,7 @@ export function IncomingWarrantyModal({
             <p className="font-extrabold text-[#0f5132]">{isEn ? 'Establishment & full invoice' : 'بيانات المنشأة والفاتورة كاملة'}</p>
             <p>{warranty.store}{warranty.vatNumber ? ` · ${isEn ? 'VAT' : 'الرقم الضريبي'} ${warranty.vatNumber}` : ''}{warranty.merchantCR ? ` · ${isEn ? 'CR' : 'السجل التجاري'} ${warranty.merchantCR}` : ''}</p>
             {(warranty.merchantCity || warranty.merchantAddress) && <p>{[warranty.merchantCity, warranty.merchantAddress].filter(Boolean).join(' — ')}</p>}
+            {(warranty.issuedByName || warranty.issuedByStaffId || warranty.issuedByRole) && <p>{isEn ? 'Issued by: ' : 'أصدره: '}{[warranty.issuedByName, warranty.issuedByRole, warranty.issuedByStaffId ? `${isEn ? 'Staff ID' : 'رقم الموظف'} ${warranty.issuedByStaffId}` : ''].filter(Boolean).join(' · ')}</p>}
             {warranty.storePhone && <p dir="ltr" className="text-start">{warranty.storePhone}</p>}
             {warranty.warrantyTerms && <p><strong className="text-[#0f5132]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
             {(warranty.quantity || warranty.taxAmount) && <p>{warranty.quantity ? `${isEn ? 'Quantity' : 'الكمية'} ${warranty.quantity}` : ''}{warranty.quantity && warranty.taxAmount ? ' · ' : ''}{warranty.taxAmount ? `${isEn ? 'VAT amount' : 'قيمة الضريبة'} ${warranty.taxAmount}` : ''}</p>}
@@ -473,8 +477,8 @@ export function IncomingWarrantyModal({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => { if (phoneCheck.ok) onAccept(warranty, phoneCheck.entered); }}
-                disabled={!phoneCheck.ok}
+                onClick={() => { if (!phoneGate || phoneCheck.ok) onAccept(warranty, phoneCheck.entered || normalizePhone(accountPhone)); }}
+                disabled={phoneGate && !phoneCheck.ok}
                 className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#146c43] disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4.5 w-4.5" />

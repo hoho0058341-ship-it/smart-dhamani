@@ -70,6 +70,16 @@ service cloud.firestore {
         && optDateLike('consumerDecisionAt')
         && optString('merchantCR', 32)
         && optString('merchantId', 128)
+        && optString('issuedByName', 200)
+        && optString('issuedByStaffId', 100)
+        && optString('issuedByRole', 60)
+        && optString('status', 40)
+        && optString('acceptedBy', 128)
+        && optString('claimToken', 100)
+        && optString('claimChannel', 20)
+        && optString('acceptedPhoneNormalized', 40)
+        && optBool('tokenUsed')
+        && optDateLike('acceptedAt')
         && optDateLike('purchase')
         && optDateLike('createdAt')
         && optDateLike('updatedAt')
@@ -212,24 +222,81 @@ service cloud.firestore {
         && coreUnchanged('merchantCR')
         && coreUnchanged('merchantId')
         && coreUnchanged('issuedByMerchant')
+        && coreUnchanged('issuedByName')
+        && coreUnchanged('issuedByStaffId')
+        && coreUnchanged('issuedByRole')
         && coreUnchanged('zatcaLocked')
         && coreUnchanged('warrantyDays');
+    }
+    // قبول المستهلك لضمان صادر من التاجر: أضيق استثناء من قاعدة
+    // المالك فقط. المستهلك المسجل (غير التاجر) يستطيع تحديث حقول
+    // القبول فقط في مستند التاجر الأصلي، بشرط رمز transfers صالح
+    // غير مستخدم وغير منتهٍ يطابق claimCode في المستند وحساب التاجر
+    // ومعرّف الضمان، وجوال القبول مطابق لجوال المستلم في اللقطة،
+    // والقبول لم يحدث من قبل. لا قراءة ولا حذف ولا أي حقل آخر.
+    function claimTransfer(code) {
+      return get(/databases/$(database)/documents/transfers/$(code)).data;
+    }
+    function consumerAcceptanceUpdate(uid, warrantyId) {
+      return signedIn()
+        && request.auth.uid != uid
+        && resource.data.get('issuedByMerchant', false) == true
+        && resource.data.get('tokenUsed', false) != true
+        && resource.data.get('consumerAcceptanceStatus', '') != 'accepted'
+        && resource.data.claimCode is string
+        && data().claimToken == resource.data.claimCode
+        && exists(/databases/$(database)/documents/transfers/$(data().claimToken))
+        && claimTransfer(data().claimToken).fromUid == uid
+        && claimTransfer(data().claimToken).warrantyId == warrantyId
+        && claimTransfer(data().claimToken).claimed == false
+        && claimTransfer(data().claimToken).get('tokenUsed', false) != true
+        && claimTransfer(data().claimToken).expiresAt is timestamp
+        && request.time < claimTransfer(data().claimToken).expiresAt
+        && claimTransfer(data().claimToken).warrantySnapshot.issuedByMerchant == true
+        && (!('consumerPhone' in claimTransfer(data().claimToken).warrantySnapshot)
+            || data().acceptedPhoneNormalized
+                 == claimTransfer(data().claimToken).warrantySnapshot.consumerPhone)
+        && data().diff(resource.data).affectedKeys().hasOnly([
+             'status', 'consumerAcceptanceStatus', 'acceptedBy',
+             'acceptedAt', 'consumerDecisionAt', 'deliveryStatus',
+             'claimToken', 'tokenUsed', 'claimChannel',
+             'acceptedPhoneNormalized', 'auditLog'])
+        && data().status == 'accepted'
+        && data().consumerAcceptanceStatus == 'accepted'
+        && data().acceptedBy == request.auth.uid
+        && data().acceptedAt == request.time
+        && data().tokenUsed == true
+        && data().claimChannel in ['link', 'qr', 'manual', 'banner', 'in_app']
+        && optDateLike('consumerDecisionAt')
+        && data().auditLog is list
+        && data().auditLog.size()
+             == resource.data.get('auditLog', []).size() + 1
+        && data().auditLog[data().auditLog.size() - 1].action
+             == 'issued_link_accepted';
     }
     match /users/{uid}/warranties/{warrantyId} {
       // Individual warranties: only the owner (path uid, and ownerId
       // field when present must match it). Merchant-issued copies live
       // under the merchant until the consumer accepts via transfers/{code},
       // then the consumer's own locked copy lives under the consumer.
+      // The single cross-account exception is consumerAcceptanceUpdate
+      // above (acceptance fields only, valid unburned token + phone).
       allow read, delete: if isOwner(uid)
         && (!('ownerId' in resource.data) || resource.data.ownerId == uid);
       allow create: if isOwner(uid) && validWarranty()
         && (!('ownerId' in data()) || data().ownerId == uid);
-      allow update: if isOwner(uid) && validWarranty()
+      allow update: if consumerAcceptanceUpdate(uid, warrantyId)
+        || (isOwner(uid) && validWarranty()
         && (!('ownerId' in data()) || data().ownerId == uid)
         && (!('ownerId' in resource.data) || resource.data.ownerId == uid)
         && (!warrantyLocked() || lockedCoreUnchanged())
+        // قبول مسجل لا يتراجع بمزامنة قديمة من جهاز التاجر.
+        && (resource.data.get('consumerAcceptanceStatus', '') != 'accepted'
+            || data().get('consumerAcceptanceStatus', '') == 'accepted')
+        && (resource.data.get('tokenUsed', false) != true
+            || data().get('tokenUsed', false) == true)
         && (resource.data.get('transferredOut', false) != true
-            || (coreUnchanged('notes') && coreUnchanged('serviceHistory')));
+            || (coreUnchanged('notes') && coreUnchanged('serviceHistory'))));
     }
 
     // ---------- أكواد نقل الضمان ----------
@@ -308,13 +375,21 @@ service cloud.firestore {
         && resource.data.expiresAt is timestamp
         && request.time < resource.data.expiresAt
         && resource.data.claimed == false
+        && resource.data.get('tokenUsed', false) != true
         && data().claimed == true
         && data().claimedByUid == request.auth.uid
         && data().status == 'claimed'
         && data().diff(resource.data).affectedKeys()
-             .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid', 'claimedAt'])
+             .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid',
+                  'claimedAt', 'tokenUsed', 'claimChannel', 'acceptedBy',
+                  'acceptedAt'])
         && optString('claimedBy', 200)
-        && optDateLike('claimedAt');
+        && optDateLike('claimedAt')
+        && (!('tokenUsed' in data()) || data().tokenUsed == true)
+        && (!('claimChannel' in data())
+            || data().claimChannel in ['link', 'qr', 'manual', 'banner', 'in_app'])
+        && (!('acceptedBy' in data()) || data().acceptedBy == request.auth.uid)
+        && (!('acceptedAt' in data()) || data().acceptedAt == request.time);
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
 

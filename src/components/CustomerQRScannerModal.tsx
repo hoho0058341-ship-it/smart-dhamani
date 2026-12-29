@@ -80,6 +80,7 @@ export function CustomerQRScannerModal({
   const isEn = lang === 'en';
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const manualInputRef = useRef<HTMLInputElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const startingRef = useRef(false);
@@ -424,7 +425,14 @@ export function CustomerQRScannerModal({
 
           {cameraError && (
             <div className="rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3 py-2 text-[12px] font-medium text-[#b42318]">
-              {cameraError}
+              <p>{cameraError}</p>
+              <button
+                type="button"
+                onClick={() => manualInputRef.current?.focus()}
+                className="mt-2 min-h-[42px] w-full rounded-xl bg-[#198754] px-4 text-[12.5px] font-extrabold text-white hover:bg-[#146c43]"
+              >
+                {isEn ? 'Enter code manually' : 'إدخال يدوي'}
+              </button>
             </div>
           )}
 
@@ -465,6 +473,7 @@ export function CustomerQRScannerModal({
             className="flex items-center gap-2 border-t border-[#e8f2ec] pt-3"
           >
             <input
+              ref={manualInputRef}
               type="text"
               dir={serialMode && !isEn ? 'rtl' : 'ltr'}
               value={manualCode}

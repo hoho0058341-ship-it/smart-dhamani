@@ -141,6 +141,8 @@ interface ScanInvoiceViewProps {
   onOpenMinistryReport: (context: MinistryReportContext) => void;
   onLogSecurityAlert: (alert: Omit<SecurityAlertEvent, 'id' | 'createdAt'>) => void;
   onSwitchToManual: () => void;
+  /** Manual claim-code entry (camera denied fallback). */
+  onOpenManualCode?: () => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -163,10 +165,12 @@ export function ScanInvoiceView({
   onOpenMinistryReport,
   onLogSecurityAlert,
   onSwitchToManual,
+  onOpenManualCode,
   onNotify,
 }: ScanInvoiceViewProps) {
   const { t, lang, formatCategory } = useLanguage();
   const [scanMode, setScanMode] = useState<ScanMode>('barcode');
+  const [cameraDenied, setCameraDenied] = useState(false);
   const [cameraState, setCameraState] = useState<'initializing' | 'live' | 'fallback'>(
     'initializing'
   );
@@ -537,10 +541,11 @@ export function ScanInvoiceView({
       if (!mountedRef.current) return;
       setCameraState('fallback');
       if ((error as { name?: string })?.name === 'NotAllowedError') {
+        setCameraDenied(true);
         onNotify(
           lang === 'ar'
-            ? 'تم رفض إذن الكاميرا. اسمح بالوصول إلى الكاميرا من إعدادات المتصفح ثم أعد فتح شاشة المسح، أو ارفع صورة الفاتورة من الاستوديو.'
-            : 'Camera permission was denied. Allow camera access in your browser settings, then reopen the scanner, or upload the invoice image instead.',
+            ? 'تم رفض إذن الكاميرا. اسمح بالكاميرا من إعدادات المتصفح، أو أدخل كود الضمان يدوياً، أو ارفع صورة الفاتورة من الاستوديو.'
+            : 'Camera permission was denied. Allow the camera in browser settings, enter the warranty code manually, or upload the invoice image.',
           'error'
         );
       }
@@ -1043,8 +1048,21 @@ export function ScanInvoiceView({
                       ? lang === 'ar'
                         ? 'تم إرفاق الفاتورة بنجاح'
                         : 'Invoice image attached'
-                      : t.scanner.cameraUnavailable}
+                      : cameraDenied
+                        ? lang === 'ar'
+                          ? 'تم رفض إذن الكاميرا — اسمح بها من إعدادات المتصفح أو أدخل الكود يدوياً'
+                          : 'Camera permission denied — allow it in browser settings or enter the code manually'
+                        : t.scanner.cameraUnavailable}
                   </p>
+                  {cameraDenied && onOpenManualCode && (
+                    <button
+                      type="button"
+                      onClick={onOpenManualCode}
+                      className="pointer-events-auto relative z-20 mt-4 min-h-[48px] rounded-xl bg-[#198754] px-5 text-[13.5px] font-extrabold text-white shadow-lg hover:bg-[#146c43]"
+                    >
+                      {lang === 'ar' ? 'إدخال كود الضمان يدوياً' : 'Enter warranty code manually'}
+                    </button>
+                  )}
                 </>
               )}
             </div>

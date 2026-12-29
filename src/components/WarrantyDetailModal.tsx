@@ -32,6 +32,7 @@ import { isWarrantyLocked } from '../utils/warrantyLock';
 import { formatTransferDateTime } from '../utils/transferTime';
 import { getReceiptFromDB } from '../utils/receiptDb';
 import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
+import { auditLogLabel } from '../utils/auditLogLabel';
 import { ProductThumbnail } from './CategoryIcon';
 import { useLanguage } from '../i18n';
 
@@ -492,6 +493,15 @@ export function WarrantyDetailModal({
               </div>
             )}
 
+            {(warranty.issuedByName || warranty.issuedByStaffId || warranty.issuedByRole) && (
+              <div className="rounded-xl bg-[#f7fbf8] p-3 sm:col-span-2">
+                <dt className="text-[11px] font-medium text-[#5d786a]">{lang === 'ar' ? 'أصدره من المنشأة' : 'Issued by (store staff)'}</dt>
+                <dd className="mt-1 text-[13px] font-semibold text-[#0f2e20]">
+                  {[warranty.issuedByName, warranty.issuedByRole, warranty.issuedByStaffId ? `${lang === 'ar' ? 'رقم الموظف' : 'Staff ID'} ${warranty.issuedByStaffId}` : ''].filter(Boolean).join(' · ')}
+                </dd>
+              </div>
+            )}
+
             {warranty.warrantyTerms && (
               <div className="rounded-xl border border-[#dcebe2] bg-white p-3 sm:col-span-2">
                 <dt className="text-[11px] font-bold text-[#0f5132]">{lang === 'ar' ? 'شروط الضمان من التاجر (للقراءة فقط)' : 'Merchant warranty terms (read-only)'}</dt>
@@ -523,17 +533,7 @@ export function WarrantyDetailModal({
                 {[...warranty.auditLog].reverse().slice(0, 20).map((entry) => (
                   <li key={entry.id} className="flex flex-wrap items-center justify-between gap-2">
                     <span>
-                      {entry.action === 'consumer_note_updated'
-                        ? lang === 'ar' ? 'تحديث الملاحظة الشخصية للمستهلك' : 'Consumer personal note updated'
-                        : entry.action === 'hidden_from_consumer'
-                          ? lang === 'ar' ? 'إخفاء من واجهة المستهلك (السجل الأصلي محفوظ)' : 'Hidden from consumer view (original kept)'
-                          : entry.action === 'notes_updated'
-                        ? lang === 'ar' ? 'تحديث الملاحظات' : 'Notes updated'
-                        : entry.action === 'service_record_added'
-                          ? lang === 'ar' ? 'إضافة سجل صيانة' : 'Service record added'
-                          : entry.action === 'service_record_deleted'
-                            ? lang === 'ar' ? 'حذف سجل صيانة' : 'Service record deleted'
-                            : entry.action}
+                      {auditLogLabel(entry.action, lang === 'ar' ? 'ar' : 'en')}
                       {entry.details ? ` — ${entry.details}` : ''}
                     </span>
                     <span className="font-mono text-[11px] tabular-nums text-[#5d786a]" dir="ltr">

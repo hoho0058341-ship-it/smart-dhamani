@@ -121,3 +121,40 @@ test('expired warranty stays expired after transfer, never renewed', async () =>
   assert.equal(getWarrantyUsage(copy, 'ar', ref).expired, true);
   assert.match(getWarrantyUsage(copy, 'ar', ref).remainingLabel, /منتهي/);
 });
+
+test('manual short code DHM-XXXX and full codes normalize, junk rejected', async () => {
+  const { normalizeManualClaimCode } = await import('./transferClaim');
+  assert.equal(normalizeManualClaimCode(' dhm-a7k2 '), 'DHM-A7K2');
+  assert.equal(normalizeManualClaimCode('dhm-iss-2026-abcd2345'), 'DHM-ISS-2026-ABCD2345');
+  assert.equal(normalizeManualClaimCode('DHM-TR-2026-ABCD1234'), 'DHM-TR-2026-ABCD1234');
+  assert.equal(normalizeManualClaimCode('hello'), null);
+  assert.equal(normalizeManualClaimCode('DHM-'), null);
+});
+
+test('burned token (tokenUsed) can never be claimed again on any channel', () => {
+  assert.equal(transferClaimStatus({ ...record, tokenUsed: true }, 'uid-hassan', now), 'claimed');
+});
+
+test('accepted issued copy carries issuer identity and burned token', async () => {
+  const { buildAcceptedIssuedWarranty } = await import('./transferClaim');
+  const issued = {
+    ...record,
+    code: 'DHM-ISS-2026-ABCD2345',
+    warrantySnapshot: {
+      ...record.warrantySnapshot,
+      issuedByMerchant: true,
+      issuedByName: 'سارة الكاشير',
+      issuedByStaffId: 'EMP-7',
+      issuedByRole: 'كاشير',
+      consumerAcceptanceStatus: 'pending_acceptance' as const,
+    },
+  };
+  const copy = buildAcceptedIssuedWarranty(issued, '0501234567', '2026-12-29T06:00:00.000Z', 'w-iss-2', 'manual');
+  assert.equal(copy.issuedByName, 'سارة الكاشير');
+  assert.equal(copy.issuedByStaffId, 'EMP-7');
+  assert.equal(copy.issuedByRole, 'كاشير');
+  assert.equal(copy.status, 'accepted');
+  assert.equal(copy.tokenUsed, true);
+  assert.equal(copy.claimToken, 'DHM-ISS-2026-ABCD2345');
+  assert.equal(copy.claimChannel, 'manual');
+});

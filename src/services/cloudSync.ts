@@ -6,6 +6,7 @@ import {
   getDocs,
   onSnapshot,
   query,
+  arrayUnion,
   runTransaction,
   serverTimestamp,
   setDoc,
@@ -19,7 +20,9 @@ import { cleanRecordForCloud, diagnoseCloudRefusal, LOCKED_CORE_FIELDS } from '.
 export { cleanRecordForCloud };
 import {
   buildSharedTransferDoc,
+  isIssuedSnapshot,
   transferClaimStatus,
+  type ClaimChannel,
   type SharedTransferRecord,
 } from '../utils/transferClaim';
 import type { Claim, MerchantOffer, OfferRedemption, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
@@ -56,7 +59,8 @@ const LOCKED_MUTABLE_FIELDS = [
   'claimedAt', 'consumerAcceptanceStatus', 'consumerRejectionReason',
   'consumerDecisionAt', 'consumerPhone', 'transferCode', 'transferHistory',
   'transferredOut', 'transferredOutAt', 'transferredToName',
-  'transferredToPhone', 'transferReference',
+  'transferredToPhone', 'transferReference', 'status', 'acceptedBy',
+  'acceptedAt', 'claimToken', 'tokenUsed', 'claimChannel',
 ] as const;
 
 export interface SyncResult {
@@ -385,66 +389,143 @@ export async function fetchSharedTransfer(code: string): Promise<SharedTransferR
 /**
  * Atomically claim a shared transfer code for the signed-in recipient.
  * The transaction guarantees the code can be redeemed only once, even
- * if two people enter it at the same moment. Throws coded errors:
- * transfer/not-found | transfer/claimed | transfer/expired | transfer/own-code.
+ * if two people enter it at the same moment, and burns the one-time
+ * token (claimed + tokenUsed + claimChannel) so every channel (link,
+ * QR, manual short code) is dead after acceptance.
+ *
+ * For a merchant-issued warranty the SAME transaction also updates the
+ * merchant's original document (users/{merchantUid}/warranties/{id},
+ * where it really lives; transfers/{code} only carries the snapshot):
+ * status/consumerAcceptanceStatus accepted, acceptedBy, acceptedAt
+ * (serverTimestamp), tokenUsed, claimChannel and an auditLog event
+ * appended with arrayUnion (no read of the merchant doc needed).
+ *
+ * Until the narrowed firestore.rules for that cross-account update are
+ * published in the Firebase Console, the full transaction is refused
+ * with permission-denied; acceptance then falls back to burning only
+ * transfers/{code} (new fields first, then the legacy field set the
+ * currently published rules allow), so the live path never breaks and
+ * the merchant still sees the decision via checkIssuedLinkStatuses.
+ * Every tier re-reads and re-validates the code inside its own
+ * transaction, so a burned/expired/wrong-phone code is refused in all
+ * tiers. Throws coded errors: transfer/not-found | transfer/claimed |
+ * transfer/expired | transfer/own-code | transfer/phone-mismatch.
  */
 export async function claimSharedTransfer(
   code: string,
   ownerLabel: string,
   decision: 'accepted' | 'rejected' = 'accepted',
   rejectionReason?: string,
-  enteredPhone?: string
+  enteredPhone?: string,
+  options?: { channel?: ClaimChannel }
 ): Promise<SharedTransferRecord> {
   const uid = auth.currentUser?.uid;
-  if (!uid) {
-    const err = new Error('no-session') as Error & { code: string };
-    err.code = 'auth/no-session';
-    throw err;
-  }
+  if (!uid) throw codedError('auth/no-session');
+  const channel: ClaimChannel = options?.channel ?? 'manual';
   const ref = doc(db, 'transfers', code);
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(ref);
-    const raw = snap.exists() ? snap.data() : null;
-    const record = raw
-      ? {
-          ...(raw as SharedTransferRecord),
-          code: snap.id,
-          expiresAt:
-            raw.expiresAt && typeof raw.expiresAt.toDate === 'function'
-              ? raw.expiresAt.toDate().toISOString()
-              : raw.expiresAt,
+
+  const runTier = (tier: 'full' | 'transfer' | 'legacy') =>
+    runTransaction(db, async (tx) => {
+      const snap = await tx.get(ref);
+      const raw = snap.exists() ? snap.data() : null;
+      const record = raw
+        ? {
+            ...(raw as SharedTransferRecord),
+            code: snap.id,
+            expiresAt:
+              raw.expiresAt && typeof raw.expiresAt.toDate === 'function'
+                ? raw.expiresAt.toDate().toISOString()
+                : raw.expiresAt,
+          }
+        : null;
+      const status = transferClaimStatus(record, uid);
+      if (status !== 'ok' || !record) throw codedError(`transfer/${status}`);
+      // Re-verify inside the transaction: a warranty issued to a
+      // specific mobile may only be accepted with that exact number.
+      const enteredNormalized = normalizePhone(enteredPhone);
+      if (decision === 'accepted') {
+        const consumerPhone = normalizePhone(
+          (record.warrantySnapshot as Warranty | undefined)?.consumerPhone
+        );
+        if (consumerPhone && enteredNormalized !== consumerPhone) {
+          throw codedError('transfer/phone-mismatch');
         }
-      : null;
-    const status = transferClaimStatus(record, uid);
-    if (status !== 'ok' || !record) {
-      const err = new Error(status) as Error & { code: string };
-      err.code = `transfer/${status}`;
-      throw err;
-    }
-    // Re-verify inside the transaction: a warranty issued to a specific
-    // mobile may only be accepted with that exact number (normalized).
-    if (decision === 'accepted') {
-      const consumerPhone = normalizePhone(
-        (record.warrantySnapshot as Warranty | undefined)?.consumerPhone
-      );
-      if (consumerPhone && normalizePhone(enteredPhone) !== consumerPhone) {
-        const err = new Error('phone-mismatch') as Error & { code: string };
-        err.code = 'transfer/phone-mismatch';
-        throw err;
       }
-    }
-    tx.update(ref, {
-      claimed: true,
-      status: 'claimed',
-      // Rejecting a store-issued link consumes it once, exactly like
-      // accepting; the marker lets the merchant tell the two apart
-      // within the already-published transfers/{code} rules.
-      claimedBy: (decision === 'rejected' ? `__rejected__:${(rejectionReason || ownerLabel).trim()}` : ownerLabel).slice(0, 200),
-      claimedByUid: uid,
-      claimedAt: new Date().toISOString(),
+      const nowIso = new Date().toISOString();
+      const claimedBy = (
+        decision === 'rejected'
+          ? `__rejected__:${(rejectionReason || ownerLabel).trim()}`
+          : ownerLabel
+      ).slice(0, 200);
+      if (tier === 'legacy') {
+        tx.update(ref, {
+          claimed: true,
+          status: 'claimed',
+          claimedBy,
+          claimedByUid: uid,
+          claimedAt: nowIso,
+        });
+        return record;
+      }
+      tx.update(ref, {
+        claimed: true,
+        status: 'claimed',
+        claimedBy,
+        claimedByUid: uid,
+        claimedAt: nowIso,
+        tokenUsed: true,
+        claimChannel: channel,
+        ...(decision === 'accepted'
+          ? { acceptedBy: uid, acceptedAt: serverTimestamp() }
+          : {}),
+      });
+      // Merchant original, same transaction, acceptance only. The
+      // snapshot warrantyId is the merchant document id; fromUid is
+      // the merchant account that published the code.
+      if (
+        tier === 'full' &&
+        decision === 'accepted' &&
+        isIssuedSnapshot(record.warrantySnapshot) &&
+        record.fromUid &&
+        record.warrantyId
+      ) {
+        tx.update(doc(db, 'users', record.fromUid, 'warranties', record.warrantyId), {
+          status: 'accepted',
+          consumerAcceptanceStatus: 'accepted',
+          acceptedBy: uid,
+          acceptedAt: serverTimestamp(),
+          consumerDecisionAt: nowIso,
+          deliveryStatus: 'claimed_via_qr',
+          claimToken: code,
+          tokenUsed: true,
+          claimChannel: channel,
+          acceptedPhoneNormalized: enteredNormalized,
+          auditLog: arrayUnion({
+            id: `audit-accept-${code}`,
+            action: 'issued_link_accepted',
+            at: nowIso,
+            details: code,
+          }),
+        });
+      }
+      return record;
     });
-    return record;
-  });
+
+  try {
+    return await runTier('full');
+  } catch (error) {
+    const errCode = (error as { code?: string })?.code ?? '';
+    // Only a rules refusal / missing merchant original may fall back;
+    // claimed/expired/phone-mismatch verdicts are final.
+    if (!errCode.includes('permission-denied') && !errCode.includes('not-found')) throw error;
+  }
+  try {
+    return await runTier('transfer');
+  } catch (error) {
+    const errCode = (error as { code?: string })?.code ?? '';
+    if (!errCode.includes('permission-denied')) throw error;
+  }
+  return runTier('legacy');
 }
 
 export async function loadTransfers(uid: string): Promise<PendingTransferRecord[]> {
