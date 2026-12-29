@@ -353,7 +353,6 @@ export function IncomingWarrantyModal({
             <p>{warranty.store}{warranty.vatNumber ? ` · ${isEn ? 'VAT' : 'الرقم الضريبي'} ${warranty.vatNumber}` : ''}{warranty.merchantCR ? ` · ${isEn ? 'CR' : 'السجل التجاري'} ${warranty.merchantCR}` : ''}</p>
             {(warranty.merchantCity || warranty.merchantAddress) && <p>{[warranty.merchantCity, warranty.merchantAddress].filter(Boolean).join(' — ')}</p>}
             {warranty.storePhone && <p dir="ltr" className="text-start">{warranty.storePhone}</p>}
-            <p>{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${isEn ? 'Part' : 'رقم القطعة'} ${warranty.partNumber}` : ''}</p>
             {warranty.warrantyTerms && <p><strong className="text-[#0f5132]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
             {(warranty.quantity || warranty.taxAmount) && <p>{warranty.quantity ? `${isEn ? 'Quantity' : 'الكمية'} ${warranty.quantity}` : ''}{warranty.quantity && warranty.taxAmount ? ' · ' : ''}{warranty.taxAmount ? `${isEn ? 'VAT amount' : 'قيمة الضريبة'} ${warranty.taxAmount}` : ''}</p>}
             <button type="button" onClick={() => setShowVerifyCode(!showVerifyCode)} className="mt-2 min-h-[40px] rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-extrabold text-[#0f5132]">{isEn ? 'Show digital verification code' : 'عرض رمز التحقق الرقمي'}</button>
