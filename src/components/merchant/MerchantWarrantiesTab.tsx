@@ -1079,6 +1079,8 @@ export function MerchantWarrantiesTab({
         serialMode
         onRawValue={(value) => { setIssueSerial(value); onNotify(isEn ? 'Serial number read successfully' : 'تمت قراءة الرقم التسلسلي بنجاح'); }}
         onClose={() => setSerialScannerOpen(false)}
+        title={isEn ? 'Scan serial / IMEI barcode' : 'مسح باركود الرقم التسلسلي / IMEI'}
+        subtitle={isEn ? 'Point the camera at the device or box barcode' : 'وجّه الكاميرا لباركود الجهاز أو الكرتون'}
       />
       <CustomerQRScannerModal
         isOpen={customerScannerOpen}

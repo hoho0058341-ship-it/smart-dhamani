@@ -1701,7 +1701,7 @@ export function ScanInvoiceView({
         }}
         onClose={() => setSerialScanTarget(null)}
         title={lang === 'ar' ? 'مسح باركود الرقم التسلسلي / IMEI' : 'Scan serial / IMEI barcode'}
-        subtitle={lang === 'ar' ? 'وجّه الكاميرا لباركود الجهاز أو الكرتون (Code 128 / Code 39 / QR / EAN)' : 'Point the camera at the device or box barcode (Code 128 / Code 39 / QR / EAN)'}
+        subtitle={lang === 'ar' ? 'وجّه الكاميرا لباركود الجهاز أو الكرتون' : 'Point the camera at the device or box barcode'}
       />
 
     </div>

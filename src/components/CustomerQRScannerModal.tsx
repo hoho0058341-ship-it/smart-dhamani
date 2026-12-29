@@ -380,6 +380,11 @@ export function CustomerQRScannerModal({
                     ? 'Point the camera at the customer’s personal ID code'
                     : 'وجّه الكاميرا نحو رمز العميل الشخصي في تطبيق ضماني الذكي')}
               </p>
+              {serialMode && (
+                <p dir="ltr" className="mt-0.5 text-right text-[10px] font-semibold tracking-wide text-[#8fe4b8]">
+                  (Code 128 / Code 39 / QR / EAN)
+                </p>
+              )}
             </div>
           </div>
           <button
@@ -402,7 +407,7 @@ export function CustomerQRScannerModal({
             />
             <canvas ref={canvasRef} className="hidden" />
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="h-44 w-44 rounded-2xl border-2 border-[#6ee7a8] shadow-[0_0_0_9999px_rgba(6,34,21,0.42)]" />
+              <div className={`${serialMode ? 'h-32 w-[86%] max-w-[340px]' : 'h-44 w-44'} rounded-2xl border-2 border-[#6ee7a8] shadow-[0_0_0_9999px_rgba(6,34,21,0.42)]`} />
             </div>
             {!cameraActive && !cameraError && (
               <div className="absolute inset-0 grid place-items-center text-white">
@@ -461,11 +466,11 @@ export function CustomerQRScannerModal({
           >
             <input
               type="text"
-              dir="ltr"
+              dir={serialMode && !isEn ? 'rtl' : 'ltr'}
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder={manualPlaceholder ?? (isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX')}
-              className="min-h-[40px] flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 font-mono text-[12px] outline-none focus:border-[#198754] focus:bg-white"
+              placeholder={manualPlaceholder ?? (serialMode ? (isEn ? 'Enter serial / IMEI manually' : 'أدخل الرقم التسلسلي أو IMEI يدوياً') : isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX')}
+              className={`min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] outline-none focus:border-[#198754] focus:bg-white ${serialMode && !isEn ? 'px-2 text-[10px] font-semibold' : 'px-3 font-mono text-[12px]'}`}
             />
             <button
               type="submit"
