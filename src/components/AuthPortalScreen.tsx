@@ -815,7 +815,7 @@ export function AuthPortalScreen({
                       dir="ltr"
                       value={merchantIdentifier}
                       onChange={(e) => setMerchantIdentifier(e.target.value)}
-                      placeholder={isEn ? "CR number" : "رقم السجل التجاري"}
+                      placeholder="name@email.com"
                       className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
                   </div>

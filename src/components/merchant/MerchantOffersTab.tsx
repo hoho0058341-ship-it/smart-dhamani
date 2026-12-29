@@ -63,10 +63,8 @@ function defaultValidUntilISO(): string {
 
 function generatePromoCode(): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let suffix = '';
-  for (let i = 0; i < 4; i++) {
-    suffix += chars[Math.floor(Math.random() * chars.length)];
-  }
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const suffix = [...bytes].map((b) => chars[b % chars.length]).join('');
   return `DHM-${suffix}`;
 }
 

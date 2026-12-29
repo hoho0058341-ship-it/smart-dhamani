@@ -284,15 +284,18 @@ service cloud.firestore {
         && optString('warrantyId', 200)
         && optString('fromOwner', 200)
         && optString('originalInvoiceFingerprint', 300)
-        && optDateLike('createdAt')
-        && optDateLike('expiresAt')
+        // الانتهاء Timestamp حصراً حتى تفرضه القواعد بخادم الوقت؛
+        // النص كان يتجاوز فحص الانتهاء فيقبل كوداً منتهياً.
+        && data().expiresAt is timestamp
+        && data().expiresAt > request.time
+        && data().expiresAt <= request.time + duration.value(7, 'd')
+        && (!('createdAt' in data()) || data().createdAt is timestamp)
         && data().warrantySnapshot is map
         && data().warrantySnapshot.size() <= 80;
       allow update: if signedIn()
         && request.auth.uid != resource.data.fromUid
-        && (resource.data.expiresAt is timestamp
-            ? request.time < resource.data.expiresAt
-            : true)
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt
         && resource.data.claimed == false
         && data().claimed == true
         && data().claimedByUid == request.auth.uid
@@ -404,12 +407,12 @@ service cloud.firestore {
     }
 
     // offerInbox/{phone}/offers/{id}: نسخة العرض الموجه لعميل محدد.
-    // يقرأها فقط صاحب الرقم (phoneNormalized في ملفه)، وينشئها/
-    // يعدلها/يحذفها التاجر الناشر فقط.
+    // يقرأها فقط من تحقق رقمه فعلياً عند الدخول (phone_number في
+    // رمز الدخول)، لا من كتب الرقم في ملفه بنفسه؛ وينشئها/يعدلها/
+    // يحذفها التاجر الناشر فقط.
     match /offerInbox/{phone}/offers/{offerId} {
       allow get, list: if signedIn()
-        && get(/databases/$(database)/documents/users/$(request.auth.uid))
-             .data.get('phoneNormalized', '') == phone;
+        && request.auth.token.get('phone_number', '') == phone;
       allow create, update: if signedIn() && validOffer()
         && data().targetPhoneNormalized == phone;
       allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
