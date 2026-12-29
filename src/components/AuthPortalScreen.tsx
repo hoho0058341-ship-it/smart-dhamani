@@ -34,7 +34,7 @@ import {
 } from 'firebase/auth';
 import { auth } from '../firebase';
 import { saveUserProfile } from '../services/cloudSync';
-import { normalizeSaudiPhone } from '../utils/phoneAuth';
+import { isSmsRegionNotAllowed, normalizeSaudiPhone } from '../utils/phoneAuth';
 import { getSiteBaseUrl } from '../utils/siteUrl';
 import { GOOGLE_REDIRECT_FLAG, shouldFallbackToRedirect } from '../utils/googleAuth';
 
@@ -140,6 +140,16 @@ export function AuthPortalScreen({
       return isEn
         ? 'The SMS code could not be sent. Sending phone codes may require upgrading Firebase to the Blaze plan. Use email or Google for now.'
         : 'لم يُرسل رمز الجوال. إرسال رموز الجوال قد يحتاج ترقية Firebase إلى خطة Blaze. استخدم البريد أو Google حالياً.';
+    }
+    if (isSmsRegionNotAllowed(code, raw)) {
+      return isEn
+        ? 'Phone codes are not enabled for Saudi Arabia yet in Firebase SMS region policy (Authentication, Settings, SMS region policy). Sign in with email or Google for now.'
+        : 'رمز الجوال غير مفعّل للسعودية بعد في سياسة مناطق الرسائل في Firebase، رغم تفعيل دخول الجوال. ادخل بالبريد أو Google حالياً.';
+    }
+    if (code.includes('unauthorized-domain')) {
+      return isEn
+        ? 'Phone verification is not allowed from this app/domain yet. Open the website and sign in there, or use email here.'
+        : 'تحقق الجوال غير مسموح من هذا التطبيق أو النطاق بعد. افتح الموقع وسجّل منه، أو ادخل بالبريد هنا.';
     }
     if (code.includes('operation-not-allowed')) {
       return isEn

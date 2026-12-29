@@ -17,3 +17,17 @@ test('invalid numbers are rejected', () => {
   assert.equal(normalizeSaudiPhone('051234'), '');
   assert.equal(normalizeSaudiPhone('0112345678'), '');
 });
+
+import { isSmsRegionNotAllowed } from './phoneAuth';
+
+test('operation-not-allowed with region message is SMS region policy', () => {
+  assert.equal(
+    isSmsRegionNotAllowed(
+      'auth/operation-not-allowed',
+      'Firebase: Error (auth/operation-not-allowed). [ SMS unable to be sent until this region enabled by the app developer. ]'
+    ),
+    true
+  );
+  assert.equal(isSmsRegionNotAllowed('auth/operation-not-allowed', 'provider disabled'), false);
+  assert.equal(isSmsRegionNotAllowed('auth/quota-exceeded', 'region'), false);
+});

@@ -14,3 +14,20 @@ export function normalizeSaudiPhone(value: string): string {
   else if (digits.startsWith('5')) digits = `+966${digits}`;
   return /^\+9665\d{8}$/.test(digits) ? digits : '';
 }
+
+// Firebase returns auth/operation-not-allowed for phone OTP not only when
+// the Phone provider is disabled, but also when the project's SMS region
+// policy does not allow the destination country. For new projects the
+// default policy allows no regions, so Saudi numbers are refused with
+// "SMS unable to be sent until this region enabled by the app developer"
+// even though Phone shows Enabled in the console. The fix is a console
+// setting (Authentication -> Settings -> SMS region policy -> allow
+// Saudi Arabia), not app code; this helper only names the real cause.
+export function isSmsRegionNotAllowed(code: string, message: string): boolean {
+  const c = (code || '').toLowerCase();
+  const m = (message || '').toLowerCase();
+  return (
+    c.includes('operation-not-allowed') &&
+    (m.includes('region') || m.includes('sms unable') || m.includes('sms not sent'))
+  );
+}
