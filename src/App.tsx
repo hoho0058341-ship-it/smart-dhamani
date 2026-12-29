@@ -660,6 +660,21 @@ export default function App() {
       void (async () => {
         try {
           const profileDoc = await loadUserProfile(user.uid);
+          const storedRole = (profileDoc as { role?: string } | null)?.role;
+          if (storedRole === 'merchant' || storedRole === 'business') {
+            // Consumer-only app: merchant accounts are gated to the
+            // establishments portal; their data is never loaded or written.
+            setPortalSession({
+              role: 'merchant',
+              accountId: user.uid,
+              merchantName: profileDoc?.merchantName,
+              email: profileDoc?.email || user.email || undefined,
+              isGuest: false,
+              rememberMe: true,
+              loggedInAt: new Date().toISOString(),
+            });
+            return;
+          }
           setPortalSession((prev) => {
             if (prev?.accountId === user.uid) return prev;
             return {
@@ -2985,9 +3000,26 @@ export default function App() {
 
     if (portalSession.role === 'merchant') {
       return (
+        <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4faf6] px-4 text-[#0f2e20]">
+          <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,81,50,0.08)]">
+            <p className="text-[15px] font-bold leading-relaxed text-[#0f5132]">
+              هذا التطبيق مخصص لحسابات الأفراد (المستهلكين) فقط. للدخول إلى حساب منشأتك، يرجى استخدام بوابة ضماني الذكي للمنشآت
+            </p>
+            <a href="https://smart-dhamani.github.io/smart-dhamani-merchant/" className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white hover:bg-[#146c43]">
+              بوابة ضماني الذكي للمنشآت
+            </a>
+            <button type="button" onClick={handleLogoutPortal} className="mt-2.5 flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[#f2d0d0] bg-[#fffafa] px-4 text-[14px] font-bold text-[#9c2a2a]">
+              تسجيل الخروج
+            </button>
+          </div>
+        </div>
+      );
+    }
+    if (false as boolean) {
+      return (
         <>
           <MerchantPortalView
-            session={portalSession}
+            session={portalSession as PortalSession}
             warranties={warranties}
             claims={claims}
             offers={offers}

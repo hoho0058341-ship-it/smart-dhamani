@@ -1,4 +1,4 @@
-import { Building2, LogOut, Store, User, X } from 'lucide-react';
+import { Building2, LogOut, User, X } from 'lucide-react';
 import type { PortalRole, PortalSession } from '../types/warranty';
 import { useLanguage } from '../i18n';
 
@@ -75,14 +75,6 @@ export function PortalAuthModal({
           >
             <User className="h-4 w-4" />
             <span>{isEn ? 'Individuals sign-in' : 'دخول الأفراد'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => onOpenFullAuth('merchant')}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-bold text-white hover:bg-[#0b3d26]"
-          >
-            <Store className="h-4 w-4" />
-            <span>{isEn ? 'Business sign-in' : 'دخول الشركات'}</span>
           </button>
           {currentSession && onLogout && (
             <button
