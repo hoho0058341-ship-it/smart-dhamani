@@ -5,11 +5,15 @@ import { CLAIM_STATUS_META } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 
 const MERCHANT_STATUS_LABEL: Record<MerchantClaimStatusKey, { ar: string; en: string }> = {
+  new: { ar: 'جديدة', en: 'New' },
+  inspecting: { ar: 'قيد الفحص', en: 'Under inspection' },
+  fixed_or_replaced: { ar: 'تم الإصلاح أو الاستبدال', en: 'Repaired or replaced' },
+  closed: { ar: 'مغلقة', en: 'Closed' },
+  // Legacy statuses already stored before the phase-3 workflow.
   under_review: { ar: 'قيد مراجعة التاجر', en: 'Under merchant review' },
   approved: { ar: 'قبلها التاجر', en: 'Approved by the merchant' },
   repairing: { ar: 'قيد الإصلاح لدى التاجر', en: 'Being repaired by the merchant' },
   rejected: { ar: 'رفضها التاجر', en: 'Rejected by the merchant' },
-  closed: { ar: 'أغلقها التاجر', en: 'Closed by the merchant' },
 };
 
 interface ClaimsViewProps {
@@ -165,7 +169,7 @@ export function ClaimsView({
                     <p className="mt-2 text-[13px] leading-relaxed text-[#0f2e20]">
                       {claim.issueDescription}
                     </p>
-                    {(claim.merchantStatus || claim.merchantReply) && (
+                    {(claim.merchantStatus || claim.merchantReply || claim.technicalReply) && (
                       <div className="mt-2 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12.5px] leading-relaxed text-[#0f5132]">
                         {claim.merchantStatus && (
                           <p className="font-bold">
@@ -173,12 +177,26 @@ export function ClaimsView({
                             {MERCHANT_STATUS_LABEL[claim.merchantStatus][isEn ? 'en' : 'ar']}
                           </p>
                         )}
-                        {claim.merchantReply && (
+                        {claim.technicalReply && (
+                          <p className="mt-0.5">
+                            <span className="font-bold">
+                              {isEn ? 'Technician reply: ' : 'الرد الفني: '}
+                            </span>
+                            {claim.technicalReply}
+                          </p>
+                        )}
+                        {claim.merchantReply && claim.merchantReply !== claim.technicalReply && (
                           <p className="mt-0.5">
                             <span className="font-bold">
                               {isEn ? 'Merchant reply: ' : 'رد التاجر: '}
                             </span>
                             {claim.merchantReply}
+                          </p>
+                        )}
+                        {claim.merchantUpdatedAt && (
+                          <p className="mt-0.5 text-[11px] text-[#5d786a]">
+                            {isEn ? 'Last merchant update: ' : 'آخر تحديث من التاجر: '}
+                            <span className="tabular-nums">{formatDate(claim.merchantUpdatedAt.slice(0, 10))}</span>
                           </p>
                         )}
                       </div>

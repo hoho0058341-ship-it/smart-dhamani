@@ -127,6 +127,8 @@ service cloud.firestore {
         && optString('contactPhone', 40)
         && optString('merchantId', 128)
         && optString('merchantReply', 2000)
+        && optString('technicalReply', 2000)
+        && optDateLike('merchantUpdatedAt')
         && optDateLike('createdAt')
         && optDateLike('updatedAt')
         && (!('type' in data())
@@ -134,8 +136,9 @@ service cloud.firestore {
         && (!('status' in data())
             || data().status in ['under_review', 'approved', 'rejected', 'completed'])
         && (!('merchantStatus' in data())
-            || data().merchantStatus in ['under_review', 'approved', 'repairing',
-                 'rejected', 'closed']);
+            || data().merchantStatus in ['new', 'inspecting',
+                 'fixed_or_replaced', 'closed', 'under_review', 'approved',
+                 'repairing', 'rejected']);
     }
 
     function validProfile() {
@@ -394,8 +397,10 @@ service cloud.firestore {
     }
 
     // ---------- التحقق العام للإعلانات ----------
-    // publicVerifications/{token}: حالة ومنتج وماركة وانتهاء وشارة
-    // ZATCA فقط — لا أسماء ولا جوالات ولا بريد ولا أرقام فواتير.
+    // publicVerifications/{token}: منشأة ومنتج وحالة وانتهاء فقط —
+    // لا أسماء ولا جوالات ولا بريد ولا أرقام فواتير ولا أسعار.
+    // (productType/brand/zatcaVerified مفاتيح قديمة ما تزال مقبولة
+    // حتى لا تنكسر روابط/عملاء ما قبل v88، والعميل الجديد لا يكتبها.)
     // القراءة بمستند واحد لمن يعرف الرمز العشوائي (get فقط، لا list)،
     // والإنشاء/الحذف لصاحبها المسجل فقط، ولا تعديل بعد النشر.
     match /publicVerifications/{token} {
@@ -403,13 +408,16 @@ service cloud.firestore {
       allow create: if signedIn()
         && data().ownerUid == request.auth.uid
         && data().size() <= 8
-        && data().keys().hasOnly(['ownerUid', 'status', 'productType',
-             'brand', 'expiryDate', 'zatcaVerified', 'createdAt'])
+        && data().keys().hasOnly(['ownerUid', 'store', 'product', 'status',
+             'expiryDate', 'createdAt', 'productType', 'brand',
+             'zatcaVerified'])
+        && optString('store', 300)
+        && optString('product', 300)
         && optString('status', 40)
         && optString('productType', 200)
         && optString('brand', 200)
         && optString('expiryDate', 32)
-        && data().zatcaVerified is bool
+        && (!('zatcaVerified' in data()) || data().zatcaVerified is bool)
         && optDateLike('createdAt');
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
     }
@@ -519,7 +527,7 @@ service cloud.firestore {
         && data().merchantId.size() >= 1
         && data().merchantId.size() <= 128
         && data().id == claimId
-        && data().status == 'under_review'
+        && data().status in ['new', 'under_review']
         && data().type in ['repair', 'replacement', 'refund']
         && data().size() <= 16
         && data().keys().hasOnly(['id', 'refNumber', 'consumerUid',
@@ -544,11 +552,85 @@ service cloud.firestore {
       allow update: if signedIn()
         && resource.data.merchantId == request.auth.uid
         && data().diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'merchantReply', 'updatedAt'])
-        && data().status in ['under_review', 'approved', 'repairing',
-             'rejected', 'closed']
+             .hasOnly(['status', 'merchantReply', 'technicalReply',
+                  'updatedAt'])
+        && data().status in ['new', 'inspecting', 'fixed_or_replaced',
+             'closed', 'under_review', 'approved', 'repairing',
+             'rejected']
         && optString('merchantReply', 2000)
+        && optString('technicalReply', 2000)
         && optDateLike('updatedAt');
+      allow delete: if signedIn()
+        && resource.data.consumerUid == request.auth.uid;
+    }
+
+    // ---------- أرشيف صيانة التاجر المشترك ----------
+    // maintenanceRecords/{id}: سجل صيانة يضيفه التاجر (maintenance_added)
+    // فيظهر في أرشيف المستهلك لحظياً. الإنشاء للتاجر فقط وبشرط إثبات
+    // العلاقة بالمستهلك: إما ضمان صادر منه قُبل فعلاً من هذا المستهلك
+    // (acceptedBy في مستنده الأصلي، والفاتورة/المنشأة مطابقة له)، أو
+    // مطالبة merchantClaims من هذا المستهلك موجهة لهذا التاجر وبنفس
+    // الفاتورة. لا يستطيع تاجر الكتابة لمستهلك لا علاقة له به، ولا
+    // تعديل السجل بعد إنشائه؛ الحذف للمستهلك صاحب الأرشيف فقط
+    // (حذف الحساب/البيانات)، والتاجر يقرأ سجلاته هو فقط.
+    function maintenanceWarranty(merchantUid, warrantyId) {
+      return get(/databases/$(database)/documents/users/$(merchantUid)/warranties/$(warrantyId)).data;
+    }
+    function maintenanceClaim(claimId) {
+      return get(/databases/$(database)/documents/merchantClaims/$(claimId)).data;
+    }
+    function maintenanceProof() {
+      return (
+        data().warrantyId is string
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/warranties/$(data().warrantyId))
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('issuedByMerchant', false) == true
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('consumerAcceptanceStatus', '') == 'accepted'
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('acceptedBy', '') == data().consumerUid
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('invoice', '') == data().invoice
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('store', '') == data().store
+      ) || (
+        'claimId' in data()
+        && data().claimId is string
+        && exists(/databases/$(database)/documents/merchantClaims/$(data().claimId))
+        && maintenanceClaim(data().claimId).merchantId == request.auth.uid
+        && maintenanceClaim(data().claimId).consumerUid == data().consumerUid
+        && maintenanceClaim(data().claimId).invoice == data().invoice
+      );
+    }
+    match /maintenanceRecords/{recordId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || resource.data.merchantId == request.auth.uid);
+      allow create: if signedIn()
+        && data().id == recordId
+        && data().merchantId == request.auth.uid
+        && data().consumerUid is string
+        && data().consumerUid.size() >= 1
+        && data().consumerUid.size() <= 128
+        && data().consumerUid != request.auth.uid
+        && data().action == 'maintenance_added'
+        && data().status in ['in_repair', 'repaired', 'replaced']
+        && data().size() <= 14
+        && data().keys().hasOnly(['id', 'action', 'merchantId',
+             'consumerUid', 'warrantyId', 'invoice', 'store', 'claimId',
+             'date', 'faultDescription', 'status', 'notes', 'createdAt'])
+        && data().keys().hasAll(['id', 'action', 'merchantId',
+             'consumerUid', 'warrantyId', 'invoice', 'store', 'date',
+             'faultDescription', 'status', 'createdAt'])
+        && optString('warrantyId', 200)
+        && optString('invoice', 200)
+        && optString('store', 300)
+        && optString('claimId', 200)
+        && optString('date', 32)
+        && optString('faultDescription', 1000)
+        && optString('notes', 2000)
+        && optDateLike('createdAt')
+        && maintenanceProof();
       allow delete: if signedIn()
         && resource.data.consumerUid == request.auth.uid;
     }

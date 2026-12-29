@@ -708,8 +708,18 @@ export function WarrantyDetailModal({
                           <span className={`rounded-full px-2 py-0.5 font-bold ${statusTone}`}>
                             {formatServiceStatus(rec.status)}
                           </span>
+                          {rec.source === 'merchant' && (
+                            <span className="rounded-full bg-[#0f5132] px-2 py-0.5 font-bold text-white">
+                              {lang === 'ar' ? 'من التاجر' : 'From merchant'}
+                              {rec.merchantName ? ` · ${rec.merchantName}` : ''}
+                            </span>
+                          )}
                         </div>
+                        {rec.notes && (
+                          <p className="mt-1 text-[12px] leading-relaxed text-[#3f5c4d]">{rec.notes}</p>
+                        )}
                       </div>
+                      {rec.source !== 'merchant' && (
                       <button
                         type="button"
                         onClick={() => onDeleteServiceRecord(warranty.id, rec.id)}
@@ -718,6 +728,7 @@ export function WarrantyDetailModal({
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                      )}
                     </div>
                   );
                 })}

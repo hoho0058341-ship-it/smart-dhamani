@@ -33,7 +33,7 @@ const STRING_CAPS: Record<string, number> = {
   claimedBy: 200, claimedByUid: 200,
   invoiceStatus: 40, pendingTransferCode: 100,
   merchantCity: 100, merchantAddress: 300, merchantVat: 32, merchantAddressLine: 300,
-  merchantId: 128, merchantReply: 2000, merchantStatus: 40,
+  merchantId: 128, merchantReply: 2000, technicalReply: 2000, merchantStatus: 40,
   issuedByName: 200, issuedByStaffId: 100, issuedByRole: 60,
   status: 40, acceptedBy: 128, claimToken: 100, claimChannel: 20,
   acceptedPhoneNormalized: 40,
@@ -58,7 +58,7 @@ const LIST_CAPS: Record<string, number> = {
 const ENUM_FIELDS: Record<string, string[]> = {
   type: ['repair', 'replacement', 'refund'],
   status: ['under_review', 'approved', 'rejected', 'completed'],
-  merchantStatus: ['under_review', 'approved', 'repairing', 'rejected', 'closed'],
+  merchantStatus: ['new', 'inspecting', 'fixed_or_replaced', 'closed', 'under_review', 'approved', 'repairing', 'rejected'],
 };
 
 /** Recursively strip undefined/null so Firestore never sees them nested. */

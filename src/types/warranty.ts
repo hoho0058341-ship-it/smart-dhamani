@@ -15,11 +15,16 @@ export type ClaimTypeKey = 'repair' | 'replacement' | 'refund';
 
 /** Merchant-side claim progress on the shared merchantClaims document. */
 export type MerchantClaimStatusKey =
+  // Phase-3 merchant workflow (canonical).
+  | 'new'
+  | 'inspecting'
+  | 'fixed_or_replaced'
+  | 'closed'
+  // Legacy values already stored on merchantClaims documents.
   | 'under_review'
   | 'approved'
   | 'repairing'
-  | 'rejected'
-  | 'closed';
+  | 'rejected';
 
 export type NavView =
   | 'dashboard'
@@ -166,6 +171,11 @@ export interface ServiceRecord {
   faultTag?: string;
   status: ServiceRecordStatus;
   notes?: string;
+  /** 'merchant' records come from the shared maintenanceRecords archive
+      and are read-only for the consumer. Absent = consumer's own entry. */
+  source?: 'consumer' | 'merchant';
+  merchantName?: string;
+  claimId?: string;
   createdAt: string;
 }
 
@@ -357,8 +367,12 @@ export interface Claim {
   merchantId?: string;
   /** Merchant's reply from the shared merchantClaims document. */
   merchantReply?: string;
+  /** Technician's reply (technicalReply) from the shared document. */
+  technicalReply?: string;
   /** Merchant-side progress mirrored from the shared document. */
   merchantStatus?: MerchantClaimStatusKey;
+  /** Last merchant-side update instant mirrored from the shared doc. */
+  merchantUpdatedAt?: string;
   createdAt: string; // YYYY-MM-DD
   updatedAt: string;
 }

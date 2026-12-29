@@ -105,7 +105,9 @@ import {
   fetchMyOfferRedemptions,
   publishMerchantClaim,
   subscribeMerchantClaimsForConsumer,
+  subscribeMaintenanceRecordsForConsumer,
   deleteMerchantClaim,
+  type SharedMaintenanceEntry,
 } from './services/cloudSync';
 import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
@@ -116,6 +118,8 @@ import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState 
 import { SyncNowCard } from './components/SyncNowCard';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { PublicVerifyView } from './components/PublicVerifyView';
+import { OfflineBanner } from './components/OfflineBanner';
+import { withMerchantMaintenance } from './utils/maintenanceRecord';
 import { appendAudit, applyLockedEdit, hideWarrantyFromConsumer, isArchiveOnly, isHiddenFromConsumer, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
@@ -423,6 +427,9 @@ export default function App() {
     initialId: string | null;
   }>({ open: false, initialId: null });
   const [lastMerchantSession, setLastMerchantSession] = useState<PortalSession | null>(null);
+  // Merchant maintenance archive (maintenanceRecords + entries embedded
+  // on merchantClaims): read-only live mirror for display, never uploaded.
+  const [merchantMaintenance, setMerchantMaintenance] = useState<SharedMaintenanceEntry[]>([]);
   const [showRejectedWarranties, setShowRejectedWarranties] = useState(false);
 
   // Print sheet
@@ -762,13 +769,43 @@ export default function App() {
     // accountId may come from local storage before Firebase auth is
     // restored; (re)subscribe whenever the live auth user matches it.
     let unsubscribeClaims: (() => void) | undefined;
+    let unsubscribeMaintenance: (() => void) | undefined;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       unsubscribeClaims?.();
       unsubscribeClaims = undefined;
+      unsubscribeMaintenance?.();
+      unsubscribeMaintenance = undefined;
       if (!user || user.uid !== uid) return;
+      try {
+        unsubscribeMaintenance = subscribeMaintenanceRecordsForConsumer(uid, (entries) => {
+          setMerchantMaintenance((prev) => {
+            const embedded = prev.filter((e) => e.id.startsWith('embedded:'));
+            const next = [...entries, ...embedded];
+            return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+          });
+        });
+      } catch {
+        /* rules not published yet: local archive still shows */
+      }
       try {
         unsubscribeClaims = subscribeMerchantClaimsForConsumer(uid, (updates) => {
           if (updates.length === 0) return;
+          const embedded: SharedMaintenanceEntry[] = updates.flatMap((u) =>
+            (u.maintenanceRecords ?? []).map((record) => ({
+              id: `embedded:${record.id}`,
+              warrantyId: u.warrantyId,
+              merchantId: u.merchantId,
+              claimId: u.id,
+              record,
+            }))
+          );
+          if (embedded.length > 0) {
+            setMerchantMaintenance((prev) => {
+              const shared = prev.filter((e) => !e.id.startsWith('embedded:'));
+              const next = [...shared, ...embedded];
+              return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+            });
+          }
           const byId = new Map(updates.map((u) => [u.id, u]));
           setClaims((prev) => {
             let changed = false;
@@ -780,16 +817,23 @@ export default function App() {
                 update.merchantReply !== undefined
                   ? update.merchantReply
                   : claim.merchantReply;
+              const technicalReply =
+                update.technicalReply !== undefined
+                  ? update.technicalReply
+                  : claim.technicalReply;
+              const merchantUpdatedAt = update.updatedAt ?? claim.merchantUpdatedAt;
               const merchantId = claim.merchantId ?? update.merchantId;
               if (
                 merchantStatus === claim.merchantStatus &&
                 merchantReply === claim.merchantReply &&
+                technicalReply === claim.technicalReply &&
+                merchantUpdatedAt === claim.merchantUpdatedAt &&
                 merchantId === claim.merchantId
               ) {
                 return claim;
               }
               changed = true;
-              return { ...claim, merchantStatus, merchantReply, merchantId };
+              return { ...claim, merchantStatus, merchantReply, technicalReply, merchantUpdatedAt, merchantId };
             });
             return changed ? next : prev;
           });
@@ -801,6 +845,7 @@ export default function App() {
     return () => {
       unsubscribeAuth();
       unsubscribeClaims?.();
+      unsubscribeMaintenance?.();
     };
   }, [portalSession?.accountId]);
 
@@ -2391,10 +2436,11 @@ export default function App() {
     if (!uid) { showToast(isEn ? 'Sign in first.' : 'سجّل دخولك أولاً.', 'error'); return; }
     try {
       const token = await publishPublicVerification(uid, {
+        store: warranty.store,
+        product: warranty.product,
         status: status.label,
-        productType: warranty.category || warranty.product,
-        brand: warranty.brand,
         expiryDate: status.endDateIso,
+        brand: warranty.brand,
         zatcaVerified: warranty.verifiedStore === true || warranty.verificationStatus === 'verified',
       });
       const url = `${getSiteBaseUrl()}?verify=${token}`;
@@ -3330,7 +3376,7 @@ export default function App() {
       {/* Modals */}
       {selectedItem && (
       <WarrantyDetailModal
-        warranty={selectedItem?.warranty ?? null}
+        warranty={selectedItem ? withMerchantMaintenance(selectedItem.warranty, merchantMaintenance, claims) : null}
         status={selectedItem?.status ?? null}
         onClose={() => setSelectedWarrantyId(null)}
         onEdit={handleEditWarranty}
@@ -3518,6 +3564,13 @@ export default function App() {
 
   return (
     <>
+      <OfflineBanner
+        isEn={isEn}
+        localOnlyCount={localOnlyCount}
+        canSync={Boolean(portalSession?.accountId)}
+        syncing={syncState.phase === 'syncing'}
+        onSyncNow={() => void handleSyncNow()}
+      />
       <SplashScreen />
       <Suspense fallback={<ViewLoading />}>{renderAppContent()}</Suspense>
       {toast && (

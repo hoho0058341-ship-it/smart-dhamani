@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildMerchantClaimDoc,
+  normalizeMerchantClaimStatus,
   toMerchantClaimUpdate,
   MERCHANT_CLAIM_CREATE_KEYS,
 } from './merchantClaim';
@@ -34,7 +35,9 @@ test('shared merchant claim doc matches firestore.rules create keys exactly', ()
   assert.equal(doc.consumerUid, 'uid-consumer');
   assert.equal(doc.merchantId, 'uid-merchant');
   // Merchant-side progress always starts fresh, local status/reply stay local.
-  assert.equal(doc.status, 'under_review');
+  assert.equal(doc.status, 'new');
+  // Legacy start for the previously published rules.
+  assert.equal(buildMerchantClaimDoc(claim, 'uid-consumer', 'under_review').status, 'under_review');
   assert.equal(doc.merchantReply, undefined);
   assert.equal(doc.merchantStatus, undefined);
 });
@@ -60,13 +63,54 @@ test('merchant update keeps only a valid status and a bounded reply', () => {
     {
       id: 'c-1',
       merchantId: 'uid-merchant',
+      warrantyId: undefined,
       merchantStatus: 'repairing',
       merchantReply: 'جارٍ الإصلاح',
+      technicalReply: undefined,
       updatedAt: '2026-12-30',
+      maintenanceRecords: undefined,
     }
   );
   assert.equal(
-    toMerchantClaimUpdate('c-1', { status: 'completed' }).merchantStatus,
+    toMerchantClaimUpdate('c-1', { status: 'bogus' }).merchantStatus,
     undefined
   );
+});
+
+test('phase-3 statuses and technical reply mirror live, legacy kept', () => {
+  for (const [raw, want] of [
+    ['new', 'new'], ['inspecting', 'inspecting'],
+    ['fixed_or_replaced', 'fixed_or_replaced'], ['closed', 'closed'],
+    ['under_review', 'under_review'], ['repairing', 'repairing'],
+    ['قيد الفحص', 'inspecting'], ['تم الإصلاح أو الاستبدال', 'fixed_or_replaced'],
+  ] as const) {
+    assert.equal(normalizeMerchantClaimStatus(raw), want);
+  }
+  const update = toMerchantClaimUpdate('c-1', {
+    status: 'inspecting',
+    technicalReply: 'جارٍ فحص الضاغط',
+    merchantReply: 'استلمنا الجهاز',
+    updatedAt: '2026-12-30T10:00:00.000Z',
+  });
+  assert.equal(update.merchantStatus, 'inspecting');
+  assert.equal(update.technicalReply, 'جارٍ فحص الضاغط');
+  assert.equal(update.merchantReply, 'استلمنا الجهاز');
+  // Cleared technical reply propagates; alias field is accepted.
+  assert.equal(toMerchantClaimUpdate('c-1', { technicalReply: '' }).technicalReply, '');
+  assert.equal(toMerchantClaimUpdate('c-1', { techReply: 'رد' }).technicalReply, 'رد');
+});
+
+test('embedded maintenance entries are sanitised as merchant records', () => {
+  const update = toMerchantClaimUpdate('c-1', {
+    status: 'fixed_or_replaced',
+    maintenanceRecords: [
+      { id: 'm-1', date: '2026-12-30', faultDescription: 'تبديل الضاغط', status: 'replaced', notes: 'تم' },
+      { faultDescription: '   ' },
+      'junk',
+    ],
+  });
+  assert.equal(update.maintenanceRecords?.length, 1);
+  assert.equal(update.maintenanceRecords?.[0].source, 'merchant');
+  assert.equal(update.maintenanceRecords?.[0].claimId, 'c-1');
+  assert.equal(update.maintenanceRecords?.[0].status, 'replaced');
 });

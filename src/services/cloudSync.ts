@@ -40,6 +40,17 @@ import {
   toMerchantClaimUpdate,
   type MerchantClaimUpdate,
 } from '../utils/merchantClaim';
+import {
+  toSharedMaintenanceEntry,
+  type SharedMaintenanceEntry,
+} from '../utils/maintenanceRecord';
+import {
+  buildPublicVerificationDoc,
+  toPublicVerification,
+  type PublicVerificationData,
+} from '../utils/publicVerification';
+
+export type { SharedMaintenanceEntry };
 
 export type { MerchantClaimUpdate };
 import { normalizePhone } from '../utils/acceptPhone';
@@ -714,37 +725,43 @@ export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{c
 
 /* ---------- Public verification (ads) + account deletion (PDPL) ---------- */
 
-export interface PublicVerification {
-  status: string;
-  productType: string;
-  brand: string;
-  expiryDate: string;
-  zatcaVerified: boolean;
-}
+export type PublicVerification = PublicVerificationData;
 
 /**
- * Publish a SAFE public verification doc: status, product type, brand,
- * expiry and the ZATCA badge only — never names, phones, emails, invoice
- * numbers or prices. Readable by anyone who has the unguessable token
- * link (rules: get only, no list). Owner keeps a pointer under their
- * account so account deletion can remove it.
+ * Publish a SAFE public verification doc: establishment, product,
+ * status and expiry ONLY — never names, phones, emails, invoice
+ * numbers, serials or prices. Readable by anyone who has the
+ * unguessable token link (rules: get only, no list). Owner keeps a
+ * pointer under their account so account deletion can remove it.
+ * While the previously published rules are still live (they only allow
+ * the legacy productType/brand/zatcaVerified shape), publishing falls
+ * back to that shape with the product name in productType, so the
+ * link keeps working and the page still shows only the four fields.
  */
 export async function publishPublicVerification(
   uid: string,
-  data: PublicVerification
+  data: PublicVerification & { brand?: string; zatcaVerified?: boolean }
 ): Promise<string> {
   assertOwner(uid);
   const bytes = crypto.getRandomValues(new Uint8Array(18));
   const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  await setDoc(doc(db, 'publicVerifications', token), {
-    ownerUid: uid,
-    status: data.status.slice(0, 40),
-    productType: data.productType.slice(0, 200),
-    brand: data.brand.slice(0, 200),
-    expiryDate: data.expiryDate.slice(0, 32),
-    zatcaVerified: data.zatcaVerified === true,
-    createdAt: serverTimestamp(),
-  });
+  try {
+    await setDoc(doc(db, 'publicVerifications', token), {
+      ...buildPublicVerificationDoc(uid, data),
+      createdAt: serverTimestamp(),
+    });
+  } catch (error) {
+    if (!((error as { code?: string })?.code ?? '').includes('permission-denied')) throw error;
+    await setDoc(doc(db, 'publicVerifications', token), {
+      ownerUid: uid,
+      status: data.status.slice(0, 40),
+      productType: data.product.slice(0, 200),
+      brand: (data.brand ?? '').slice(0, 200),
+      expiryDate: data.expiryDate.slice(0, 32),
+      zatcaVerified: data.zatcaVerified === true,
+      createdAt: serverTimestamp(),
+    });
+  }
   await setDoc(doc(db, 'users', uid, 'publicVerifications', token), {
     createdAt: serverTimestamp(),
   });
@@ -757,14 +774,7 @@ export async function fetchPublicVerification(
   if (!/^[a-f0-9]{24,64}$/i.test(token)) return null;
   const snap = await getDoc(doc(db, 'publicVerifications', token));
   if (!snap.exists()) return null;
-  const d = snap.data();
-  return {
-    status: typeof d.status === 'string' ? d.status : '',
-    productType: typeof d.productType === 'string' ? d.productType : '',
-    brand: typeof d.brand === 'string' ? d.brand : '',
-    expiryDate: typeof d.expiryDate === 'string' ? d.expiryDate : '',
-    zatcaVerified: d.zatcaVerified === true,
-  };
+  return toPublicVerification(snap.data() as Record<string, unknown>);
 }
 
 /**
@@ -803,6 +813,17 @@ export async function deleteMyCloudData(uid: string): Promise<void> {
       await deleteDoc(d.ref).catch(() => undefined);
     }
   } catch { /* best-effort, like the profile delete below */ }
+  // Merchant maintenance archive entries addressed to this consumer
+  // carry fault notes about them: account deletion removes them too
+  // (rules allow the consumer owner to delete, never the merchant).
+  try {
+    const maintenance = await getDocs(
+      query(collection(db, 'maintenanceRecords'), where('consumerUid', '==', uid))
+    );
+    for (const d of maintenance.docs) {
+      await deleteDoc(d.ref).catch(() => undefined);
+    }
+  } catch { /* collection may not be published in rules yet */ }
   await deleteDoc(doc(db, 'users', uid)).catch(() => undefined);
 }
 
@@ -992,7 +1013,20 @@ export async function publishMerchantClaim(
 ): Promise<void> {
   assertOwner(consumerUid);
   if (!claim.merchantId) throw codedError('merchant-claim/no-merchant');
-  await setDoc(doc(db, 'merchantClaims', claim.id), buildMerchantClaimDoc(claim, consumerUid));
+  try {
+    await setDoc(doc(db, 'merchantClaims', claim.id), buildMerchantClaimDoc(claim, consumerUid));
+  } catch (error) {
+    // Previously published rules only allow status 'under_review' on
+    // create; retry with that legacy start so the claim still reaches
+    // the merchant before the v88 rules are published. If the doc
+    // already exists both writes are merchant-only updates and the
+    // second refusal surfaces unchanged.
+    if (!((error as { code?: string })?.code ?? '').includes('permission-denied')) throw error;
+    await setDoc(
+      doc(db, 'merchantClaims', claim.id),
+      buildMerchantClaimDoc(claim, consumerUid, 'under_review')
+    );
+  }
 }
 
 /**
@@ -1026,4 +1060,31 @@ export async function deleteMerchantClaim(id: string): Promise<void> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw codedError('auth/no-session');
   await deleteDoc(doc(db, 'merchantClaims', id));
+}
+
+/**
+ * Live merchant maintenance archive for this consumer
+ * (maintenanceRecords where consumerUid == uid, exactly what the
+ * rules allow listing). Read-only mirror: subscribing uploads
+ * nothing, so the manual-press sync rule is untouched. A refused or
+ * offline listener delivers nothing; the local archive still shows.
+ */
+export function subscribeMaintenanceRecordsForConsumer(
+  uid: string,
+  cb: (entries: SharedMaintenanceEntry[]) => void
+): () => void {
+  assertOwner(uid);
+  return onSnapshot(
+    query(collection(db, 'maintenanceRecords'), where('consumerUid', '==', uid)),
+    (snap) => {
+      cb(
+        snap.docs
+          .map((d) => toSharedMaintenanceEntry(d.id, d.data() as Record<string, unknown>))
+          .filter((e): e is SharedMaintenanceEntry => e !== null)
+      );
+    },
+    () => {
+      /* rules not published yet / offline: keep local archive state */
+    }
+  );
 }

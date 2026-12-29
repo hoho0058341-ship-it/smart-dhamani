@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { BadgeCheck, ShieldCheck, ShieldX } from 'lucide-react';
+import { ShieldCheck, ShieldX } from 'lucide-react';
 import { fetchPublicVerification, type PublicVerification } from '../services/cloudSync';
 
 /**
- * Public warranty verification for ads (e.g. Haraj): shows ONLY status,
- * product type, brand, expiry date and the ZATCA badge. No seller or
- * buyer personal data exists in the published document at all.
+ * Public warranty verification: shows ONLY establishment, product,
+ * warranty status and expiry date. No personal or invoice data exists
+ * in the published document at all.
  */
 export function PublicVerifyView({ token }: { token: string }) {
   const [data, setData] = useState<PublicVerification | null>(null);
@@ -29,6 +29,15 @@ export function PublicVerifyView({ token }: { token: string }) {
     };
   }, [token]);
 
+  const rows = data
+    ? [
+        { label: 'المنشأة', value: data.store },
+        { label: 'المنتج', value: data.product },
+        { label: 'حالة الضمان', value: data.status },
+        { label: 'تاريخ الانتهاء', value: data.expiryDate },
+      ]
+    : [];
+
   return (
     <main dir="rtl" className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center bg-[#f4faf6] p-5">
       <div className="w-full rounded-3xl border border-[#dcebe2] bg-white p-6 text-center shadow-sm">
@@ -43,32 +52,16 @@ export function PublicVerifyView({ token }: { token: string }) {
         )}
         {state === 'ok' && data && (
           <dl className="mt-5 space-y-3 text-start text-[14px]">
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
-              <dt className="font-bold text-[#5d786a]">حالة الضمان</dt>
-              <dd className="font-extrabold text-[#0f5132]">{data.status || '—'}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
-              <dt className="font-bold text-[#5d786a]">نوع المنتج</dt>
-              <dd className="font-extrabold text-[#0f5132]">{data.productType || '—'}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
-              <dt className="font-bold text-[#5d786a]">الماركة</dt>
-              <dd className="font-extrabold text-[#0f5132]">{data.brand || '—'}</dd>
-            </div>
-            <div className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
-              <dt className="font-bold text-[#5d786a]">تاريخ الانتهاء</dt>
-              <dd className="font-extrabold tabular-nums text-[#0f5132]">{data.expiryDate || '—'}</dd>
-            </div>
-            {data.zatcaVerified && (
-              <p className="flex items-center justify-center gap-1.5 rounded-xl bg-[#e8f5ee] px-4 py-3 text-[13px] font-extrabold text-[#0f5132]">
-                <BadgeCheck className="h-4 w-4 text-[#198754]" />
-                فاتورة موثقة برمز ZATCA
-              </p>
-            )}
+            {rows.map((row) => (
+              <div key={row.label} className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
+                <dt className="shrink-0 font-bold text-[#5d786a]">{row.label}</dt>
+                <dd className="min-w-0 break-words text-end font-extrabold tabular-nums text-[#0f5132]">{row.value || '—'}</dd>
+              </div>
+            ))}
           </dl>
         )}
         <p className="mt-5 text-[11.5px] leading-relaxed text-[#5d786a]">
-          تعرض هذه الصفحة حالة الضمان حسب بيانات صاحب الضمان فقط، دون أي بيانات شخصية للبائع أو المشتري، وليست شهادة رسمية من زاتكا أو وزارة التجارة.
+          تعرض هذه الصفحة المنشأة والمنتج وحالة الضمان وتاريخ انتهائه فقط، دون أي بيانات شخصية أو أرقام فواتير، وليست شهادة رسمية من زاتكا أو وزارة التجارة.
         </p>
       </div>
     </main>
