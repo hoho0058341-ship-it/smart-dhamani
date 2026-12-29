@@ -16,6 +16,8 @@ import {
   ScanLine,
   ShieldAlert,
   ShieldCheck,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import type {
   MinistryReportContext,
@@ -49,6 +51,16 @@ import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
 import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
+import { QuickChips } from './QuickChips';
+import { CustomerQRScannerModal } from './CustomerQRScannerModal';
+import {
+  applyOptionalDefaults,
+  isSameInvoiceDuplicate,
+  OPTIONAL_PLACEHOLDER_AR,
+  OPTIONAL_PLACEHOLDER_EN,
+  UNSPECIFIED_AR,
+  UNSPECIFIED_EN,
+} from '../utils/quickChips';
 
 type ScanMode = 'barcode' | 'invoice' | 'manual';
 
@@ -109,6 +121,7 @@ interface ScanInvoiceViewProps {
   existingWarranties: Warranty[];
   onConfirmSave: (payload: {
     draft: ExtractedWarrantyDraft;
+    extraDrafts?: ExtractedWarrantyDraft[];
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
   }) => void;
@@ -159,6 +172,12 @@ export function ScanInvoiceView({
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
+  // Extra products on the same invoice: each becomes its own warranty card
+  // with its own serial, linked to the same store/invoice, transferable alone.
+  const [extraProducts, setExtraProducts] = useState<
+    Array<{ product: string; brand: string; serialNumber: string; partNumber: string }>
+  >([]);
+  const [serialScanTarget, setSerialScanTarget] = useState<'main' | number | null>(null);
   const [cropImage, setCropImage] = useState<{
     dataUrl: string;
     receipt: ReceiptAttachment;
@@ -173,6 +192,9 @@ export function ScanInvoiceView({
   const streamRef = useRef<MediaStream | null>(null);
   const previewRef = useRef<HTMLElement | null>(null);
   const productInputRef = useRef<HTMLInputElement | null>(null);
+  const brandInputRef = useRef<HTMLInputElement | null>(null);
+  const extraProductRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const extraBrandRefs = useRef<Array<HTMLInputElement | null>>([]);
   const monthsInputRef = useRef<HTMLInputElement | null>(null);
   const [ocrState, setOcrState] = useState<'idle' | 'preparing' | 'reading' | 'done' | 'empty' | 'failed'>('idle');
   const [ocrFilledCount, setOcrFilledCount] = useState(0);
@@ -198,12 +220,15 @@ export function ScanInvoiceView({
 
   const duplicateInvoiceMatch = useMemo(() => {
     if (!draft) return undefined;
-    return findDuplicateInvoice(existingWarranties, {
+    const match = findDuplicateInvoice(existingWarranties, {
       vatNumber: draft.vatNumber,
       store: draft.store,
       invoice: draft.invoice,
       purchase: draft.purchase,
     });
+    // Same invoice with a different product/serial is another item on the
+    // invoice, not a duplicate.
+    return match && isSameInvoiceDuplicate(match, draft) ? match : undefined;
   }, [draft, existingWarranties]);
 
   const duplicateSerialMatch = useMemo(() => {
@@ -319,6 +344,7 @@ export function ScanInvoiceView({
 
       {
         setDraft(nextDraft);
+        setExtraProducts([]);
         setScanningStatus('detected');
         setValidationError(null);
 
@@ -696,25 +722,16 @@ export function ScanInvoiceView({
 
   const handleConfirm = () => {
     if (!draft) return;
-    if (!draft.product.trim() || !draft.store.trim()) {
-      setValidationError(
-        lang === 'ar'
-          ? 'يرجى التأكد من تعبئة اسم المنتج واسم المتجر قبل الحفظ.'
-          : 'Please fill in product name and store name before saving.'
-      );
-      return;
-    }
-    const months = Number(draft.months);
-    if (!(draft.warrantyDays && draft.warrantyDays > 0) && (!Number.isInteger(months) || months < 1)) {
-      setValidationError(
-        lang === 'ar'
-          ? 'يرجى إدخال مدة ضمان صحيحة بالأشهر.'
-          : 'Please enter a valid warranty duration in months.'
-      );
-      return;
-    }
-
-    if (duplicateSerialMatch) {
+    // Every non-extracted field is optional: empty fields never block
+    // saving and never raise an error; organized defaults apply instead.
+    const allSerials = [draft.serialNumber, ...extraProducts.map((x) => x.serialNumber)]
+      .map((v) => v.trim().toLowerCase())
+      .filter(Boolean);
+    const serialDup =
+      duplicateSerialMatch ||
+      extraProducts.some((x) => x.serialNumber.trim() && findDuplicateSerial(existingWarranties, x.serialNumber)) ||
+      new Set(allSerials).size !== allSerials.length;
+    if (serialDup) {
       setValidationError(t.antiFraud.duplicateSerialAlert);
       onLogSecurityAlert({
         kind: 'duplicate_serial',
@@ -725,7 +742,6 @@ export function ScanInvoiceView({
       });
       return;
     }
-
     if (duplicateInvoiceMatch) {
       setValidationError(t.antiFraud.duplicateInvoiceAlert);
       onLogSecurityAlert({
@@ -748,15 +764,44 @@ export function ScanInvoiceView({
       hasDigitalSignature: draft.zatcaSignaturePresent,
     }, lang);
 
+    const buildFinalDraft = (
+      base: ExtractedWarrantyDraft
+    ): ExtractedWarrantyDraft => {
+      const { fields, usedDefault } = applyOptionalDefaults(base, lang === 'ar' ? 'ar' : 'en');
+      const months =
+        fields.warrantyDays && fields.warrantyDays > 0
+          ? fields.months
+          : Number.isInteger(Number(fields.months)) && Number(fields.months) >= 1
+            ? fields.months
+            : '12';
+      return {
+        ...fields,
+        store: fields.store.trim() || (lang === 'ar' ? UNSPECIFIED_AR : UNSPECIFIED_EN),
+        months,
+        // Defaults are not extracted data: never present them as verified
+        // or locked; the record stays editable until completed later.
+        verifiedStore:
+          !usedDefault && base.source === 'zatca_qr' && finalVerification.status === 'verified',
+        verificationStatus: usedDefault ? undefined : finalVerification.status,
+        verificationIssues: usedDefault ? undefined : finalVerification.issues,
+      };
+    };
+
     stopMediaStream(streamRef.current);
     streamRef.current = null;
     onConfirmSave({
-      draft: {
-        ...draft,
-        verifiedStore: draft.source === 'zatca_qr' && finalVerification.status === 'verified',
-        verificationStatus: finalVerification.status,
-        verificationIssues: finalVerification.issues,
-      },
+      draft: buildFinalDraft(draft),
+      extraDrafts: extraProducts.map((x) =>
+        buildFinalDraft({
+          ...draft,
+          product: x.product,
+          brand: x.brand,
+          serialNumber: x.serialNumber,
+          partNumber: x.partNumber,
+          price: '',
+          vatAmount: '',
+        })
+      ),
       returnReminderEnabled,
       receipt,
     });
@@ -1288,7 +1333,7 @@ export function ScanInvoiceView({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                {t.scanner.storeField} *
+                {t.scanner.storeField}
               </label>
               <input
                 type="text"
@@ -1301,16 +1346,17 @@ export function ScanInvoiceView({
 
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                {t.scanner.productField} *
+                {t.scanner.productField}
               </label>
               <input
                 ref={productInputRef}
                 type="text"
                 value={draft.product}
-                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, product: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
+              <QuickChips storeName={draft.store} field="product" value={draft.product} isEn={lang === 'en'} inputRef={productInputRef} onPick={(v) => setDraft({ ...draft, product: v })} />
             </div>
 
             <div>
@@ -1318,12 +1364,14 @@ export function ScanInvoiceView({
                 {t.scanner.brandField}
               </label>
               <input
+                ref={brandInputRef}
                 type="text"
                 value={draft.brand}
-                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
+              <QuickChips storeName={draft.store} field="brand" value={draft.brand} isEn={lang === 'en'} inputRef={brandInputRef} onPick={(v) => setDraft({ ...draft, brand: v })} />
             </div>
 
             <div>
@@ -1348,7 +1396,7 @@ export function ScanInvoiceView({
                 type="text"
                 dir="ltr"
                 value={draft.invoice}
-                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1358,35 +1406,40 @@ export function ScanInvoiceView({
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
                 {t.scanner.serialField}
               </label>
+              <div className="flex gap-2">
               <input
                 type="text"
                 dir="ltr"
                 value={draft.serialNumber}
                 onChange={(e) => setDraft({ ...draft, serialNumber: e.target.value })}
-                placeholder="SN / IMEI"
-                className={`min-h-[44px] w-full rounded-xl border bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:bg-white ${
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
+                className={`min-h-[44px] w-full min-w-0 flex-1 rounded-xl border bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:bg-white ${
                   duplicateSerialMatch ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'
                 }`}
               />
+              <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget('main')} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132] hover:bg-[#d8efe1]">
+                <ScanLine className="h-5 w-5" />
+              </button>
+              </div>
             </div>
 
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                {lang === 'ar' ? 'رقم القطعة / الصنف (Part Number) (اختياري)' : 'Part Number (optional)'}
+                {lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}
               </label>
               <input
                 type="text"
                 dir="ltr"
                 value={draft.partNumber}
                 onChange={(e) => setDraft({ ...draft, partNumber: e.target.value })}
-                placeholder="18843-10062HY"
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
 
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
-                {lang === 'ar' ? 'رقم تواصل المتجر (اختياري)' : 'Store contact number (optional)'}
+                {lang === 'ar' ? 'رقم تواصل المتجر' : 'Store contact number'}
               </label>
               <input
                 type="tel"
@@ -1394,7 +1447,7 @@ export function ScanInvoiceView({
                 inputMode="tel"
                 value={draft.storePhone}
                 onChange={(e) => setDraft({ ...draft, storePhone: e.target.value })}
-                placeholder="+9665XXXXXXXX"
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
             </div>
@@ -1461,7 +1514,7 @@ export function ScanInvoiceView({
                 min={1}
                 max={240}
                 value={draft.months}
-                placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
+                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, months: e.target.value, warrantyDays: undefined })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
               />
@@ -1536,6 +1589,53 @@ export function ScanInvoiceView({
             </div>
           </div>
 
+          {extraProducts.map((extra, idx) => (
+            <div key={idx} className="mt-4 rounded-2xl border border-[#cfe6d8] bg-[#f7fbf8] p-4">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h4 className="text-[14px] font-extrabold text-[#0f5132]">
+                  {lang === 'ar' ? `منتج إضافي ${idx + 2} — نفس الفاتورة` : `Extra product ${idx + 2} — same invoice`}
+                </h4>
+                <button type="button" onClick={() => setExtraProducts(extraProducts.filter((_, i) => i !== idx))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]">
+                  <Trash2 className="h-4 w-4" />
+                  <span>{lang === 'ar' ? 'حذف' : 'Remove'}</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.productField}</label>
+                  <input ref={(el) => { extraProductRefs.current[idx] = el; }} type="text" value={extra.product} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#198754]" />
+                  <QuickChips storeName={draft.store} field="product" value={extra.product} isEn={lang === 'en'} inputRef={{ current: extraProductRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: v } : x))} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.brandField}</label>
+                  <input ref={(el) => { extraBrandRefs.current[idx] = el; }} type="text" value={extra.brand} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#198754]" />
+                  <QuickChips storeName={draft.store} field="brand" value={extra.brand} isEn={lang === 'en'} inputRef={{ current: extraBrandRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: v } : x))} />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.serialField}</label>
+                  <div className="flex gap-2">
+                    <input type="text" dir="ltr" value={extra.serialNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, serialNumber: e.target.value } : x))} className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754]" />
+                    <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget(idx)} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132] hover:bg-[#d8efe1]">
+                      <ScanLine className="h-5 w-5" />
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}</label>
+                  <input type="text" dir="ltr" value={extra.partNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, partNumber: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754]" />
+                </div>
+              </div>
+              <p className="mt-2 text-[11.5px] leading-relaxed text-[#5d786a]">
+                {lang === 'ar' ? 'يُحفظ كبطاقة ضمان مستقلة برقمه التسلسلي، مرتبطة بنفس المتجر ورقم الفاتورة، ويمكن نقل ضمانه وحده عند بيعه.' : 'Saved as its own warranty card with its own serial, linked to the same store and invoice, transferable on its own when sold.'}
+              </p>
+            </div>
+          ))}
+
+          <button type="button" onClick={() => setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }])} className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#198754]/60 bg-[#f7fbf8] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]">
+            <Plus className="h-5 w-5" />
+            <span>{lang === 'ar' ? '+ إضافة منتج آخر لنفس الفاتورة' : '+ Add another product to this invoice'}</span>
+          </button>
+
           <label className="mt-4 flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-2.5">
             <span className="text-[13px] font-semibold text-[#0f5132]">
               {t.scanner.returnReminder}
@@ -1585,6 +1685,24 @@ export function ScanInvoiceView({
           </button>
         </section>
       )}
+
+      <CustomerQRScannerModal
+        isOpen={serialScanTarget !== null}
+        onDetected={() => undefined}
+        onRawValue={(value) => {
+          if (serialScanTarget === 'main') {
+            setDraft((prev) => (prev ? { ...prev, serialNumber: value } : prev));
+          } else if (typeof serialScanTarget === 'number') {
+            const idx = serialScanTarget;
+            setExtraProducts((prev) => prev.map((x, i) => (i === idx ? { ...x, serialNumber: value } : x)));
+          }
+          onNotify(lang === 'ar' ? 'تمت قراءة الرقم التسلسلي بنجاح' : 'Serial number read successfully');
+        }}
+        onClose={() => setSerialScanTarget(null)}
+        title={lang === 'ar' ? 'مسح باركود الرقم التسلسلي / IMEI' : 'Scan serial / IMEI barcode'}
+        subtitle={lang === 'ar' ? 'وجّه الكاميرا لباركود الجهاز أو الكرتون (Code 128 / Code 39 / QR / EAN)' : 'Point the camera at the device or box barcode (Code 128 / Code 39 / QR / EAN)'}
+      />
+
     </div>
   );
 }

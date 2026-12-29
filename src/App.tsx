@@ -121,6 +121,7 @@ import {
   type ExtractedWarrantyDraft,
 } from './utils/zatcaDecoder';
 import { useLanguage } from './i18n';
+import { isSameInvoiceDuplicate, isUnspecifiedValue } from './utils/quickChips';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardView } from './components/DashboardView';
@@ -1585,35 +1586,45 @@ export default function App() {
 
   const handleConfirmScannedWarranty = (payload: {
     draft: ExtractedWarrantyDraft;
+    extraDrafts?: ExtractedWarrantyDraft[];
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
   }) => {
-    const dupSerial = findDuplicateSerial(warranties, payload.draft.serialNumber);
+    // One invoice may carry several products: each draft becomes its own
+    // warranty card (own serial, same store/invoice), transferable alone.
+    const drafts = [payload.draft, ...(payload.extraDrafts ?? [])];
+    const added: Warranty[] = [];
+    for (const draft of drafts) {
+    const dupSerial = findDuplicateSerial([...warranties, ...added], draft.serialNumber);
     if (dupSerial) {
       handleLogSecurityAlert({
         kind: 'duplicate_serial',
-        store: payload.draft.store,
-        invoice: payload.draft.invoice,
-        vatNumber: payload.draft.vatNumber,
-        serialNumber: payload.draft.serialNumber,
+        store: draft.store,
+        invoice: draft.invoice,
+        vatNumber: draft.vatNumber,
+        serialNumber: draft.serialNumber,
         message: t.antiFraud.duplicateSerialAlert,
       });
       showToast(t.antiFraud.duplicateSerialAlert, 'error');
       return;
     }
 
-    const dupInvoice = findDuplicateInvoice(warranties, {
-      vatNumber: payload.draft.vatNumber,
-      store: payload.draft.store,
-      invoice: payload.draft.invoice,
-      purchase: payload.draft.purchase,
+    const dupInvoiceMatch = findDuplicateInvoice([...warranties, ...added], {
+      vatNumber: draft.vatNumber,
+      store: draft.store,
+      invoice: draft.invoice,
+      purchase: draft.purchase,
     });
+    const dupInvoice =
+      dupInvoiceMatch && !isUnspecifiedValue(draft.invoice) && isSameInvoiceDuplicate(dupInvoiceMatch, draft)
+        ? dupInvoiceMatch
+        : undefined;
     if (dupInvoice) {
       handleLogSecurityAlert({
         kind: 'duplicate_invoice',
-        store: payload.draft.store,
-        invoice: payload.draft.invoice,
-        vatNumber: payload.draft.vatNumber,
+        store: draft.store,
+        invoice: draft.invoice,
+        vatNumber: draft.vatNumber,
         message: t.antiFraud.duplicateInvoiceAlert,
       });
       showToast(t.antiFraud.duplicateInvoiceAlert, 'error');
@@ -1633,59 +1644,61 @@ export default function App() {
       void saveReceiptToDB(newId, payload.receipt);
     }
 
-    const cleanedPrice = payload.draft.price.trim()
-      ? String(Number.parseFloat(payload.draft.price))
+    const cleanedPrice = draft.price.trim()
+      ? String(Number.parseFloat(draft.price))
       : '';
-    const purchaseDate = payload.draft.purchase.trim() || getTodayISODate();
-    const fingerprint = computeInvoiceFingerprint({
-      vatNumber: payload.draft.vatNumber,
-      store: payload.draft.store,
-      invoice: payload.draft.invoice,
-      purchase: purchaseDate,
-    });
+    const purchaseDate = draft.purchase.trim() || getTodayISODate();
+    const fingerprint = isUnspecifiedValue(draft.invoice)
+      ? ''
+      : computeInvoiceFingerprint({
+          vatNumber: draft.vatNumber,
+          store: draft.store,
+          invoice: draft.invoice,
+          purchase: purchaseDate,
+        });
 
     const newWarranty: Warranty = {
       id: newId,
-      product: payload.draft.product.trim(),
-      brand: payload.draft.brand.trim() || (lang === 'ar' ? 'غير محدد' : 'Unspecified'),
-      store: payload.draft.store.trim(),
-      branch: payload.draft.branch.trim() || undefined,
-      invoice: payload.draft.invoice.trim(),
-      vatNumber: payload.draft.vatNumber?.trim() || undefined,
-      vatAmount: payload.draft.vatAmount?.trim() || undefined,
-      invoiceTime: payload.draft.invoiceTime?.trim() || undefined,
-      zatcaSignaturePresent: payload.draft.zatcaSignaturePresent,
-      verificationStatus: payload.draft.verificationStatus,
-      verificationIssues: payload.draft.verificationIssues,
+      product: draft.product.trim(),
+      brand: draft.brand.trim() || (lang === 'ar' ? 'غير محدد' : 'Unspecified'),
+      store: draft.store.trim(),
+      branch: draft.branch.trim() || undefined,
+      invoice: draft.invoice.trim(),
+      vatNumber: draft.vatNumber?.trim() || undefined,
+      vatAmount: draft.vatAmount?.trim() || undefined,
+      invoiceTime: draft.invoiceTime?.trim() || undefined,
+      zatcaSignaturePresent: draft.zatcaSignaturePresent,
+      verificationStatus: draft.verificationStatus,
+      verificationIssues: draft.verificationIssues,
       invoiceFingerprint: fingerprint,
       invoiceStatus: 'valid',
-      serialNumber: payload.draft.serialNumber.trim() || undefined,
-      partNumber: payload.draft.partNumber?.trim() || undefined,
-      storePhone: payload.draft.storePhone?.trim() || undefined,
-      warrantyTerms: payload.draft.terms?.trim() || undefined,
-      merchantCR: payload.draft.merchantCR?.trim() || undefined,
-      merchantCity: payload.draft.merchantCity?.trim() || undefined,
-      merchantAddress: payload.draft.merchantAddress?.trim() || undefined,
+      serialNumber: draft.serialNumber.trim() || undefined,
+      partNumber: draft.partNumber?.trim() || undefined,
+      storePhone: draft.storePhone?.trim() || undefined,
+      warrantyTerms: draft.terms?.trim() || undefined,
+      merchantCR: draft.merchantCR?.trim() || undefined,
+      merchantCity: draft.merchantCity?.trim() || undefined,
+      merchantAddress: draft.merchantAddress?.trim() || undefined,
       purchase: purchaseDate,
-      months: payload.draft.warrantyDays && payload.draft.warrantyDays > 0 ? 0 : Math.max(1, Number(payload.draft.months) || 1),
-      warrantyDays: payload.draft.warrantyDays && payload.draft.warrantyDays > 0 ? payload.draft.warrantyDays : undefined,
+      months: draft.warrantyDays && draft.warrantyDays > 0 ? 0 : Math.max(1, Number(draft.months) || 1),
+      warrantyDays: draft.warrantyDays && draft.warrantyDays > 0 ? draft.warrantyDays : undefined,
       price: cleanedPrice,
-      category: payload.draft.category,
+      category: draft.category,
       notes:
-        payload.draft.source === 'smart_qr'
-          ? (lang === 'ar' ? 'ضمان كامل من التاجر عبر باركود الضمان الذكي' : 'Full merchant warranty via Smart Warranty QR') + (payload.draft.terms ? ` — ${payload.draft.terms}` : '')
-          : payload.draft.source === 'zatca_qr'
+        draft.source === 'smart_qr'
+          ? (lang === 'ar' ? 'ضمان كامل من التاجر عبر باركود الضمان الذكي' : 'Full merchant warranty via Smart Warranty QR') + (draft.terms ? ` — ${draft.terms}` : '')
+          : draft.source === 'zatca_qr'
             ? lang === 'ar'
               ? 'تمت الإضافة عبر مسح رمز ZATCA الإلكتروني'
               : 'Added via ZATCA QR scan'
             : '',
       receiptMeta,
       returnReminderEnabled: payload.returnReminderEnabled,
-      verifiedStore: payload.draft.verifiedStore,
+      verifiedStore: draft.verifiedStore,
       createdAt: getTodayISODate(),
     };
 
-    if (payload.draft.verificationStatus === 'warning') {
+    if (draft.verificationStatus === 'warning') {
       handleLogSecurityAlert({
         kind: 'suspicious_invoice',
         store: newWarranty.store,
@@ -1695,13 +1708,23 @@ export default function App() {
       });
     }
 
-    setWarranties((prev) => [newWarranty, ...prev]);
+    added.push(newWarranty);
+    }
+    setWarranties((prev) => [...added, ...prev]);
     setActiveView('warranties');
-    showToast(lang === 'ar' ? 'تم حفظ الضمان تلقائياً بنجاح' : 'Warranty saved successfully');
+    showToast(
+      lang === 'ar'
+        ? added.length > 1
+          ? `تم حفظ ${added.length} ضمانات من نفس الفاتورة بنجاح`
+          : 'تم حفظ الضمان تلقائياً بنجاح'
+        : added.length > 1
+          ? `Saved ${added.length} warranties from the same invoice`
+          : 'Warranty saved successfully'
+    );
     void notifyInvoiceAccepted(
       lang === 'ar'
-        ? `تم قبول فاتورة ${newWarranty.store || ''} وحفظ ضمان ${newWarranty.product}`
-        : `Invoice accepted and warranty saved for ${newWarranty.product}`
+        ? `تم قبول فاتورة ${added[0]?.store || ''} وحفظ ضمان ${added[0]?.product || ''}`
+        : `Invoice accepted and warranty saved for ${added[0]?.product || ''}`
     );
   };
 
@@ -1749,7 +1772,7 @@ export default function App() {
       return;
     }
 
-    const dupInvoice = findDuplicateInvoice(
+    const dupInvoiceMatch = findDuplicateInvoice(
       warranties,
       {
         vatNumber: values.vatNumber,
@@ -1759,6 +1782,8 @@ export default function App() {
       },
       editingWarrantyId ?? undefined
     );
+    const dupInvoice =
+      dupInvoiceMatch && isSameInvoiceDuplicate(dupInvoiceMatch, values) ? dupInvoiceMatch : undefined;
     if (dupInvoice) {
       handleLogSecurityAlert({
         kind: 'duplicate_invoice',

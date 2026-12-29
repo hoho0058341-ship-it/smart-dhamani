@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -45,6 +45,8 @@ import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
 import { useLanguage } from '../../i18n';
 import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
 import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
+import { QuickChips } from '../QuickChips';
+import { OPTIONAL_PLACEHOLDER_AR, OPTIONAL_PLACEHOLDER_EN } from '../../utils/quickChips';
 
 interface MerchantWarrantiesTabProps {
   merchantName: string;
@@ -119,6 +121,10 @@ export function MerchantWarrantiesTab({
   const [issueCategory, setIssueCategory] = useState<WarrantyCategory>('أجهزة منزلية');
   const [issueBranch, setIssueBranch] = useState(branches[0]?.name || '');
   const [issueNotes, setIssueNotes] = useState('');
+  const [issuePartNumber, setIssuePartNumber] = useState('');
+  const [issueStorePhone, setIssueStorePhone] = useState(settings.supportPhone || '');
+  const productInputRef = useRef<HTMLInputElement | null>(null);
+  const brandInputRef = useRef<HTMLInputElement | null>(null);
   const [issuePurchase, setIssuePurchase] = useState(() => new Date().toISOString().slice(0, 10));
   const [serialScannerOpen, setSerialScannerOpen] = useState(false);
   const [correcting, setCorrecting] = useState<Warranty | null>(null);
@@ -191,7 +197,7 @@ export function MerchantWarrantiesTab({
     e.preventDefault();
     setError('');
 
-    const rawDuration = Math.max(1, Number(durationValue) || 12);
+    const rawDuration = Math.max(1, Number(durationValue) || settings.defaultWarrantyMonths || 12);
     const months = durationUnit === 'days' ? 0 : durationUnit === 'years' ? rawDuration * 12 : rawDuration;
     const warrantyDays = durationUnit === 'days' ? Math.min(3650, Math.trunc(rawDuration)) : undefined;
 
@@ -210,6 +216,8 @@ export function MerchantWarrantiesTab({
         price: issuePrice,
         brand: issueBrand,
         serialNumber: issueSerial,
+        partNumber: issuePartNumber,
+        storePhone: issueStorePhone,
         branch: issueBranch,
         notes: issueNotes,
         purchase: issuePurchase,
@@ -221,8 +229,8 @@ export function MerchantWarrantiesTab({
       if (result.errorCode === 'missing_fields') {
         setError(
           isEn
-            ? 'Please enter consumer mobile number, product name, and invoice number.'
-            : 'يرجى تعبئة رقم جوال المستهلك واسم المنتج ورقم الفاتورة.'
+            ? 'Please enter the consumer mobile number to send the accept link.'
+            : 'يرجى تعبئة رقم جوال المستهلك لإرسال رابط القبول.'
         );
       } else if (result.errorCode === 'duplicate_serial') {
         setError(t.antiFraud.duplicateSerialAlert);
@@ -260,6 +268,7 @@ export function MerchantWarrantiesTab({
     setIssueSerial('');
     setIssuePrice('');
     setIssueBrand('');
+    setIssuePartNumber('');
     setIssueNotes('');
     setScannedCustomer(null);
     setIssueInvoice(
@@ -423,8 +432,8 @@ export function MerchantWarrantiesTab({
             </h2>
             <p className="text-[12px] text-[#5d786a]">
               {isEn
-                ? 'Step 1: fill the full invoice. Step 2: send by scanning the customer barcode.'
-                : 'الخطوة 1: عبّئ بيانات الفاتورة كاملة. الخطوة 2: أرسل بتصوير باركود العميل.'}
+                ? 'Step 1: invoice details (all optional). Step 2: send by scanning the customer barcode.'
+                : 'الخطوة 1: بيانات الفاتورة (كلها اختيارية). الخطوة 2: أرسل بتصوير باركود العميل.'}
             </p>
           </div>
         </div>
@@ -444,7 +453,7 @@ export function MerchantWarrantiesTab({
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-2 gap-2" aria-label={isEn ? 'Issuance steps' : 'خطوات الإصدار'}>
-            <div className={`rounded-xl border px-3 py-2.5 text-center text-[12.5px] font-extrabold ${issueStep === 1 ? 'border-[#198754] bg-[#0f5132] text-white' : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f5132]'}`}>1 · {isEn ? 'Fill the full invoice' : 'تعبئة الفاتورة كاملة'}</div>
+            <div className={`rounded-xl border px-3 py-2.5 text-center text-[12.5px] font-extrabold ${issueStep === 1 ? 'border-[#198754] bg-[#0f5132] text-white' : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f5132]'}`}>1 · {isEn ? 'Invoice details (optional)' : 'بيانات الفاتورة (اختيارية)'}</div>
             <div className={`rounded-xl border px-3 py-2.5 text-center text-[12.5px] font-extrabold ${issueStep === 2 ? 'border-[#198754] bg-[#0f5132] text-white' : 'border-[#cfe6d8] bg-[#f7fbf8] text-[#5d786a]'}`}>2 · {isEn ? 'Send by scanning customer barcode' : 'إرسال بتصوير باركود العميل'}</div>
           </div>
           {issueStep === 1 ? (<>
@@ -454,13 +463,15 @@ export function MerchantWarrantiesTab({
                 {isEn ? 'Product / Device Name' : 'اسم المنتج / الجهاز'}
               </label>
               <input
+                ref={productInputRef}
                 id="issue-product"
                 type="text"
                 value={issueProduct}
                 onChange={(e) => setIssueProduct(e.target.value)}
-                placeholder={isEn ? 'e.g. Samsung 55" Smart TV' : 'مثال: شاشة سامسونج 55 بوصة'}
+                placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
                 className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
               />
+              <QuickChips storeName={merchantName} field="product" value={issueProduct} isEn={isEn} inputRef={productInputRef} onPick={setIssueProduct} />
             </div>
 
             <div>
@@ -494,7 +505,7 @@ export function MerchantWarrantiesTab({
               dir="ltr"
               value={issueSerial}
               onChange={(e) => setIssueSerial(e.target.value)}
-              placeholder="IMEI / SN-982341"
+              placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
               className={`min-h-[44px] w-full rounded-xl border px-3.5 text-start font-mono text-[13.5px] outline-none focus:bg-white ${
                 duplicateSerialMatch
                   ? 'border-[#e08b8b] bg-[#fff5f5] text-[#b42318]'
@@ -522,7 +533,7 @@ export function MerchantWarrantiesTab({
                 dir="ltr"
                 value={issueInvoice}
                 onChange={(e) => setIssueInvoice(e.target.value)}
-                placeholder="INV-2026-104"
+                placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
                 className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:bg-white"
               />
             </div>
@@ -557,6 +568,7 @@ export function MerchantWarrantiesTab({
                   min="1"
                   max={durationUnit === 'years' ? 10 : durationUnit === 'days' ? 3650 : 120}
                   value={durationValue}
+                  placeholder={isEn ? 'Optional' : 'اختياري'}
                   onChange={(e) => setDurationValue(e.target.value)}
                   className="min-h-[44px] w-24 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-center font-mono text-[14px] font-bold outline-none focus:border-[#198754] focus:bg-white"
                 />
@@ -657,13 +669,15 @@ export function MerchantWarrantiesTab({
                 {t.scanner.brandField}
               </label>
               <input
+                ref={brandInputRef}
                 id="issue-brand"
                 type="text"
                 value={issueBrand}
                 onChange={(e) => setIssueBrand(e.target.value)}
-                placeholder="Samsung"
+                placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
                 className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
               />
+              <QuickChips storeName={merchantName} field="brand" value={issueBrand} isEn={isEn} inputRef={brandInputRef} onPick={setIssueBrand} />
             </div>
             <div>
               <label htmlFor="issue-notes" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
@@ -680,7 +694,22 @@ export function MerchantWarrantiesTab({
             </div>
           </div>
 
-          <button type="button" disabled={Boolean(duplicateSerialMatch)} onClick={() => { if (!issueProduct.trim() || !issueInvoice.trim()) { setError(isEn ? 'Fill the invoice first: product name and invoice number are required.' : 'عبّئ الفاتورة أولاً: اسم المنتج ورقم الفاتورة مطلوبان.'); return; } setError(''); setIssueStep(2); }} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div>
+              <label htmlFor="issue-part" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
+                {isEn ? 'Part Number' : 'رقم القطعة / الصنف (Part Number)'}
+              </label>
+              <input id="issue-part" type="text" dir="ltr" value={issuePartNumber} onChange={(e) => setIssuePartNumber(e.target.value)} placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR} className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] outline-none focus:border-[#198754] focus:bg-white" />
+            </div>
+            <div>
+              <label htmlFor="issue-store-phone" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
+                {isEn ? 'Store contact number' : 'رقم تواصل المتجر'}
+              </label>
+              <input id="issue-store-phone" type="tel" dir="ltr" inputMode="tel" value={issueStorePhone} onChange={(e) => setIssueStorePhone(e.target.value)} placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR} className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] outline-none focus:border-[#198754] focus:bg-white" />
+            </div>
+          </div>
+
+          <button type="button" disabled={Boolean(duplicateSerialMatch)} onClick={() => { setError(''); setIssueStep(2); }} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55">
             <ScanLine className="h-5 w-5" />
             <span>{isEn ? 'Next: send by scanning the customer barcode' : 'التالي: إرسال بتصوير باركود العميل'}</span>
           </button>
@@ -1047,7 +1076,7 @@ export function MerchantWarrantiesTab({
       <CustomerQRScannerModal
         isOpen={serialScannerOpen}
         onDetected={() => undefined}
-        onRawValue={(value) => { setIssueSerial(value); onNotify(isEn ? 'Serial captured from barcode' : 'تم التقاط الرقم التسلسلي من الباركود'); }}
+        onRawValue={(value) => { setIssueSerial(value); onNotify(isEn ? 'Serial number read successfully' : 'تمت قراءة الرقم التسلسلي بنجاح'); }}
         onClose={() => setSerialScannerOpen(false)}
       />
       <CustomerQRScannerModal

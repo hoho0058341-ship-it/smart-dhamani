@@ -60,3 +60,35 @@ test('issuing after scanning personal QR stays pending until customer accepts li
   assert.equal(result.deliveredImmediately, false);
   assert.ok(result.warranty?.claimCode?.startsWith('DHM-ISS-'));
 });
+
+test('merchant issuance with every optional field empty succeeds with defaults', () => {
+  const base = {
+    merchantSession: { role: 'merchant', merchantName: 'متجر قطع غيار', merchantCR: '1010' } as PortalSession,
+    merchantSettings: { vatNumber: '310122393500003', defaultWarrantyMonths: 12, autoReturnWindowDays: 0 } as MerchantSettings,
+    existingWarranties: [],
+  };
+  const result = issueAndSendWarranty({
+    ...base,
+    input: {
+      consumerPhone: '0512345678', product: '', brand: '', invoice: '', months: 0,
+      category: 'أخرى', price: '', serialNumber: '', partNumber: '', storePhone: '',
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.warranty?.product, 'منتج من فاتورة QR');
+  assert.equal(result.warranty?.brand, 'غير محدد');
+  assert.equal(result.warranty?.invoice, 'غير محدد');
+  assert.equal(result.warranty?.verifiedStore, false);
+  assert.equal(result.warranty?.invoiceFingerprint, '');
+  // A second product on the same (unspecified) invoice is not a duplicate.
+  const second = issueAndSendWarranty({
+    ...base,
+    existingWarranties: result.warranty ? [result.warranty] : [],
+    input: {
+      consumerPhone: '0512345678', product: 'فحمات أمامية', brand: '', invoice: '', months: 0,
+      category: 'أخرى', price: '', serialNumber: 'SN-2',
+    },
+  });
+  assert.equal(second.ok, true);
+  assert.notEqual(second.warranty?.id, result.warranty?.id);
+});

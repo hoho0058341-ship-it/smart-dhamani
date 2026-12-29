@@ -55,6 +55,7 @@ import {
   findDuplicateInvoice,
   findDuplicateSerial,
 } from '../utils/zatcaDecoder';
+import { applyOptionalDefaults, isSameInvoiceDuplicate, isUnspecifiedValue } from '../utils/quickChips';
 
 export type WarrantyDeliveryStatus = 'delivered' | 'pending_claim' | 'claimed_via_qr';
 
@@ -98,6 +99,8 @@ export interface IssueWarrantyInput {
   price: string;
   brand: string;
   serialNumber?: string;
+  partNumber?: string;
+  storePhone?: string;
   branch?: string;
   notes?: string;
   purchase?: string;
@@ -306,10 +309,18 @@ export function issueAndSendWarranty(params: {
 }): IssueWarrantyResult {
   const { merchantSession, merchantSettings, input, existingWarranties } = params;
   const phone = normalizePhoneNumber(input.consumerPhone);
-  const product = input.product.trim();
-  const invoice = input.invoice.trim();
+  // Product/brand/invoice/serial/part/contact/duration are all optional:
+  // empty fields never block issuance; organized defaults apply instead.
+  // Only the consumer phone (accept-link binding) and merchant name remain.
+  const { fields: defaulted, usedDefault } = applyOptionalDefaults({
+    product: input.product,
+    brand: input.brand,
+    invoice: input.invoice,
+  });
+  const product = defaulted.product;
+  const invoice = defaulted.invoice;
 
-  if (!phone || !product || !invoice) {
+  if (!phone) {
     return { ok: false, errorCode: 'missing_fields' };
   }
 
@@ -323,13 +334,17 @@ export function issueAndSendWarranty(params: {
   const merchantCR = merchantSession?.merchantCR?.trim() || '';
   if (!merchantName) return { ok: false, errorCode: 'missing_fields' };
 
+  const dupInvoiceMatch = isUnspecifiedValue(invoice)
+    ? undefined
+    : findDuplicateInvoice(existingWarranties, {
+        vatNumber: merchantSettings.vatNumber,
+        store: merchantName,
+        invoice,
+        purchase: today,
+      });
   if (
-    findDuplicateInvoice(existingWarranties, {
-      vatNumber: merchantSettings.vatNumber,
-      store: merchantName,
-      invoice,
-      purchase: today,
-    })
+    dupInvoiceMatch &&
+    isSameInvoiceDuplicate(dupInvoiceMatch, { product, serialNumber: serialCleaned })
   ) {
     return { ok: false, errorCode: 'duplicate_invoice' };
   }
@@ -341,23 +356,26 @@ export function issueAndSendWarranty(params: {
 
   const claimCode = generateBackupClaimCode();
   const claimExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-  const fingerprint = computeInvoiceFingerprint({
-    vatNumber: merchantSettings.vatNumber,
-    store: merchantName,
-    invoice,
-    purchase: today,
-  });
+  const fingerprint = isUnspecifiedValue(invoice)
+    ? ''
+    : computeInvoiceFingerprint({
+        vatNumber: merchantSettings.vatNumber,
+        store: merchantName,
+        invoice,
+        purchase: today,
+      });
 
   const warranty: Warranty = {
-    id: `W-${Date.now().toString().slice(-6)}`,
+    id: `W-${Date.now().toString().slice(-6)}-${Math.random().toString(36).slice(2, 6)}`,
     product,
-    brand: input.brand.trim() || merchantName,
+    brand: defaulted.brand,
     store: merchantName,
     branch: input.branch || merchantSession?.branch,
-    storePhone: merchantSettings.supportPhone || merchantSession?.phone,
+    storePhone: input.storePhone?.trim() || merchantSettings.supportPhone || merchantSession?.phone,
     invoice,
     vatNumber: merchantSettings.vatNumber || undefined,
     serialNumber: serialCleaned,
+    partNumber: input.partNumber?.trim() || undefined,
     purchase: today,
     months: input.warrantyDays && input.warrantyDays > 0 ? 0 : Math.max(1, Number(input.months) || merchantSettings.defaultWarrantyMonths || 24),
     warrantyDays: input.warrantyDays && input.warrantyDays > 0 ? Math.min(3650, Math.trunc(input.warrantyDays)) : undefined,
@@ -365,8 +383,10 @@ export function issueAndSendWarranty(params: {
     category: input.category,
     notes: input.notes?.trim() || merchantSettings.receiptFooterNote || '',
     returnReminderEnabled: merchantSettings.autoReturnWindowDays > 0,
-    verifiedStore: true,
-    verificationStatus: 'verified',
+    // Defaults are not extracted/issued data: mark unverified so the
+    // record stays editable until the store completes it later.
+    verifiedStore: !usedDefault,
+    verificationStatus: usedDefault ? undefined : 'verified',
     invoiceStatus: 'valid',
     invoiceFingerprint: fingerprint,
     consumerPhone: phone,
