@@ -289,10 +289,16 @@ export async function publishTransferCode(
     if (data?.fromUid && data.fromUid !== uid) throw codedError('transfer/code-taken');
   } else {
     const sharedDoc = buildSharedTransferDoc(record, uid);
-    // Timestamp (not a string) so firestore.rules can enforce the
-    // 24h expiry server-side with request.time; optDateLike already
-    // accepts timestamps, so this works with the published rules.
+    // Timestamps (not strings) so firestore.rules can enforce the
+    // 24h expiry server-side with request.time. v82 rules also require
+    // createdAt to be a timestamp when present — leaving it as an ISO
+    // string made every publish (merchant DHM-ISS links included) fail
+    // with permission-denied, so the QR/WhatsApp never activated.
     sharedDoc.expiresAt = Timestamp.fromDate(new Date(record.expiresAt));
+    const createdMs = new Date(record.createdAt).getTime();
+    sharedDoc.createdAt = Timestamp.fromDate(
+      Number.isNaN(createdMs) ? new Date() : new Date(createdMs)
+    );
     await setDoc(sharedRef, sharedDoc);
   }
   // Owner copy (sender recovery + claim tracking). After the shared
