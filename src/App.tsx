@@ -336,6 +336,21 @@ export default function App() {
   );
   // Real business only: purge any legacy demo-merchant sample data.
   useEffect(() => { try { localStorage.removeItem('smart-dhamani-demo-merchant-v1'); } catch { /* ignore */ } }, []);
+  // Force-refresh once when a new service worker takes control, so a
+  // published redesign is never hidden behind the previous cache.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloaded = false;
+    const onControllerChange = () => {
+      if (reloaded || !hadController) return;
+      reloaded = true;
+      window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+    void navigator.serviceWorker.getRegistration?.().then((reg) => reg?.update?.()).catch(() => undefined);
+    return () => navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+  }, []);
   const [portalAuthOpen, setPortalAuthOpen] = useState(false);
   const [portalAuthInitialRole, setPortalAuthInitialRole] = useState<PortalRole>('merchant');
   const [showFullAuth, setShowFullAuth] = useState(false);

@@ -16,7 +16,7 @@
   --color-status-pending: #b8860b;
   --color-status-pending-bg: #fdf6e0;
 
-  --color-canvas: #f4f7f5;
+  --color-canvas: #e9f2ec;
   --color-surface: #ffffff;
   --color-surface-subtle: #f7fbf8;
   --color-line: #dcebe2;
@@ -83,8 +83,9 @@ input[type='date'], input[type='number'], input[type='tel'] { direction: ltr; }
 }
 
 .dhamani-card {
-  border-radius: 18px;
-  box-shadow: 0 4px 14px rgba(15, 81, 50, 0.06);
+  border-radius: 20px;
+  border-top: 3px solid #d4a63a;
+  box-shadow: 0 10px 24px rgba(15, 76, 44, 0.14);
 }
 
 @keyframes scanLaser {

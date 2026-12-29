@@ -52,7 +52,7 @@ export function Topbar({
   const isGuest = !portalSession || portalSession.isGuest;
 
   return (
-    <header className="app-topbar no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f4c2c] text-white shadow-[0_6px_18px_rgba(15,76,44,0.16)]">
+    <header className="app-topbar no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] border-b-4 border-[#d4a63a] bg-gradient-to-l from-[#0a3820] via-[#0f4c2c] to-[#1b6b3e] text-white shadow-[0_6px_18px_rgba(15,76,44,0.16)]">
       <div
         className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
         aria-hidden="true"
@@ -92,6 +92,7 @@ export function Topbar({
           <span className="whitespace-nowrap text-[14px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
+          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0a3820]">v91</span>
         </button>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">

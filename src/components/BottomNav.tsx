@@ -37,7 +37,7 @@ export function BottomNav({ activeView, openClaimsCount, onNavigate }: BottomNav
   return (
     <nav
       aria-label={t.nav.mainMenu}
-      className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-[#dcebe2] bg-white/90 backdrop-blur-md pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_22px_rgba(15,76,44,0.08)] lg:hidden"
+      className="no-print fixed inset-x-0 bottom-0 z-30 border-t-2 border-[#d4a63a] bg-gradient-to-b from-[#14532d] to-[#0a3820] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_28px_rgba(10,56,32,0.45)] lg:hidden"
     >
       <div className="mx-auto grid h-[64px] max-w-lg grid-cols-5 items-center gap-0 px-1 min-[431px]:h-[72px] min-[431px]:gap-0.5 min-[431px]:px-1.5">
         {ITEMS.map(({ view, labelAr, labelEn, Icon, isActive }) => {
@@ -50,7 +50,7 @@ export function BottomNav({ activeView, openClaimsCount, onNavigate }: BottomNav
               aria-label={view === 'scan' ? t.nav.scan : undefined}
               aria-current={active ? 'page' : undefined}
               className={`relative flex min-h-[52px] min-w-0 flex-col items-center justify-center gap-0 rounded-2xl px-0.5 text-[9px] leading-tight min-[431px]:min-h-[56px] min-[431px]:gap-0.5 min-[431px]:text-[10px] font-bold transition-colors min-[400px]:text-[11px] ${
-                active ? 'bg-gradient-to-b from-[#fdf6e0] to-[#e7f6ee] text-[#0f4c2c]' : 'text-[#6c8276] hover:text-[#0f4c2c]'
+                active ? 'bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] text-[#0a3820] shadow-[0_6px_16px_rgba(212,166,58,0.45)]' : 'text-[#cfe6d8] hover:text-white'
               }`}
             >
               {active && (
@@ -59,7 +59,7 @@ export function BottomNav({ activeView, openClaimsCount, onNavigate }: BottomNav
               <span className="relative">
                 <Icon
                   className={`nav-icon-3d h-[23px] w-[23px] min-[431px]:h-[27px] min-[431px]:w-[27px] drop-shadow-[0_2px_2px_rgba(15,76,44,0.25)] ${
-                    active ? 'scale-110' : 'opacity-80 saturate-[0.85]'
+                    active ? 'scale-110' : 'opacity-90'
                   }`}
                 />
                 {view === 'claims' && openClaimsCount > 0 && (
