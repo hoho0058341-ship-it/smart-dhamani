@@ -46,7 +46,12 @@ import {
   type IssuedWarrantyBackupQRPayload,
 } from '../services/warrantyTransferService';
 import { useLanguage } from '../i18n';
-import { decodeImageDataUrl, type CropRegion } from '../utils/imageDecode';
+import {
+  decodeAllBarcodesFromImage,
+  supportsMultiBarcode,
+  type CropRegion,
+} from '../utils/imageDecode';
+import { selectInvoiceAndSerials } from '../utils/multiBarcode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
@@ -66,6 +71,7 @@ type ScanMode = 'barcode' | 'invoice' | 'manual';
 
 interface BarcodeDetectorResult {
   rawValue: string;
+  format?: string;
 }
 
 interface BarcodeDetectorInstance {
@@ -104,8 +110,12 @@ const CAMERA_CONSTRAINTS: MediaStreamConstraints = {
 // Longest edge of the frame handed to the decoder.
 const DECODE_MAX_DIMENSION = 800;
 
-function drawVideoFrame(video: HTMLVideoElement, canvas: HTMLCanvasElement): boolean {
-  const scale = Math.min(1, DECODE_MAX_DIMENSION / Math.max(video.videoWidth, video.videoHeight));
+function drawVideoFrame(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  maxDimension = DECODE_MAX_DIMENSION
+): boolean {
+  const scale = Math.min(1, maxDimension / Math.max(video.videoWidth, video.videoHeight));
   const width = Math.max(1, Math.round(video.videoWidth * scale));
   const height = Math.max(1, Math.round(video.videoHeight * scale));
   // Resizing a canvas resets it, so only touch the size when it changes.
@@ -287,7 +297,12 @@ export function ScanInvoiceView({
   }, [receipt]);
 
   const handleDecodedPayload = useCallback(
-    (rawValue: string, capturedReceipt?: ReceiptAttachment, hint = '') => {
+    (
+      rawValue: string,
+      capturedReceipt?: ReceiptAttachment,
+      hint = '',
+      detectedSerials: string[] = []
+    ) => {
       void hint;
       if (!mountedRef.current) return;
       detectedLockRef.current = true;
@@ -343,8 +358,42 @@ export function ScanInvoiceView({
       }
 
       {
+        // Multi-barcode photo: invoice data above came from the QR only;
+        // each linear serial barcode becomes its own product card on the
+        // same invoice (first in the main card, the rest as extras).
+        const serials = detectedSerials.filter(
+          (s) => s.trim().toLowerCase() !== rawValue.trim().toLowerCase()
+        );
+        if (serials.length && !nextDraft.serialNumber.trim()) {
+          nextDraft.serialNumber = serials[0];
+        }
+        const extraSerials = nextDraft.serialNumber.trim()
+          ? serials.filter(
+              (s) => s.trim().toLowerCase() !== nextDraft.serialNumber.trim().toLowerCase()
+            )
+          : serials;
         setDraft(nextDraft);
-        setExtraProducts([]);
+        setExtraProducts(
+          extraSerials.map((serialNumber) => ({
+            product: '',
+            brand: '',
+            serialNumber,
+            partNumber: '',
+          }))
+        );
+        if (serials.length > 1) {
+          onNotify(
+            lang === 'ar'
+              ? `وجدنا ${serials.length} أرقام تسلسلية في الصورة — أنشأنا بطاقة منتج لكل رقم على نفس الفاتورة.`
+              : `Found ${serials.length} serial numbers in the photo — one product card per serial on the same invoice.`
+          );
+        } else if (serials.length === 1 && capturedReceipt && !supportsMultiBarcode()) {
+          onNotify(
+            lang === 'ar'
+              ? 'جهازك يقرأ باركوداً واحداً من الصورة — أضف باقي الأجهزة بزر «مسح باركود».'
+              : 'Your device reads one barcode per photo — add the other devices with the scan button.'
+          );
+        }
         setScanningStatus('detected');
         setValidationError(null);
 
@@ -389,7 +438,7 @@ export function ScanInvoiceView({
         }, 120);
       }
     },
-    [existingWarranties, lang, onLogSecurityAlert, runOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
+    [existingWarranties, lang, onLogSecurityAlert, onNotify, runOcr, t.antiFraud.duplicateInvoiceAlert, t.verification.warning]
   );
 
   const startCamera = useCallback(async () => {
@@ -456,7 +505,7 @@ export function ScanInvoiceView({
     let detector: BarcodeDetectorInstance | null = null;
     try {
       detector = DetectorCtor
-        ? new DetectorCtor({ formats: ['qr_code', 'ean_13', 'code_128', 'ean_8'] })
+        ? new DetectorCtor({ formats: ['qr_code', 'ean_13', 'code_128', 'code_39', 'ean_8'] })
         : null;
     } catch {
       detector = null;
@@ -496,12 +545,36 @@ export function ScanInvoiceView({
           if (!cancelled && results.length > 0 && results[0].rawValue) {
             drawVideoFrame(video, canvas);
             const snapshotUrl = canvas.toDataURL('image/jpeg', 0.78);
-            handleDecodedPayload(results[0].rawValue, {
-              name: `scan-${Date.now()}.jpg`,
-              mimeType: 'image/jpeg',
-              sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
-              dataUrl: snapshotUrl,
-            });
+            // Multi-barcode frame: QR carries the invoice, every linear
+            // serial in the same frame becomes its own product card.
+            // Re-scan the snapshot too, tiles catch serials the live
+            // frame pass may have missed; fall back to the live hits.
+            let selection = selectInvoiceAndSerials(results);
+            try {
+              const fromSnapshot = selectInvoiceAndSerials(
+                await decodeAllBarcodesFromImage(snapshotUrl)
+              );
+              if (fromSnapshot.qrText || fromSnapshot.serials.length > selection.serials.length) {
+                selection = {
+                  qrText: fromSnapshot.qrText || selection.qrText,
+                  serials: [...new Set([...selection.serials, ...fromSnapshot.serials])],
+                };
+              }
+            } catch {
+              // Live hits alone are enough.
+            }
+            if (cancelled || detectedLockRef.current) return;
+            handleDecodedPayload(
+              selection.qrText || results[0].rawValue,
+              {
+                name: `scan-${Date.now()}.jpg`,
+                mimeType: 'image/jpeg',
+                sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
+                dataUrl: snapshotUrl,
+              },
+              '',
+              selection.serials
+            );
             return;
           }
         } else {
@@ -571,7 +644,9 @@ export function ScanInvoiceView({
     if (cameraState === 'live' && videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
-      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas)) {
+      // Full-invoice capture keeps more resolution so the small linear
+      // serial barcodes stay readable next to the QR.
+      if (video.videoWidth && video.videoHeight && drawVideoFrame(video, canvas, 1600)) {
         const snapshotUrl = canvas.toDataURL('image/jpeg', 0.85);
         const attachment: ReceiptAttachment = {
           name: `invoice-${Date.now()}.jpg`,
@@ -579,9 +654,11 @@ export function ScanInvoiceView({
           sizeBytes: Math.round((snapshotUrl.length * 3) / 4),
           dataUrl: snapshotUrl,
         };
-        const text = await decodeImageDataUrl(snapshotUrl);
-        if (text) {
-          handleDecodedPayload(text, attachment);
+        const selection = selectInvoiceAndSerials(
+          await decodeAllBarcodesFromImage(snapshotUrl)
+        );
+        if (selection.qrText || selection.serials.length) {
+          handleDecodedPayload(selection.qrText, attachment, '', selection.serials);
         } else {
           // Nothing decoded: let the user crop the QR/barcode area.
           stopMediaStream(streamRef.current);
@@ -621,14 +698,20 @@ export function ScanInvoiceView({
         sizeBytes: file.size,
         dataUrl,
       };
-      const qrText = isImage ? await decodeImageDataUrl(dataUrl) : '';
-      if (isImage && !qrText) {
+      // Decode from the original file at full resolution: the stored
+      // receipt is compressed, and small serial barcodes blur in it.
+      const selection = isImage
+        ? selectInvoiceAndSerials(
+            await decodeAllBarcodesFromImage(await readFileAsDataUrl(file))
+          )
+        : { qrText: '', serials: [] as string[] };
+      if (isImage && !selection.qrText && !selection.serials.length) {
         // No QR/barcode found automatically: manual crop before giving up.
         setReceipt(attachment);
         setCropImage({ dataUrl, receipt: attachment });
         return;
       }
-      handleDecodedPayload(qrText, attachment, file.name);
+      handleDecodedPayload(selection.qrText, attachment, file.name, selection.serials);
     } catch {
       onNotify(lang === 'ar' ? 'تعذرت قراءة الملف المختار.' : 'Failed to read selected file.', 'error');
     }
@@ -675,11 +758,13 @@ export function ScanInvoiceView({
     if (!cropImage || cropBusy) return;
     setCropBusy(true);
     try {
-      const text = await decodeImageDataUrl(cropImage.dataUrl, crop);
+      const selection = selectInvoiceAndSerials(
+        await decodeAllBarcodesFromImage(cropImage.dataUrl, crop)
+      );
       const attachment = cropImage.receipt;
       setCropImage(null);
-      if (text) {
-        handleDecodedPayload(text, attachment);
+      if (selection.qrText || selection.serials.length) {
+        handleDecodedPayload(selection.qrText, attachment, '', selection.serials);
       } else {
         onNotify(
           lang === 'ar'
@@ -1631,10 +1716,24 @@ export function ScanInvoiceView({
             </div>
           ))}
 
-          <button type="button" onClick={() => setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }])} className="mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#198754]/60 bg-[#f7fbf8] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]">
-            <Plus className="h-5 w-5" />
-            <span>{lang === 'ar' ? '+ إضافة منتج آخر لنفس الفاتورة' : '+ Add another product to this invoice'}</span>
-          </button>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+            <button type="button" onClick={() => setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }])} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-[#198754]/60 bg-[#f7fbf8] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]">
+              <Plus className="h-5 w-5 shrink-0" />
+              <span>{lang === 'ar' ? '+ إضافة منتج آخر لنفس الفاتورة' : '+ Add another product to this invoice'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const idx = extraProducts.length;
+                setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }]);
+                setSerialScanTarget(idx);
+              }}
+              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#198754] bg-[#e8f5ee] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#d8efe1]"
+            >
+              <ScanLine className="h-5 w-5 shrink-0" />
+              <span>{lang === 'ar' ? 'مسح باركود' : 'Scan barcode'}</span>
+            </button>
+          </div>
 
           <label className="mt-4 flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-2.5">
             <span className="text-[13px] font-semibold text-[#0f5132]">

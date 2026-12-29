@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { extractOcrFields, formatAmountEn } from './ocrFields';
+import { cleanStoreName, extractOcrFields, formatAmountEn } from './ocrFields';
 
 test('amounts are English digits with two decimals', () => {
   assert.equal(formatAmountEn('١١٥٠٫٠٠'), '1150.00');
@@ -71,4 +71,36 @@ test('OCR extraction: brand and serial/IMEI only when printed', () => {
   assert.equal(h.invoice, undefined);
   assert.equal(h.product, 'سماعات لاسلكية');
   assert.equal(h.months, '24');
+});
+
+test('OCR store name drops stray Latin noise, keeps real names', () => {
+  assert.equal(cleanStoreName('متجر النور hod test للإلكترونيات'), 'متجر النور للإلكترونيات');
+  assert.equal(cleanStoreName('مركز الخليج xyz لقطع غيار السيارات'), 'مركز الخليج لقطع غيار السيارات');
+  assert.equal(cleanStoreName('Extra اكسترا للإلكترونيات'), 'Extra اكسترا للإلكترونيات');
+  assert.equal(cleanStoreName('Jarir Bookstore'), 'Jarir Bookstore');
+  const f = extractOcrFields('اسم المتجر: متجر النور hod للإلكترونيات والجوالات');
+  assert.equal(f.store, 'متجر النور للإلكترونيات والجوالات');
+});
+
+test('OCR total comes from «الإجمالي شامل الضريبة», not the first amount', () => {
+  const f = extractOcrFields([
+    'متجر النور للإلكترونيات والجوالات',
+    'جوال سامسونج 2600.00',
+    'سماعة أنكر 200.00',
+    'المجموع قبل الضريبة: 2800.00',
+    'ضريبة القيمة المضافة: 420.00',
+    'الإجمالي شامل الضريبة: 3220.00 ريال',
+  ].join('\n'));
+  assert.equal(f.totalAmount, '3220.00');
+  assert.equal(f.vatAmount, '420.00');
+
+  // Label and amount split across lines, generic subtotal earlier.
+  const g = extractOcrFields([
+    'الإجمالي قبل الضريبة 500.00',
+    'ضريبة القيمة المضافة 75.00',
+    'الإجمالي شامل الضريبة',
+    '575.00 ريال',
+  ].join('\n'));
+  assert.equal(g.totalAmount, '575.00');
+  assert.equal(g.vatAmount, '75.00');
 });

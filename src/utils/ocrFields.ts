@@ -35,6 +35,37 @@ function cleanValue(v: string): string {
   return v.replace(/^[:：\-–\s]+/, '').replace(/\s{2,}/g, ' ').trim().slice(0, 120);
 }
 
+// Latin words that legitimately appear in Saudi store names. Any other
+// standalone Latin token merged into an Arabic store name is OCR noise
+// (e.g. "hod", "test" read from a logo or watermark) and is dropped —
+// the remaining Arabic name is kept as printed, never invented.
+const KNOWN_STORE_LATIN = new Set([
+  'extra', 'jarir', 'panda', 'danube', 'carrefour', 'ikea', 'apple',
+  'samsung', 'lg', 'sony', 'huawei', 'xiaomi', 'honor', 'hp', 'dell',
+  'lenovo', 'bosch', 'philips', 'panasonic', 'toshiba', 'midea', 'gree',
+  'tcl', 'nikai', 'dansat', 'anker', 'toyota', 'hyundai', 'kia', 'nissan',
+  'ford', 'mg', 'denso', 'ngk', 'acdelco', 'store', 'shop', 'market',
+  'hypermarket', 'supermarket', 'electronics', 'center', 'centre',
+  'group', 'company', 'trading', 'auto', 'parts', 'mobile', 'phones',
+]);
+
+export function cleanStoreName(value: string): string {
+  const name = cleanValue(value);
+  if (!/[؀-ۿ]/.test(name)) return name; // purely Latin name: keep as read
+  const kept = name.split(/\s+/).filter((token) => {
+    if (!/^[A-Za-z][A-Za-z&.'-]*$/.test(token)) return true;
+    return KNOWN_STORE_LATIN.has(token.toLowerCase().replace(/[^a-z]/g, ''));
+  });
+  const cleaned = kept.join(' ').replace(/\s{2,}/g, ' ').trim();
+  return cleaned.length >= 2 ? cleaned : name;
+}
+
+function amountsIn(line: string): number[] {
+  return [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+/g)]
+    .map((m) => Number(m[0].replace(/,/g, '')))
+    .filter((n) => n >= 1);
+}
+
 export function extractOcrFields(rawText: string): OcrExtractedFields {
   const text = normalizeDigits(rawText || '');
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -42,6 +73,41 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
 
   const vat = text.match(/(?<!\d)3\d{13}3(?!\d)/);
   if (vat) out.vatNumber = vat[0];
+
+  // Total: the «الإجمالي شامل الضريبة» line specifically — never the
+  // first amount on the page, a subtotal, or a before-VAT figure. The
+  // amount may sit on the next line when the label line carries none.
+  const totalFrom = (pattern: RegExp): string | undefined => {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!pattern.test(line)) continue;
+      if (/قبل\s*الضريبة|غير\s*شامل|بدون\s*الضريبة|sub\s*total|before\s*vat/i.test(line)) continue;
+      const here = amountsIn(line);
+      if (here.length) return formatAmountEn(here[here.length - 1]);
+      const next = i + 1 < lines.length ? amountsIn(lines[i + 1]) : [];
+      if (next.length && !/(ضريبة|vat|خصم|discount)/i.test(lines[i + 1])) {
+        return formatAmountEn(next[next.length - 1]);
+      }
+    }
+    return undefined;
+  };
+  out.totalAmount =
+    totalFrom(/الإجمالي\s*شامل\s*الضريبة|شامل\s*الضريبة|grand\s*total|total\s*(?:incl|including|due)/i) ??
+    totalFrom(/الإجمالي|إجمالي|المجموع\s*الكلي|total\s*amount/i);
+  if (!out.totalAmount) delete out.totalAmount;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (!/(ضريبة\s*القيمة\s*المضافة|vat\s*amount)/i.test(line)) continue;
+    if (/(الإجمالي|شامل)/.test(line)) continue;
+    const here = amountsIn(line).filter((n) => n > 0);
+    const next = here.length || i + 1 >= lines.length ? [] : amountsIn(lines[i + 1]);
+    const pick = here.length ? here : next;
+    if (pick.length) {
+      out.vatAmount = formatAmountEn(pick[pick.length - 1]);
+      break;
+    }
+  }
 
   for (const line of lines) {
     if (!out.invoice) {
@@ -54,7 +120,7 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
     }
     if (!out.store) {
       const m = line.match(/(?:اسم\s*المتجر|المتجر|البائع|store|seller)\s*[:：]\s*(.+)$/i);
-      if (m && cleanValue(m[1]).length >= 2) out.store = cleanValue(m[1]);
+      if (m && cleanValue(m[1]).length >= 2) out.store = cleanStoreName(m[1]);
     }
     if (!out.brand) {
       const m = line.match(/(?:العلامة\s*التجارية|الماركة|brand)\s*[:：]\s*(.+)$/i);
@@ -73,18 +139,6 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       else if (months) out.months = String(Number(months[1]));
       if (out.months && (Number(out.months) < 1 || Number(out.months) > 240)) delete out.months;
     }
-    if (!out.totalAmount && /(الإجمالي|إجمالي|المجموع|grand\s*total|total\s*due)/i.test(line) && !/قبل\s*الضريبة/.test(line)) {
-      const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}|\d+/g)]
-        .map((m) => Number(m[0].replace(/,/g, '')))
-        .filter((n) => n >= 1);
-      if (amounts.length) out.totalAmount = formatAmountEn(amounts[amounts.length - 1]);
-    }
-    if (!out.vatAmount && /(ضريبة\s*القيمة\s*المضافة|vat\s*amount)/i.test(line) && !/(الإجمالي|شامل)/.test(line)) {
-      const amounts = [...line.matchAll(/\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+\.\d{1,2}/g)]
-        .map((m) => Number(m[0].replace(/,/g, '')))
-        .filter((n) => n > 0);
-      if (amounts.length) out.vatAmount = formatAmountEn(amounts[amounts.length - 1]);
-    }
     if (!out.date) {
       const iso = line.match(/(20\d{2})[-/.](\d{1,2})[-/.](\d{1,2})/);
       const dmy = line.match(/(?<!\d)(\d{1,2})[-/.](\d{1,2})[-/.](20\d{2})(?!\d)/);
@@ -100,7 +154,7 @@ export function extractOcrFields(rawText: string): OcrExtractedFields {
       if (m && !/(فاتورة|إجمالي|ضريبة)/.test(m[1])) out.product = cleanValue(m[1]);
     }
     if (!out.store && /(متجر|محل|شركة|مؤسسة)/.test(line) && !/(فاتورة|ضريبة|إجمالي)/.test(line) && line.length <= 60) {
-      out.store = cleanValue(line.replace(/^.*?(متجر|محل|شركة|مؤسسة)/, '$1'));
+      out.store = cleanStoreName(line.replace(/^.*?(متجر|محل|شركة|مؤسسة)/, '$1'));
     }
   }
   // Known brand names actually printed in the text (never guessed).
