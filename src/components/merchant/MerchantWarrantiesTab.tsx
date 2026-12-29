@@ -419,7 +419,7 @@ export function MerchantWarrantiesTab({
             <p className="text-[12px] text-[#5d786a]">
               {isEn
                 ? 'Send directly to the consumer account by mobile or scan their personal QR.'
-                : 'أرسل الضمان مباشرة لحساب المستهلك برقم الجوال أو عبر مسح رمزه الشخصي.'}
+                : 'امسح رمز العميل الشخصي لالتقاط رقمه، ثم أرسل له رابط القبول واتساب أو اعرض QR.'}
             </p>
           </div>
         </div>
@@ -832,7 +832,7 @@ export function MerchantWarrantiesTab({
             <p className="mt-1 text-[12px] text-[#5d786a]">
               {isEn
                 ? 'Use the form to issue a digital warranty and send it directly to the customer.'
-                : 'استخدم النموذج المقابل لإصدار أول ضمان رقمي وسيظهر فوراً في حساب العميل.'}
+                : 'استخدم النموذج المقابل لإصدار أول ضمان رقمي، ثم أرسل رابط القبول للعميل.'}
             </p>
           </div>
         ) : (

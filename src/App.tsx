@@ -2276,8 +2276,8 @@ export default function App() {
             ? `Warranty ${newWarranty.id} saved (pending customer sign-up)`
             : `تم حفظ الضمان (${newWarranty.id}) بحالة معلّق بانتظار تسجيل العميل`
           : isEn
-            ? `Warranty ${newWarranty.id} sent directly to the customer`
-            : `تم إصدار وإرسال الضمان (${newWarranty.id}) إلى حساب العميل مباشرة`
+            ? `Warranty ${newWarranty.id} issued — send the accept link via WhatsApp or show the QR`
+            : `تم إصدار الضمان (${newWarranty.id}) — أرسل رابط القبول للعميل واتساب أو اعرض QR`
       );
     },
     [isEn, showToast]

@@ -8,6 +8,7 @@ import {
   Clock,
   Copy,
   MessageCircle,
+  MessageSquareText,
   QrCode,
   User,
   X,
@@ -15,7 +16,8 @@ import {
 } from 'lucide-react';
 import type { Warranty } from '../types/warranty';
 import { useLanguage } from '../i18n';
-import { buildIssuedAcceptUrl, buildWhatsAppIssuedUrl } from '../utils/transferLink';
+import { buildIssuedAcceptUrl, buildSmsIssuedUrl, buildWhatsAppIssuedUrl } from '../utils/transferLink';
+import { normalizeSaudiPhone } from '../utils/phoneAuth';
 import { auth } from '../firebase';
 import { maskPhone } from '../utils/warrantyLogic';
 import { publishTransferCode } from '../services/cloudSync';
@@ -121,8 +123,7 @@ export function IssuedWarrantyQRModal({
   const isAccepted = warranty.consumerAcceptanceStatus === 'accepted';
   const isRejected = warranty.consumerAcceptanceStatus === 'rejected';
   const isPendingAcceptance =
-    warranty.consumerAcceptanceStatus === 'pending_acceptance' &&
-    warranty.deliveryStatus !== 'pending_claim';
+    warranty.consumerAcceptanceStatus === 'pending_acceptance';
   const isDelivered =
     isAccepted ||
     warranty.deliveryStatus === 'delivered' ||
@@ -227,12 +228,12 @@ export function IssuedWarrantyQRModal({
                       : 'مقبول وموثّق من قِبل المستهلك'
                     : isPendingAcceptance
                       ? isEn
-                        ? 'Sent — consumer notified & awaiting acceptance'
-                        : 'تم الإرسال — وصل إشعار للمستهلك وبانتظار القبول'
+                        ? 'Awaiting customer acceptance — send the accept link via WhatsApp or show the QR'
+                        : 'بانتظار قبول العميل — أرسل له رابط القبول واتساب أو اعرض QR ليفتحه بحسابه'
                       : isDelivered
                         ? isEn
                           ? 'Delivered directly to the consumer account'
-                          : 'تم التسليم فوراً إلى حساب المستهلك'
+                          : 'تم التسليم إلى حساب المستهلك'
                         : isEn
                           ? 'Pending — waiting for consumer sign-in with this number'
                           : 'معلّق — بانتظار تسجيل دخول المستهلك بنفس الرقم'}
@@ -322,7 +323,7 @@ export function IssuedWarrantyQRModal({
               if (waOpening) return;
               setWaOpening(true);
               window.open(
-                buildWhatsAppIssuedUrl(warranty.store, warranty.product, acceptUrl, lang),
+                buildWhatsAppIssuedUrl(warranty.store, warranty.product, acceptUrl, lang, normalizeSaudiPhone(warranty.consumerPhone || '') || undefined),
                 '_blank',
                 'noopener,noreferrer',
               );
@@ -331,7 +332,20 @@ export function IssuedWarrantyQRModal({
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
           >
             <MessageCircle className="h-4 w-4" />
-            <span>{lang === 'ar' ? 'تحويل عبر واتساب + QR' : 'Transfer via WhatsApp + QR'}</span>
+            <span>{lang === 'ar' ? 'إرسال واتساب لرقم العميل' : 'WhatsApp to customer number'}</span>
+          </button>
+          <button
+            type="button"
+            disabled={linkState !== 'ready' || !normalizeSaudiPhone(warranty.consumerPhone || '')}
+            onClick={() => {
+              const phone = normalizeSaudiPhone(warranty.consumerPhone || '');
+              if (!phone) return;
+              window.location.href = buildSmsIssuedUrl(warranty.store, warranty.product, acceptUrl, phone, lang);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
+          >
+            <MessageSquareText className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'إرسال رسالة نصية لرقم العميل' : 'SMS to customer number'}</span>
           </button>
 
           <div className="flex flex-wrap items-center gap-2 pt-1">

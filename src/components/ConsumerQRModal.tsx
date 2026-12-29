@@ -132,8 +132,8 @@ export function ConsumerQRModal({
                 </h3>
                 <p className="text-[11.5px] text-[#bfe3d0]">
                   {isEn
-                    ? 'Show this code at checkout for instant delivery'
-                    : 'اعرض هذا الرمز عند الكاشير لاستلام الضمان فوراً'}
+                    ? 'Show this code at checkout to capture your number'
+                    : 'اعرض هذا الرمز عند الكاشير لالتقاط رقمك تلقائياً'}
                 </p>
               </div>
             </div>
@@ -190,8 +190,8 @@ export function ConsumerQRModal({
 
           <p className="text-[11.5px] leading-relaxed text-[#5d786a]">
             {isEn
-              ? 'When the merchant scans this QR, your mobile number is captured automatically and the digital warranty appears in your account.'
-              : 'عند مسح المتجر لهذا الرمز، يُلتقط رقم جوالك تلقائياً دون الحاجة لإملائه ويصلك الضمان الرقمي مباشرة.'}
+              ? 'When the merchant scans this QR your number is captured automatically; the merchant then sends a temporary accept link (WhatsApp or QR) to review and accept in your account.'
+              : 'عند مسح المتجر لهذا الرمز يُلتقط رقم جوالك تلقائياً دون إملائه، ثم يرسل لك المتجر رابط قبول مؤقتاً (واتساب أو QR) تفتحه بحسابك الفرد للمراجعة والقبول.'}
           </p>
 
           <div className="flex items-center gap-2">

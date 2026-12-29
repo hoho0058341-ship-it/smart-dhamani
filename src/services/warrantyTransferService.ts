@@ -330,9 +330,10 @@ export function issueAndSendWarranty(params: {
     return { ok: false, errorCode: 'duplicate_invoice' };
   }
 
-  const registered =
-    Boolean(input.consumerAccountId) || isConsumerRegisteredLocally(phone);
-  const deliveryStatus: WarrantyDeliveryStatus = registered ? 'delivered' : 'pending_claim';
+  // Scanning the personal QR only captures phone/accountId. The warranty
+  // is NOT in the consumer account until they open the one-time accept
+  // link/QR and accept, so it must stay pending_claim until then.
+  const deliveryStatus: WarrantyDeliveryStatus = 'pending_claim';
 
   const claimCode = generateBackupClaimCode();
   const claimExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
@@ -372,7 +373,7 @@ export function issueAndSendWarranty(params: {
     claimCode,
     claimExpiresAt,
     issuedToAccountId: input.consumerAccountId,
-    claimedAt: registered ? new Date().toISOString() : undefined,
+    claimedAt: undefined,
     consumerAcceptanceStatus: 'pending_acceptance',
     auditLog: input.previousAttemptId ? [{ id: `issue-${Date.now()}`, action: 'correct_resend', at: new Date().toISOString(), details: `previous:${input.previousAttemptId}` }] : undefined,
     createdAt: new Date().toISOString(),
@@ -383,7 +384,7 @@ export function issueAndSendWarranty(params: {
   return {
     ok: true,
     warranty,
-    deliveredImmediately: registered,
+    deliveredImmediately: false,
     backupQRString,
   };
 }
