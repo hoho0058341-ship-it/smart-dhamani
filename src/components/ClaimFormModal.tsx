@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ChevronDown, X } from 'lucide-react';
+import { ChevronDown, MessageCircle, Send, Wrench, X } from 'lucide-react';
 import type { ClaimTypeKey, Warranty } from '../types/warranty';
 import { CLAIM_TYPE_LABELS } from '../utils/warrantyLogic';
 import { MinistryActionButtons } from './MinistryActionButtons';
@@ -56,6 +56,8 @@ export function ClaimFormModal({
   }, [open, onClose]);
 
   if (!open) return null;
+  const selected = warranties.find((w) => w.id === warrantyId);
+  const storeDigits = (selected?.storePhone ?? '').replace(/\D/g, '').replace(/^0/, '966');
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -94,8 +96,9 @@ export function ClaimFormModal({
         className="animate-modal-in flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-2xl"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[#dcebe2] px-5 py-4">
-          <h2 id="claim-modal-title" className="text-[16px] font-bold text-[#0f4c2c]">
-            {isEn ? 'Create New Warranty Claim' : 'إنشاء مطالبة ضمان جديدة'}
+          <h2 id="claim-modal-title" className="flex items-center gap-2.5 text-[16px] font-bold text-[#0f4c2c]">
+            <span className="icon-3d grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-[#2d8f56] to-[#0f4c2c] text-[#f0cb6c]"><Wrench className="h-5 w-5" /></span>
+            {isEn ? 'Open a Maintenance Claim' : 'فتح مطالبة صيانة'}
           </h2>
           <button
             type="button"
@@ -199,11 +202,21 @@ export function ClaimFormModal({
             </>
           )}
 
+          {!selected?.merchantId && storeDigits.length >= 11 && (
+            <a
+              href={`https://wa.me/${storeDigits}?text=${encodeURIComponent(isEn ? `Maintenance claim for ${selected?.product ?? ''} from ${selected?.store ?? ''}: ${issueDescription}` : `مطالبة صيانة لمنتج ${selected?.product ?? ''} من ${selected?.store ?? ''}: ${issueDescription}`)}`}
+              target="_blank" rel="noreferrer"
+              className="flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#1b6b3e]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f4c2c]"
+            >
+              <span className="icon-3d grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[#2d8f56] to-[#0f4c2c] text-white"><MessageCircle className="h-4 w-4" /></span>
+              {isEn ? 'Send via WhatsApp to the store' : 'إرسال عبر واتساب للمتجر'}
+            </a>
+          )}
           <div className="border-t border-[#e8f2ec] pt-3">
             <span className="mb-2 block text-[11.5px] font-semibold text-[#5d786a]">
               {isEn
-                ? 'Direct contact with Ministry of Commerce if claim is rejected'
-                : 'تواصل مباشر مع وزارة التجارة عند رفض المطالبة'}
+                ? 'If the store does not respond or unjustifiably rejects the claim, you can file an official commercial report'
+                : 'في حال عدم استجابة المتجر أو رفضه غير المبرر للمطالبة، يمكنك رفع بلاغ تجاري رسمي'}
             </span>
             <MinistryActionButtons compact />
           </div>
@@ -220,9 +233,12 @@ export function ClaimFormModal({
           <button
             type="submit"
             disabled={warranties.length === 0}
-            className="min-h-[44px] rounded-xl bg-[#1b6b3e] px-5 text-[13px] font-bold text-white hover:bg-[#155a34] disabled:opacity-50"
+            className="flex min-h-[48px] items-center gap-2 rounded-xl bg-gradient-to-l from-[#1b6b3e] to-[#0f4c2c] px-5 text-[13.5px] font-extrabold text-white shadow-md hover:brightness-110 disabled:opacity-50"
           >
-            {isEn ? 'Save Claim' : 'حفظ المطالبة'}
+            <span className="icon-3d grid h-8 w-8 place-items-center rounded-lg bg-gradient-to-br from-[#f0cb6c] to-[#d4a63a] text-[#0f4c2c]"><Send className="h-4 w-4 -scale-x-100" /></span>
+            {selected?.merchantId
+              ? (isEn ? 'Send Claim to Store / Establishment' : 'إرسال المطالبة للمتجر / المنشأة')
+              : (isEn ? 'Save Claim' : 'حفظ المطالبة')}
           </button>
         </div>
       </form>

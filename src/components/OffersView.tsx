@@ -269,7 +269,7 @@ export function OffersView({
                   <button
                     type="button"
                     onClick={() => void handleCopy(offer.promoCode)}
-                    className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-[#1b6b3e] bg-[#eef8f2] px-2 text-[#0f4c2c] transition-colors hover:bg-[#e1f3e8]"
+                    className="soft-press flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border-2 border-dashed border-[#d4a63a] bg-gradient-to-br from-[#fdf6e0] to-[#eef8f2] px-2 text-[#0f4c2c]"
                   >
                     <span className="inline-flex items-center gap-1 text-[11.5px] font-bold">
                       <Copy className="h-3.5 w-3.5 text-[#1b6b3e]" />

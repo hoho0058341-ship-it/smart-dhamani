@@ -5,7 +5,7 @@ import { CLAIM_STATUS_META } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 
 const MERCHANT_STATUS_LABEL: Record<MerchantClaimStatusKey, { ar: string; en: string }> = {
-  new: { ar: 'جديدة', en: 'New' },
+  new: { ar: 'جديدة — بانتظار رد المتجر', en: 'New — awaiting store reply' },
   inspecting: { ar: 'قيد الفحص', en: 'Under inspection' },
   fixed_or_replaced: { ar: 'تم الإصلاح أو الاستبدال', en: 'Repaired or replaced' },
   closed: { ar: 'مغلقة', en: 'Closed' },
@@ -58,7 +58,7 @@ export function ClaimsView({
   ];
 
   return (
-    <section className="rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
+    <section className="glass-card overflow-hidden">
       <div className="flex flex-col justify-between gap-4 border-b border-[#dcebe2] p-4 sm:flex-row sm:items-center sm:p-5">
         <div
           role="tablist"

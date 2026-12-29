@@ -89,7 +89,7 @@ export function WarrantiesView({
   const hasFilters = query.trim() !== '' || statusFilter !== 'all' || categoryFilter !== 'all';
 
   return (
-    <section className="rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
+    <section className="glass-card overflow-hidden">
       <div className="space-y-3 border-b border-[#dcebe2] p-3 min-[431px]:space-y-4 sm:p-5">
         <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
           <div
@@ -122,7 +122,7 @@ export function WarrantiesView({
 
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-0 basis-full flex-1 sm:w-[235px] sm:basis-auto sm:flex-initial">
-              <Search className="pointer-events-none absolute top-1/2 start-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+              <span className="icon-3d pointer-events-none absolute top-1/2 start-2 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg bg-gradient-to-br from-[#2d8f56] to-[#0f4c2c] text-[#f0cb6c]"><Search className="h-4 w-4" /></span>
               <input
                 type="search"
                 value={query}

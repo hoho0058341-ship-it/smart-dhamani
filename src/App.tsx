@@ -2106,13 +2106,25 @@ export default function App() {
     };
 
     setClaims((prev) => [newClaim, ...prev]);
+    // Audit trail on the warranty itself (claim_created = تم رفع مطالبة صيانة).
+    setWarranties((prev) => prev.map((w) => w.id === warranty.id ? {
+      ...w,
+      auditLog: [...(w.auditLog ?? []), {
+        id: `audit-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        action: 'claim_created',
+        at: new Date().toISOString(),
+        details: newClaim.refNumber,
+      }],
+    } : w));
     setClaimModalState({ open: false });
     setActiveView('claims');
-    showToast(
-      isEn
-        ? `Claim ${newClaim.refNumber} created successfully`
-        : `تم إنشاء المطالبة رقم ${newClaim.refNumber}`
-    );
+    if (!newClaim.merchantId) {
+      showToast(
+        isEn
+          ? `Claim ${newClaim.refNumber} created successfully`
+          : `تم إنشاء المطالبة رقم ${newClaim.refNumber}`
+      );
+    }
     // Warranty issued by a merchant: send the claim to that merchant's
     // account too. Failure keeps the claim on this device only and is
     // said plainly instead of pretending the merchant received it.
@@ -2126,7 +2138,13 @@ export default function App() {
           'error'
         );
       } else {
-        void publishMerchantClaim(newClaim, consumerUid).catch(() => {
+        void publishMerchantClaim(newClaim, consumerUid).then(() => {
+          showToast(
+            isEn
+              ? 'Maintenance claim sent to the store successfully. The reply will reach you in the app'
+              : 'تم إرسال مطالبة الصيانة للمتجر بنجاح، وسيتم الرد عليك عبر التطبيق'
+          );
+        }).catch(() => {
           showToast(
             isEn
               ? 'Claim saved on this device, but sending it to the merchant failed. Check your connection.'

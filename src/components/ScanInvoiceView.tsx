@@ -995,10 +995,10 @@ export function ScanInvoiceView({
   return (
     <div className="mx-auto max-w-[840px] space-y-5">
       {/* Intro Header Card */}
-      <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
+      <section className="glass-card p-5 sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="flex items-start gap-3.5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#1b6b3e]">
+            <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#2d8f56] to-[#0f4c2c] text-[#f0cb6c]">
               <ScanLine className="h-6 w-6" />
             </span>
             <div>
@@ -1070,10 +1070,10 @@ export function ScanInvoiceView({
 
           {/* Corners + laser */}
           <div className="pointer-events-none absolute inset-6 z-10 sm:inset-10">
-            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#1b6b3e]" />
-            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#1b6b3e]" />
-            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#1b6b3e]" />
-            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#1b6b3e]" />
+            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#d4a63a]" />
+            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#d4a63a]" />
+            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#d4a63a]" />
+            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#d4a63a]" />
             <div className="absolute inset-x-2 inset-y-2 overflow-hidden">
               <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-l from-transparent via-[#34d399] to-transparent shadow-[0_0_8px_1px_rgba(25,135,84,0.7)]" />
             </div>
@@ -1864,20 +1864,20 @@ export function ScanInvoiceView({
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.productField}</label>
                   <input ref={(el) => { extraProductRefs.current[idx] = el; }} type="text" value={extra.product}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e]" />
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#d4a63a]" />
                   {!extra.extracted && <QuickChips storeName={draft.store} field="product" value={extra.product} isEn={lang === 'en'} inputRef={{ current: extraProductRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: v } : x))} />}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.brandField}</label>
                   <input ref={(el) => { extraBrandRefs.current[idx] = el; }} type="text" value={extra.brand}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e]" />
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#d4a63a]" />
                   {!extra.extracted && <QuickChips storeName={draft.store} field="brand" value={extra.brand} isEn={lang === 'en'} inputRef={{ current: extraBrandRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: v } : x))} />}
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.serialField}</label>
                   <div className="flex gap-2">
                     <input type="text" dir="ltr" value={extra.serialNumber}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, serialNumber: e.target.value } : x))} className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e]" />
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, serialNumber: e.target.value } : x))} className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#d4a63a]" />
                     <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget(idx)} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c] hover:bg-[#d8efe1]">
                       <ScanLine className="h-5 w-5" />
                     </button>
@@ -1885,7 +1885,7 @@ export function ScanInvoiceView({
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}</label>
-                  <input type="text" dir="ltr" value={extra.partNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, partNumber: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e]" />
+                  <input type="text" dir="ltr" value={extra.partNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, partNumber: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#d4a63a]" />
                 </div>
               </div>
               <p className="mt-2 text-[11.5px] leading-relaxed text-[#5d786a]">

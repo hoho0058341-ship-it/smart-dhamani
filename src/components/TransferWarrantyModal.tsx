@@ -221,6 +221,22 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
           </p>
           <p className="text-[11px] leading-relaxed text-[#5d786a]">{t.transfer.scanHint}</p>
 
+          <div className="grid grid-cols-4 gap-2 text-center text-[10.5px] font-bold text-[#0f4c2c]" aria-label={lang === 'ar' ? 'قنوات التسليم' : 'Delivery channels'}>
+            {[
+              { label: lang === 'ar' ? 'واتساب' : 'WhatsApp', gold: false },
+              { label: lang === 'ar' ? 'SMS قريباً' : 'SMS soon', gold: true },
+              { label: lang === 'ar' ? 'باركود QR' : 'QR code', gold: false },
+              { label: lang === 'ar' ? 'كود يدوي' : 'Manual code', gold: true },
+            ].map((c) => (
+              <span key={c.label} className="glass-card flex flex-col items-center gap-1 px-1 py-2">
+                <span className={`icon-3d grid h-9 w-9 place-items-center rounded-lg text-white ${c.gold ? 'bg-gradient-to-br from-[#f0cb6c] to-[#d4a63a] text-[#0f4c2c]' : 'bg-gradient-to-br from-[#2d8f56] to-[#0f4c2c]'}`}>
+                  <MessageCircle className="h-4 w-4" />
+                </span>
+                {c.label}
+              </span>
+            ))}
+          </div>
+
           <button
             type="button"
             disabled={waOpening}
