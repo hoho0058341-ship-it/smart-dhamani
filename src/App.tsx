@@ -88,6 +88,7 @@ import {
   notifyInvoiceAccepted,
   registerPushNotifications,
   claimSharedTransfer,
+  cancelTransferCode,
   checkIssuedLinkStatuses,
   fetchSharedTransfer,
   loadTransfers,
@@ -107,6 +108,7 @@ import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot, type SharedTransferRecord } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
+import { sameInvoiceSiblings } from './utils/transferSelection';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
@@ -362,6 +364,9 @@ export default function App() {
     null
   );
   const [transferPublishing, setTransferPublishing] = useState(false);
+  // Same-invoice product choice: siblings + the one chosen product.
+  const [transferSiblings, setTransferSiblings] = useState<Warranty[]>([]);
+  const [transferSelectedId, setTransferSelectedId] = useState<string | null>(null);
   const [redeemTransferOpen, setRedeemTransferOpen] = useState(false);
   const [redeemInitialCode, setRedeemInitialCode] = useState('');
   // Accept link (?t=DHM-TR-...): open redeem prefilled after sign-in.
@@ -915,7 +920,7 @@ export default function App() {
       setWarranties((prev) =>
         prev.map((w) =>
           w.id === warranty.id
-            ? { ...w, transferCode: rec.code, invoiceFingerprint: rec.originalInvoiceFingerprint }
+            ? { ...w, pendingTransferCode: rec.code, pendingTransferExpiresAt: rec.expiresAt, invoiceFingerprint: rec.originalInvoiceFingerprint }
             : w
         )
       );
@@ -931,10 +936,8 @@ export default function App() {
     [lang, showToast, transferPublishError]
   );
 
-  const handleOpenTransferModal = useCallback(
+  const startTransferForProduct = useCallback(
     (warranty: Warranty) => {
-      if (transferPublishing) return;
-      setSelectedWarrantyId(null);
       const existing = pendingTransfers.find(
         (r) =>
           r.warrantyId === warranty.id &&
@@ -942,18 +945,89 @@ export default function App() {
           new Date(r.expiresAt).getTime() > Date.now()
       );
       // Even an existing (possibly pre-update) code is republished and
-      // confirmed before it is shown again.
+      // confirmed before it is shown again. Creating/showing a code
+      // never hides or moves any card; only buyer acceptance does,
+      // and then only this chosen product.
       void publishAndShowTransfer(existing ?? buildPendingTransfer(warranty), warranty);
     },
-    [pendingTransfers, buildPendingTransfer, publishAndShowTransfer, transferPublishing]
+    [pendingTransfers, buildPendingTransfer, publishAndShowTransfer]
+  );
+
+  const handleOpenTransferModal = useCallback(
+    (warranty: Warranty) => {
+      if (transferPublishing) return;
+      setSelectedWarrantyId(null);
+      const siblings = sameInvoiceSiblings(warrantiesRef.current, warranty);
+      setTransferSiblings(siblings);
+      setTransferSelectedId(warranty.id);
+      if (siblings.length > 1) {
+        // Choose exactly one product first; no code is created yet.
+        setTransferModalWarrantyId(warranty.id);
+        setTransferModalRecord(null);
+        return;
+      }
+      startTransferForProduct(warranty);
+    },
+    [startTransferForProduct, transferPublishing]
+  );
+
+  const handleConfirmTransferSelection = useCallback(() => {
+    const chosen =
+      warrantiesRef.current.find((w) => w.id === transferSelectedId) ??
+      transferSiblings[0];
+    if (!chosen || transferPublishing) return;
+    startTransferForProduct(chosen);
+  }, [transferSelectedId, transferSiblings, startTransferForProduct, transferPublishing]);
+
+  const handleCancelTransfer = useCallback(
+    async (warranty: Warranty) => {
+      const rec = transferModalRecord;
+      if (!rec || transferPublishing) return;
+      const uid = auth.currentUser?.uid;
+      if (uid) {
+        try {
+          await cancelTransferCode(uid, rec.code);
+        } catch {
+          showToast(
+            lang === 'ar'
+              ? 'تعذّر إلغاء الكود سحابياً. تحقق من الاتصال وحاول مرة أخرى؛ لم ينتقل أي منتج.'
+              : 'Could not cancel the code. Check your connection; nothing was transferred.',
+            'error'
+          );
+          return;
+        }
+      }
+      // Cancelling touches no warranty card: every product stays put.
+      setPendingTransfers((prev) => prev.filter((r) => r.code !== rec.code));
+      setWarranties((prev) =>
+        prev.map((w) => (w.id === warranty.id && w.pendingTransferCode === rec.code ? { ...w, pendingTransferCode: undefined, pendingTransferExpiresAt: undefined } : w))
+      );
+      setTransferModalWarrantyId(null);
+      setTransferModalRecord(null);
+      showToast(
+        lang === 'ar'
+          ? 'أُلغي كود النقل، وبقيت كل منتجات الفاتورة عندك دون تغيير.'
+          : 'Transfer code cancelled; all invoice products stay with you.'
+      );
+    },
+    [transferModalRecord, transferPublishing, lang, showToast]
   );
 
   const handleRegenerateTransfer = useCallback(
     (warranty: Warranty) => {
       if (transferPublishing) return;
-      void publishAndShowTransfer(buildPendingTransfer(warranty), warranty);
+      // Kill the old code first so two live codes never exist.
+      const old = transferModalRecord;
+      const uid = auth.currentUser?.uid;
+      void (async () => {
+        if (old && uid) {
+          await cancelTransferCode(uid, old.code).catch(() => undefined);
+          setPendingTransfers((prev) => prev.filter((r) => r.code !== old.code));
+        }
+        void publishAndShowTransfer(buildPendingTransfer(warranty), warranty);
+      })();
     },
-    [buildPendingTransfer, publishAndShowTransfer, transferPublishing]
+    [buildPendingTransfer, publishAndShowTransfer, transferPublishing, transferModalRecord]
   );
 
   const handleRedeemTransfer = useCallback(
@@ -1631,7 +1705,12 @@ export default function App() {
       return;
     }
 
-    const newId = `w-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    // Every product card gets a guaranteed-unique id: a shared id
+    // would make transfer/sync treat two products as one card.
+    let newId = `w-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    while ([...warranties, ...added].some((w) => w.id === newId)) {
+      newId = `w-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    }
     const receiptMeta = payload.receipt
       ? {
           name: payload.receipt.name,
@@ -3163,12 +3242,26 @@ export default function App() {
       {transferModalWarrantyId && (
       <GenerateTransferModal
         isOpen={Boolean(transferModalWarrantyId)}
-        warranty={warranties.find((w) => w.id === transferModalWarrantyId) ?? null}
+        warranty={
+          warranties.find(
+            (w) => w.id === (transferModalRecord?.warrantyId ?? transferSelectedId ?? transferModalWarrantyId)
+          ) ?? null
+        }
         transferRecord={transferModalRecord}
+        siblings={transferSiblings}
+        selectedWarrantyId={transferSelectedId}
+        onSelectProduct={(item) => {
+          setTransferSelectedId(item.id);
+          setTransferModalWarrantyId(item.id);
+        }}
+        onConfirmSelection={handleConfirmTransferSelection}
+        onCancelTransfer={(w) => void handleCancelTransfer(w)}
         onRegenerate={handleRegenerateTransfer}
         onClose={() => {
           setTransferModalWarrantyId(null);
           setTransferModalRecord(null);
+          setTransferSiblings([]);
+          setTransferSelectedId(null);
         }}
         onCopied={() => showToast(t.transfer.codeCopied)}
       />

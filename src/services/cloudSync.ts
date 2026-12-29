@@ -311,6 +311,17 @@ export async function publishTransferCode(
   }
 }
 
+/**
+ * Cancel an unclaimed transfer code: delete the shared doc (rules
+ * allow the sender to delete own transfers) and the owner copy.
+ * No warranty is touched — cancelling/expiring moves nothing.
+ */
+export async function cancelTransferCode(uid: string, code: string): Promise<void> {
+  assertOwner(uid);
+  await deleteDoc(doc(db, 'transfers', code));
+  await deleteDoc(doc(db, 'users', uid, 'transfers', code)).catch(() => undefined);
+}
+
 export async function syncTransfers(uid: string, transfers: PendingTransferRecord[]): Promise<void> {
   assertOwner(uid);
   let firstError: unknown = null;

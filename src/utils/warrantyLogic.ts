@@ -100,9 +100,29 @@ export function markTransferredOut(
       !(r.warrantySnapshot as { issuedByMerchant?: unknown } | undefined)?.issuedByMerchant
   );
   if (claimed.length === 0) return warranties;
+  // Exactly ONE seller card moves per claimed code — the chosen
+  // product only. Other products from the same invoice (same invoice
+  // number/fingerprint) must stay active with the seller, even if a
+  // legacy duplicate id makes several cards share the warrantyId:
+  // pick the single best snapshot match (serial, then product/price).
+  const chosenIndexByCode = new Map<string, number>();
+  for (const rec of claimed) {
+    const snap = rec.warrantySnapshot as Partial<Warranty> | undefined;
+    let best = -1;
+    let bestScore = -1;
+    warranties.forEach((w, i) => {
+      if (w.id !== rec.warrantyId) return;
+      let score = 0;
+      if (snap?.serialNumber && w.serialNumber === snap.serialNumber) score += 4;
+      if (snap?.product && w.product === snap.product) score += 2;
+      if (snap?.price && w.price === snap.price) score += 1;
+      if (score > bestScore) { bestScore = score; best = i; }
+    });
+    if (best >= 0) chosenIndexByCode.set(rec.code, best);
+  }
   let changed = false;
-  const next = warranties.map((w) => {
-    const rec = claimed.find((r) => r.warrantyId === w.id);
+  const next = warranties.map((w, i) => {
+    const rec = claimed.find((r) => chosenIndexByCode.get(r.code) === i);
     if (!rec) return w;
     const patch: Partial<Warranty> = {
       transferredOut: true,

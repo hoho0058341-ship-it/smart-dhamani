@@ -9,6 +9,12 @@ interface GenerateTransferModalProps {
   isOpen: boolean;
   warranty: Warranty | null;
   transferRecord: PendingTransferRecord | null;
+  /** Products from the same invoice; >1 shows a one-product choice first. */
+  siblings?: Warranty[];
+  selectedWarrantyId?: string | null;
+  onSelectProduct?: (warranty: Warranty) => void;
+  onConfirmSelection?: () => void;
+  onCancelTransfer?: (warranty: Warranty) => void;
   onRegenerate: (warranty: Warranty) => void;
   onClose: () => void;
   onCopied?: () => void;
@@ -18,6 +24,11 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
   isOpen,
   warranty,
   transferRecord,
+  siblings = [],
+  selectedWarrantyId,
+  onSelectProduct,
+  onConfirmSelection,
+  onCancelTransfer,
   onRegenerate,
   onClose,
   onCopied,
@@ -56,7 +67,64 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
     };
   }, [isOpen, warranty, transferRecord]);
 
-  if (!isOpen || !warranty || !transferRecord) return null;
+  if (!isOpen || !warranty) return null;
+
+  // Same-invoice products: choose exactly ONE product to transfer.
+  // No code exists yet in this phase, so nothing moves or hides.
+  if (!transferRecord) {
+    const ar = lang === 'ar';
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f2e20]/55 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label={t.transfer.modalTitle}>
+        <div className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl">
+          <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><ArrowLeftRight className="h-5 w-5" /></span>
+              <div>
+                <h3 className="text-base font-extrabold">{t.transfer.modalTitle}</h3>
+                <p className="mt-0.5 text-xs text-white/80">{ar ? 'اختر المنتج الذي تريد نقله فقط' : 'Choose the one product to transfer'}</p>
+              </div>
+            </div>
+            <button type="button" onClick={onClose} aria-label={t.nav.close} className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"><X className="h-5 w-5" /></button>
+          </div>
+          <div className="max-h-[calc(100dvh-7rem)] space-y-3 overflow-y-auto p-4">
+            <p className="text-xs leading-relaxed text-[#3f5c4d]">
+              {ar
+                ? `هذه الفاتورة فيها ${siblings.length} منتجات. سيُنشأ كود نقل للمنتج المختار فقط، وباقي المنتجات تبقى عندك سارية دون أي تغيير.`
+                : `This invoice has ${siblings.length} products. A transfer code is created for the chosen product only; the rest stay active with you.`}
+            </p>
+            <div className="space-y-2" role="radiogroup" aria-label={ar ? 'اختيار منتج النقل' : 'Transfer product choice'}>
+              {siblings.map((item) => {
+                const selected = (selectedWarrantyId ?? warranty.id) === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => onSelectProduct?.(item)}
+                    className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-start transition ${selected ? 'border-[#198754] bg-[#e8f5ee]' : 'border-[#dcebe2] bg-white hover:bg-[#f7fbf8]'}`}
+                  >
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#198754] bg-[#198754] text-white' : 'border-[#b9d4c4] text-transparent'}`}><Check className="h-3 w-3" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-extrabold text-[#0f2e20]">{item.product}</span>
+                      <span className="mt-0.5 block text-[11px] text-[#5d786a]">
+                        {item.serialNumber ? <span dir="ltr" className="font-mono">{item.serialNumber}</span> : (ar ? 'بدون رقم تسلسلي' : 'No serial')}
+                        {item.price ? <span dir="ltr" className="tabular-nums"> · {item.price} SAR</span> : null}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button type="button" onClick={onConfirmSelection} className="w-full rounded-xl bg-[#198754] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#146c43]">
+              {ar ? 'إنشاء كود نقل للمنتج المختار فقط' : 'Create transfer code for the chosen product only'}
+            </button>
+            <button type="button" onClick={onClose} className="w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4faf6]">{t.nav.cancel}</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const handleCopy = async () => {
     try {
@@ -167,7 +235,24 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             <span>{lang === 'ar' ? 'تحويل عبر واتساب + QR' : 'Transfer via WhatsApp + QR'}</span>
           </button>
 
-          <div className="flex items-center justify-center gap-2 pt-1">
+          {siblings.length > 1 && (
+            <p className="rounded-xl bg-[#e8f5ee] px-3 py-2 text-[11px] font-bold leading-relaxed text-[#0f5132]">
+              {lang === 'ar'
+                ? `هذا الكود لمنتج «${warranty.product}» فقط. باقي منتجات الفاتورة تبقى عندك، ولا ينتقل هذا المنتج إلا بعد قبول المشتري.`
+                : `This code is for “${warranty.product}” only. Other invoice products stay with you; it moves only after the buyer accepts.`}
+            </p>
+          )}
+
+          <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+            {onCancelTransfer && (
+              <button
+                type="button"
+                onClick={() => onCancelTransfer(warranty)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#f5c2c7] bg-white px-4 py-2 text-xs font-bold text-[#c84b4b] transition hover:bg-[#fceeee]"
+              >
+                <span>{lang === 'ar' ? 'إلغاء كود النقل' : 'Cancel transfer code'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onRegenerate(warranty)}
