@@ -32,7 +32,7 @@ export function WarrantyCard({
   onStartClaim,
   onReviewIncoming,
 }: WarrantyCardProps) {
-  const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatInvoiceStatus } =
+  const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatWarrantyDuration, formatInvoiceStatus } =
     useLanguage();
 
   const statusStyles = {
@@ -135,18 +135,7 @@ export function WarrantyCard({
             >
               <StatusIcon className="h-3.5 w-3.5 shrink-0" />
               <span>
-                {formatWarrantyStatus(status.key)} · {warranty.months}{' '}
-                {lang === 'ar'
-                  ? warranty.months === 1
-                    ? 'شهر'
-                    : warranty.months === 2
-                      ? 'شهران'
-                      : warranty.months <= 10
-                        ? 'أشهر'
-                        : 'شهراً'
-                  : warranty.months === 1
-                    ? 'mo'
-                    : 'mos'}
+                {formatWarrantyStatus(status.key)} · {formatWarrantyDuration(warranty)}
               </span>
             </span>
 

@@ -349,6 +349,23 @@ export function formatSAR(amount: number | string): string {
   })} ر.س`;
 }
 
+export function formatDurationDaysArabic(days: number): string {
+  const d = Math.trunc(days);
+  if (d === 1) return 'يوم واحد';
+  if (d === 2) return 'يومان';
+  if (d >= 3 && d <= 10) return `${d} أيام`;
+  return `${d} يوماً`;
+}
+
+/** Duration label honoring a days-based warranty (يوم واحد/أيام) over months. */
+export function formatWarrantyDurationArabic(
+  w: Pick<Warranty, 'months' | 'warrantyDays'> | null | undefined
+): string {
+  const days = typeof w?.warrantyDays === 'number' && w.warrantyDays > 0 ? Math.trunc(w.warrantyDays) : 0;
+  if (days > 0) return formatDurationDaysArabic(days);
+  return formatDurationArabic(Number(w?.months) || 0);
+}
+
 export function formatDurationArabic(months: number): string {
   if (months === 1) return 'شهر واحد';
   if (months === 2) return 'شهران';
@@ -509,9 +526,16 @@ export function validateWarrantyForm(values: WarrantyFormValues): WarrantyFormEr
     errors.purchase = 'يرجى تحديد تاريخ شراء صحيح';
   }
 
-  const months = Number(values.months);
-  if (!values.months.trim() || !Number.isInteger(months) || months < 1 || months > 240) {
-    errors.months = 'مدة الضمان يجب أن تكون بين 1 و 240 شهراً';
+  if (values.durationUnit === 'days') {
+    const days = Number(values.days);
+    if (!values.days?.trim() || !Number.isInteger(days) || days < 1 || days > 3650) {
+      errors.days = 'مدة الضمان يجب أن تكون بين 1 و 3650 يوماً';
+    }
+  } else {
+    const months = Number(values.months);
+    if (!values.months.trim() || !Number.isInteger(months) || months < 1 || months > 240) {
+      errors.months = 'مدة الضمان يجب أن تكون بين 1 و 240 شهراً';
+    }
   }
 
   if (values.price.trim()) {
@@ -560,7 +584,7 @@ export function buildWarrantiesCSV(
     'الرقم التسلسلي',
     'التصنيف',
     'تاريخ الشراء',
-    'مدة الضمان (شهر)',
+    'مدة الضمان',
     'تاريخ الانتهاء',
     'الحالة',
     'تذكير الاستبدال 7 أيام',
@@ -579,7 +603,7 @@ export function buildWarrantiesCSV(
       w.serialNumber ?? '',
       w.category,
       w.purchase,
-      w.months,
+      formatWarrantyDurationArabic(w),
       status.endDateIso,
       status.label,
       w.returnReminderEnabled ? 'مفعل' : 'غير مفعل',

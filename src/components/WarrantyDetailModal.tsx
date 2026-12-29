@@ -73,6 +73,7 @@ export function WarrantyDetailModal({
     lang,
     formatDate,
     formatDuration,
+    formatWarrantyDuration,
     formatRemaining,
     formatSAR,
     formatCategory,
@@ -466,7 +467,7 @@ export function WarrantyDetailModal({
             <div className="rounded-xl bg-[#f7fbf8] p-3">
               <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.expiryDate}</dt>
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
-                {formatDate(status.endDate)} · {warranty.warrantyDays ? (lang === 'ar' ? `${warranty.warrantyDays} يوم` : `${warranty.warrantyDays} days`) : formatDuration(warranty.months)}
+                {formatDate(status.endDate)} · {formatWarrantyDuration(warranty)}
               </dd>
             </div>
 

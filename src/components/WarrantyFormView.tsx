@@ -32,6 +32,7 @@ interface WarrantyFormViewProps {
 }
 
 const MONTH_PRESETS = [6, 12, 24, 36, 60];
+const DAY_PRESETS = [1, 7, 14, 30, 90];
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 export function WarrantyFormView({
@@ -44,7 +45,7 @@ export function WarrantyFormView({
   onSubmit,
   onCancel,
 }: WarrantyFormViewProps) {
-  const { t, lang, formatDate, formatDuration, formatCategory } = useLanguage();
+  const { t, lang, formatDate, formatDuration, formatWarrantyDuration, formatCategory } = useLanguage();
   const [values, setValues] = useState<WarrantyFormValues>(initialValues);
   const [errors, setErrors] = useState<WarrantyFormErrors>({});
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -79,7 +80,7 @@ export function WarrantyFormView({
 
   const LOCKED_FIELDS: Array<keyof WarrantyFormValues> = [
     'product', 'brand', 'store', 'branch', 'category', 'invoice', 'vatNumber',
-    'serialNumber', 'storePhone', 'purchase', 'months', 'price', 'receipt', 'receiptMeta',
+    'serialNumber', 'storePhone', 'purchase', 'months', 'durationUnit', 'days', 'price', 'receipt', 'receiptMeta',
   ];
   const setField = <K extends keyof WarrantyFormValues>(
     field: K,
@@ -179,13 +180,17 @@ export function WarrantyFormView({
   };
 
   const numericMonths = Number(values.months);
+  const numericDays = Number(values.days);
+  const isDays = values.durationUnit === 'days';
   const hasPreviewExpiry =
     /^\d{4}-\d{2}-\d{2}$/.test(values.purchase) &&
-    Number.isInteger(numericMonths) &&
-    numericMonths >= 1 &&
-    numericMonths <= 240;
+    (isDays
+      ? Number.isInteger(numericDays) && numericDays >= 1 && numericDays <= 3650
+      : Number.isInteger(numericMonths) && numericMonths >= 1 && numericMonths <= 240);
   const previewExpiryDate = hasPreviewExpiry
-    ? addMonthsClamped(values.purchase, numericMonths)
+    ? isDays
+      ? new Date(new Date(`${values.purchase}T00:00:00Z`).getTime() + numericDays * 86_400_000)
+      : addMonthsClamped(values.purchase, numericMonths)
     : null;
 
   const inputBase =
@@ -409,35 +414,36 @@ export function WarrantyFormView({
 
           <div>
             <label htmlFor="warrantyMonths" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
-              {t.scanner.monthsField} *
+              {t.warranties.duration} *
             </label>
-            <input
-              id="warrantyMonths"
-              disabled={locked}
-              type="number" lang="en"
-              min={1}
-              max={240}
-              value={values.months}
-              onChange={(e) => setField('months', e.target.value)}
-              className={`${inputBase} tabular-nums ${errors.months ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
-            />
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {MONTH_PRESETS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={locked}
-                  onClick={() => setField('months', String(preset))}
-                  className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums transition-colors ${
-                    Number(values.months) === preset
-                      ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
-                      : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'
-                  }`}
-                >
-                  {lang === 'ar' ? (preset === 6 ? '6 أشهر' : `${preset} شهراً`) : `${preset} mo`}
-                </button>
-              ))}
+            <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-[#e8f5ee] p-1">
+              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'days')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${isDays ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأيام' : 'Days'}</button>
+              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'months')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${!isDays ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأشهر' : 'Months'}</button>
             </div>
+            {isDays ? (
+              <>
+                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={3650} value={values.days ?? ''} onChange={(e) => setField('days', e.target.value)} className={`${inputBase} tabular-nums ${errors.days ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`} />
+                {errors.days ? <p className="mt-1 text-[11.5px] font-semibold text-[#c84b4b]">{errors.days}</p> : null}
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {DAY_PRESETS.map((preset) => (
+                    <button key={preset} type="button" disabled={locked} onClick={() => setField('days', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.days) === preset ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
+                      {lang === 'ar' ? (preset === 1 ? 'يوم واحد' : preset === 30 ? '30 يوماً' : `${preset} أيام`) : preset === 1 ? '1 day' : `${preset} days`}
+                    </button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <>
+                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={240} value={values.months} onChange={(e) => setField('months', e.target.value)} className={`${inputBase} tabular-nums ${errors.months ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`} />
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {MONTH_PRESETS.map((preset) => (
+                    <button key={preset} type="button" disabled={locked} onClick={() => setField('months', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.months) === preset ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
+                      {lang === 'ar' ? (preset === 6 ? '6 أشهر' : `${preset} شهراً`) : `${preset} mo`}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
 
           <div>
@@ -623,7 +629,7 @@ export function WarrantyFormView({
               </div>
               <div className="flex items-center justify-between">
                 <dt className="text-[#5d786a]">{t.warranties.duration}</dt>
-                <dd className="font-semibold text-[#0f2e20]">{formatDuration(numericMonths)}</dd>
+                <dd className="font-semibold text-[#0f2e20]">{formatWarrantyDuration({ months: numericMonths, warrantyDays: isDays ? numericDays : undefined })}</dd>
               </div>
               <div className="flex items-center justify-between border-t border-[#e8f2ec] pt-2.5">
                 <dt className="font-semibold text-[#0f5132]">{t.warranties.expiryDate}</dt>

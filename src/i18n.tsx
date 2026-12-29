@@ -15,6 +15,7 @@ import {
   coerceStoredDate,
   formatArabicDate,
   formatDurationArabic,
+  formatDurationDaysArabic,
   formatRemainingText,
   formatSAR as formatSARAr,
 } from './utils/warrantyLogic';
@@ -794,6 +795,7 @@ interface LanguageContextValue {
   formatDate: (dateInput: unknown) => string;
   formatSAR: (amount: number | string) => string;
   formatDuration: (months: number) => string;
+  formatWarrantyDuration: (w: { months: number; warrantyDays?: number }) => string;
   formatRemaining: (status: WarrantyStatusInfo) => string;
   formatCategory: (category: WarrantyCategory) => string;
   formatWarrantyStatus: (key: WarrantyStatusInfo['key']) => string;
@@ -864,6 +866,11 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         if (months === 24) return '2 years (24 months)';
         if (months === 36) return '3 years (36 months)';
         return `${months} months`;
+      },
+      formatWarrantyDuration: (w) => {
+        const days = typeof w?.warrantyDays === 'number' && w.warrantyDays > 0 ? Math.trunc(w.warrantyDays) : 0;
+        if (days > 0) return isRTL ? formatDurationDaysArabic(days) : days === 1 ? '1 day' : `${days} days`;
+        return isRTL ? formatDurationArabic(Number(w?.months) || 0) : (Number(w?.months) === 1 ? '1 month' : `${Number(w?.months) || 0} months`);
       },
       formatRemaining: (status) => {
         if (isRTL) return formatRemainingText(status);

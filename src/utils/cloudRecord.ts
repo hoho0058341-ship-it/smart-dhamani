@@ -124,6 +124,11 @@ export function cleanRecordForCloud<T extends Record<string, unknown>>(
       if (Number.isFinite(months)) out[key] = Math.min(1200, Math.max(0, months));
       continue;
     }
+    if (key === 'warrantyDays') {
+      const days = Number(value);
+      if (Number.isFinite(days) && days > 0) out[key] = Math.min(3650, Math.trunc(days));
+      continue;
+    }
     if (key === 'warningThresholdDays') {
       const days = Number(value);
       if (Number.isFinite(days)) out[key] = Math.min(3650, Math.max(0, days));
@@ -248,6 +253,10 @@ export function diagnoseCloudRefusal(
   if (merged.months !== undefined &&
       !(typeof merged.months === 'number' && merged.months >= 0 && merged.months <= 1200)) {
     bad.push('months');
+  }
+  if (merged.warrantyDays !== undefined &&
+      !(typeof merged.warrantyDays === 'number' && merged.warrantyDays >= 1 && merged.warrantyDays <= 3650)) {
+    bad.push('warrantyDays');
   }
   if (merged.price !== undefined &&
       !(typeof merged.price === 'number' ||

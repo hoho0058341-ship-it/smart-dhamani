@@ -17,6 +17,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
     dir,
     formatDate,
     formatDuration,
+    formatWarrantyDuration,
     formatSAR,
     formatCategory,
     formatWarrantyStatus,
@@ -120,7 +121,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
               </div>
               <div>
                 <dt className="text-xs text-[#5d786a]">{isEn ? 'Duration' : 'مدة الضمان'}</dt>
-                <dd className="mt-1 font-semibold">{formatDuration(payload.warranty.months)}</dd>
+                <dd className="mt-1 font-semibold">{formatWarrantyDuration(payload.warranty)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-[#5d786a]">{isEn ? 'Status' : 'الحالة الحالية'}</dt>

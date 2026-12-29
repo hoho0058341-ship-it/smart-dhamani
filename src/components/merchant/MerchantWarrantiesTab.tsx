@@ -92,6 +92,7 @@ export function MerchantWarrantiesTab({
     formatWarrantyStatus,
     formatInvoiceStatus,
     formatDuration,
+    formatWarrantyDuration,
   } = useLanguage();
   const isEn = lang === 'en';
 
@@ -105,7 +106,7 @@ export function MerchantWarrantiesTab({
   const [scannedCustomer, setScannedCustomer] = useState<ConsumerIdentityQRPayload | null>(null);
 
   // Duration unit: months vs years
-  const [durationUnit, setDurationUnit] = useState<'months' | 'years'>('months');
+  const [durationUnit, setDurationUnit] = useState<'days' | 'months' | 'years'>('months');
   const [durationValue, setDurationValue] = useState(String(settings.defaultWarrantyMonths || 24));
 
   // Form fields
@@ -191,7 +192,8 @@ export function MerchantWarrantiesTab({
     setError('');
 
     const rawDuration = Math.max(1, Number(durationValue) || 12);
-    const months = durationUnit === 'years' ? rawDuration * 12 : rawDuration;
+    const months = durationUnit === 'days' ? 0 : durationUnit === 'years' ? rawDuration * 12 : rawDuration;
+    const warrantyDays = durationUnit === 'days' ? Math.min(3650, Math.trunc(rawDuration)) : undefined;
 
     const result = issueAndSendWarranty({
       merchantSession: session,
@@ -203,6 +205,7 @@ export function MerchantWarrantiesTab({
         product: issueProduct,
         invoice: issueInvoice,
         months,
+        warrantyDays,
         category: issueCategory,
         price: issuePrice,
         brand: issueBrand,
@@ -336,7 +339,7 @@ export function MerchantWarrantiesTab({
           `Product: ${w.product}`,
           `Invoice: ${w.invoice}`,
           `Customer Mobile: ${maskPhone(w.consumerPhone) || '—'}`,
-          `Duration: ${formatDuration(w.months)} (Expires: ${formatDate(st.endDate)})`,
+          `Duration: ${formatWarrantyDuration(w)} (Expires: ${formatDate(st.endDate)})`,
         ].join('\n')
       : [
           `شهادة ضمان رقمي — ${merchantName}`,
@@ -344,7 +347,7 @@ export function MerchantWarrantiesTab({
           `المنتج: ${w.product}`,
           `رقم الفاتورة: ${w.invoice}`,
           `جوال العميل: ${maskPhone(w.consumerPhone) || '—'}`,
-          `مدة الضمان: ${formatDuration(w.months)} (ينتهي: ${formatDate(st.endDate)})`,
+          `مدة الضمان: ${formatWarrantyDuration(w)} (ينتهي: ${formatDate(st.endDate)})`,
         ].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -552,17 +555,35 @@ export function MerchantWarrantiesTab({
                   id="issue-duration"
                   type="number" lang="en"
                   min="1"
-                  max={durationUnit === 'years' ? 10 : 120}
+                  max={durationUnit === 'years' ? 10 : durationUnit === 'days' ? 3650 : 120}
                   value={durationValue}
                   onChange={(e) => setDurationValue(e.target.value)}
                   className="min-h-[44px] w-24 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-center font-mono text-[14px] font-bold outline-none focus:border-[#198754] focus:bg-white"
                 />
-                <div className="grid flex-1 grid-cols-2 gap-1 rounded-xl bg-[#e8f5ee] p-1">
+                <div className="grid flex-1 grid-cols-3 gap-1 rounded-xl bg-[#e8f5ee] p-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (durationUnit !== 'days') {
+                        const cur = Number(durationValue) || 12;
+                        setDurationValue(String(durationUnit === 'years' ? Math.max(1, cur * 365) : Math.max(1, cur * 30)));
+                        setDurationUnit('days');
+                      }
+                    }}
+                    className={`min-h-[36px] rounded-lg text-[12px] font-bold transition-colors ${
+                      durationUnit === 'days' ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'
+                    }`}
+                  >
+                    {isEn ? 'Days' : 'أيام'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => {
                       if (durationUnit === 'years') {
                         setDurationValue(String(Math.max(1, (Number(durationValue) || 1) * 12)));
+                        setDurationUnit('months');
+                      } else if (durationUnit === 'days') {
+                        setDurationValue(String(Math.max(1, Math.round((Number(durationValue) || 30) / 30))));
                         setDurationUnit('months');
                       }
                     }}
@@ -579,6 +600,9 @@ export function MerchantWarrantiesTab({
                         setDurationValue(
                           String(Math.max(1, Math.round((Number(durationValue) || 12) / 12)))
                         );
+                        setDurationUnit('years');
+                      } else if (durationUnit === 'days') {
+                        setDurationValue(String(Math.max(1, Math.round((Number(durationValue) || 365) / 365))));
                         setDurationUnit('years');
                       }
                     }}
@@ -615,6 +639,9 @@ export function MerchantWarrantiesTab({
 
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[12px] font-bold text-[#3f5c4d]">{isEn ? 'Quick duration:' : 'مدة سريعة:'}</span>
+            {[1, 7, 30].map((d) => (
+              <button key={`d${d}`} type="button" onClick={() => { setDurationUnit('days'); setDurationValue(String(d)); }} className={`min-h-[34px] rounded-lg px-3 text-[12px] font-bold ${durationUnit === 'days' && Number(durationValue) === d ? 'bg-[#0f5132] text-white' : 'bg-[#edf6f0] text-[#3f5c4d]'}`}>{isEn ? (d === 1 ? '1 day' : `${d} days`) : d === 1 ? 'يوم واحد' : d === 30 ? '30 يوماً' : `${d} أيام`}</button>
+            ))}
             {[6, 12, 24, 36].map((m) => (
               <button key={m} type="button" onClick={() => { setDurationUnit('months'); setDurationValue(String(m)); }} className={`min-h-[34px] rounded-lg px-3 text-[12px] font-bold ${durationUnit === 'months' && Number(durationValue) === m ? 'bg-[#0f5132] text-white' : 'bg-[#edf6f0] text-[#3f5c4d]'}`}>{m} {isEn ? 'months' : 'شهراً'}</button>
             ))}
@@ -884,7 +911,7 @@ export function MerchantWarrantiesTab({
                     >
                       <BadgeCheck className="h-3 w-3" />
                       <span>
-                        {formatWarrantyStatus(st.key)} · {formatDuration(w.months)}
+                        {formatWarrantyStatus(st.key)} · {formatWarrantyDuration(w)}
                       </span>
                     </span>
                   </div>
@@ -971,7 +998,7 @@ export function MerchantWarrantiesTab({
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
                     {w.consumerAcceptanceStatus === 'rejected' && (
-                      <button type="button" onClick={() => { setIssueStep(1); setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit('months'); setDurationValue(String(w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
+                      <button type="button" onClick={() => { setIssueStep(1); setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit(w.warrantyDays ? 'days' : 'months'); setDurationValue(String(w.warrantyDays || w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
                         {isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال'}
                       </button>
                     )}

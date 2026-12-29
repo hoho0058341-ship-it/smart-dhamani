@@ -1467,6 +1467,7 @@ export function ScanInvoiceView({
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {[
+                  { label: lang === 'ar' ? 'يوم واحد' : '1 day', days: 1, months: '' },
                   { label: lang === 'ar' ? '7 أيام' : '7 days', days: 7, months: '' },
                   { label: lang === 'ar' ? '30 يوم' : '30 days', days: 30, months: '' },
                   { label: lang === 'ar' ? '6 أشهر' : '6 months', days: 0, months: '6' },
@@ -1500,9 +1501,14 @@ export function ScanInvoiceView({
                   );
                 })}
               </div>
+              <div className="mt-2 flex items-center gap-2">
+                <label className="text-[11.5px] font-semibold text-[#0f5132]">{lang === 'ar' ? 'أو أيام مخصصة:' : 'Or custom days:'}</label>
+                <input type="number" lang="en" min={1} max={3650} value={draft.warrantyDays ?? ''} placeholder="1" onChange={(e) => { const v = Math.trunc(Number(e.target.value)); setDraft({ ...draft, warrantyDays: v >= 1 ? Math.min(3650, v) : undefined, months: v >= 1 ? '' : draft.months }); }} className="min-h-[36px] w-24 rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2 text-[13px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white" />
+                <span className="text-[11.5px] text-[#5d786a]">{lang === 'ar' ? 'يوم من تاريخ الشراء' : 'days from purchase'}</span>
+              </div>
               {draft.warrantyDays ? (
                 <p className="mt-1.5 text-[11.5px] font-semibold text-[#198754]">
-                  {lang === 'ar' ? `مدة الضمان: ${draft.warrantyDays} يوم من تاريخ الشراء` : `Warranty: ${draft.warrantyDays} days from purchase`}
+                  {lang === 'ar' ? `مدة الضمان: ${draft.warrantyDays === 1 ? 'يوم واحد' : `${draft.warrantyDays} يوم`} من تاريخ الشراء` : `Warranty: ${draft.warrantyDays} day(s) from purchase`}
                 </p>
               ) : null}
             </div>

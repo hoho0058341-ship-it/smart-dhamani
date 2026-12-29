@@ -71,7 +71,7 @@ export function IncomingWarrantyModal({
   onReturnToMerchant,
   onClose,
 }: IncomingWarrantyModalProps) {
-  const { lang, dir, isRTL, formatDate, formatDuration, formatSAR, formatCategory } = useLanguage();
+  const { lang, dir, isRTL, formatDate, formatDuration, formatWarrantyDuration, formatSAR, formatCategory } = useLanguage();
   const isEn = lang === 'en';
   const [activeIndex, setActiveIndex] = useState(0);
   const [rejectMode, setRejectMode] = useState(false);
@@ -297,7 +297,7 @@ export function IncomingWarrantyModal({
                 <span>{isEn ? 'Warranty Duration' : 'مدة الضمان'}</span>
               </dt>
               <dd className="mt-1 text-[13px] font-extrabold text-[#0f5132]">
-                {formatDuration(warranty.months)}
+                {formatWarrantyDuration(warranty)}
               </dd>
               <dd className="mt-0.5 text-[11px] text-[#5d786a]">
                 {isEn

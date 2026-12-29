@@ -371,6 +371,10 @@ export interface WarrantyFormValues {
   storePhone: string;
   purchase: string;
   months: string;
+  /** Warranty duration unit: months (default) or days (يوم واحد/أيام محددة). */
+  durationUnit?: 'months' | 'days';
+  /** Days count when durationUnit is 'days'. */
+  days?: string;
   price: string;
   category: WarrantyCategory;
   notes: string;

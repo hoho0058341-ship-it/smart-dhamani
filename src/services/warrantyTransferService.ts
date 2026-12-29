@@ -74,6 +74,7 @@ export interface IssuedWarrantyBackupQRPayload {
   store: string;
   invoice: string;
   months: number;
+  warrantyDays?: number;
   price: string;
   category: WarrantyCategory;
   purchase: string;
@@ -91,6 +92,8 @@ export interface IssueWarrantyInput {
   product: string;
   invoice: string;
   months: number;
+  /** Days-based warranty (يوم واحد/أيام); takes precedence over months. */
+  warrantyDays?: number;
   category: WarrantyCategory;
   price: string;
   brand: string;
@@ -232,6 +235,7 @@ export function encodeIssuedWarrantyBackupQR(
     store: warranty.store,
     invoice: warranty.invoice,
     months: warranty.months,
+    warrantyDays: warranty.warrantyDays,
     price: warranty.price,
     category: warranty.category,
     purchase: warranty.purchase,
@@ -355,7 +359,8 @@ export function issueAndSendWarranty(params: {
     vatNumber: merchantSettings.vatNumber || undefined,
     serialNumber: serialCleaned,
     purchase: today,
-    months: Math.max(1, Number(input.months) || merchantSettings.defaultWarrantyMonths || 24),
+    months: input.warrantyDays && input.warrantyDays > 0 ? 0 : Math.max(1, Number(input.months) || merchantSettings.defaultWarrantyMonths || 24),
+    warrantyDays: input.warrantyDays && input.warrantyDays > 0 ? Math.min(3650, Math.trunc(input.warrantyDays)) : undefined,
     price: input.price.trim(),
     category: input.category,
     notes: input.notes?.trim() || merchantSettings.receiptFooterNote || '',
@@ -449,6 +454,7 @@ export function claimIssuedWarrantyByQROrCode(params: {
         serialNumber: decoded.serialNumber,
         purchase: decoded.purchase,
         months: decoded.months,
+        warrantyDays: decoded.warrantyDays,
         price: decoded.price,
         category: decoded.category,
         notes: '',

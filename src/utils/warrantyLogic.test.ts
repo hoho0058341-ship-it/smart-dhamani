@@ -298,3 +298,41 @@ test('short warranty in days (7/30) expires by days, not months', () => {
   const s30 = getWarrantyStatus({ purchase: '2026-12-01', months: 1, warrantyDays: 30 }, 30, new Date(Date.UTC(2026, 11, 5)));
   assert.equal(s30.endDateIso, '2026-12-31');
 });
+
+test('days-based warranty: 1 day and custom days expiry, label and validation', async () => {
+  const { formatWarrantyDurationArabic, formatDurationDaysArabic } = await import('./warrantyLogic');
+  const oneDay = getWarrantyStatus(
+    { purchase: '2026-12-29', months: 0, warrantyDays: 1 },
+    30,
+    new Date(Date.UTC(2026, 11, 29))
+  );
+  assert.equal(oneDay.endDateIso, '2026-12-30');
+  assert.equal(oneDay.remainDays, 1);
+  assert.equal(oneDay.totalDays, 1);
+  const expired = getWarrantyStatus(
+    { purchase: '2026-12-29', months: 0, warrantyDays: 1 },
+    30,
+    new Date(Date.UTC(2026, 11, 31))
+  );
+  assert.equal(expired.key, 'expired');
+  const custom = getWarrantyStatus(
+    { purchase: '2026-12-29', months: 12, warrantyDays: 45 },
+    30,
+    new Date(Date.UTC(2026, 11, 29))
+  );
+  assert.equal(custom.endDateIso, '2027-02-12');
+  assert.equal(formatDurationDaysArabic(1), 'يوم واحد');
+  assert.equal(formatDurationDaysArabic(2), 'يومان');
+  assert.equal(formatDurationDaysArabic(7), '7 أيام');
+  assert.equal(formatWarrantyDurationArabic({ months: 0, warrantyDays: 1 }), 'يوم واحد');
+  assert.equal(formatWarrantyDurationArabic({ months: 12 }), 'سنة واحدة (12 شهراً)');
+  const base: WarrantyFormValues = {
+    product: 'منتج', brand: 'علامة', store: 'متجر', branch: '', invoice: '',
+    vatNumber: '', serialNumber: '', storePhone: '', purchase: '2026-12-29',
+    months: '', durationUnit: 'days', days: '1', price: '', category: 'أخرى',
+    notes: '', returnReminderEnabled: false,
+  };
+  assert.deepEqual(validateWarrantyForm(base), {});
+  assert.ok(validateWarrantyForm({ ...base, days: '0' }).days);
+  assert.ok(validateWarrantyForm({ ...base, days: '3651' }).days);
+});

@@ -137,6 +137,7 @@ export function MerchantPortalView({
     formatClaimStatus,
     formatClaimType,
     formatDuration,
+    formatWarrantyDuration,
   } = useLanguage();
   const isEn = lang === 'en';
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
@@ -685,7 +686,7 @@ export function MerchantPortalView({
                           </div>
                           <span className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${w.consumerAcceptanceStatus === 'rejected' ? 'bg-[#fceeee] text-[#b42318]' : w.consumerAcceptanceStatus === 'accepted' ? 'bg-[#e8f5ee] text-[#146c43]' : 'bg-[#fff4e6] text-[#a5560e]'}`}>
                             <BadgeCheck className="h-3 w-3" />
-                            <span>{w.consumerAcceptanceStatus === 'rejected' ? (isEn ? 'Rejected' : 'مرفوض') : w.consumerAcceptanceStatus === 'accepted' ? (isEn ? 'Accepted' : 'مقبول') : (isEn ? 'Pending acceptance' : 'بانتظار القبول')} · {formatDuration(w.months)}</span>
+                            <span>{w.consumerAcceptanceStatus === 'rejected' ? (isEn ? 'Rejected' : 'مرفوض') : w.consumerAcceptanceStatus === 'accepted' ? (isEn ? 'Accepted' : 'مقبول') : (isEn ? 'Pending acceptance' : 'بانتظار القبول')} · {formatWarrantyDuration(w)}</span>
                           </span>
                         </li>
                       ))}

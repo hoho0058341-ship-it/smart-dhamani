@@ -54,11 +54,13 @@ export function loadWarranties(): Warranty[] {
         invoice: typeof w.invoice === 'string' ? w.invoice : '',
         purchase: typeof w.purchase === 'string' && w.purchase ? w.purchase : '2026-01-01',
         months:
-          typeof w.months === 'number' && Number.isFinite(w.months) && w.months > 0
-            ? w.months
-            : Number(w.months) > 0
-              ? Number(w.months)
-              : 12,
+          typeof w.warrantyDays === 'number' && w.warrantyDays > 0
+            ? Math.max(0, Number(w.months) || 0)
+            : typeof w.months === 'number' && Number.isFinite(w.months) && w.months > 0
+              ? w.months
+              : Number(w.months) > 0
+                ? Number(w.months)
+                : 12,
         price: typeof w.price === 'string' ? w.price : String(w.price ?? ''),
         category:
           typeof w.category === 'string' && w.category
