@@ -199,8 +199,8 @@ export function MerchantOffersTab({
                 </h2>
                 <p className="text-[12px] text-[#5d786a]">
                   {isEn
-                    ? 'Appears instantly in Store Offers and consumer notifications.'
-                    : 'يصل العرض فوراً لقسم «عروض المتاجر» وإشعارات المستهلك.'}
+                    ? 'Published to registered customers; it appears in Store Offers when they open the app or refresh.'
+                    : 'يُنشر العرض للعملاء المسجلين ويظهر في «عروض المتاجر» عند فتحهم التطبيق أو التحديث.'}
                 </p>
               </div>
             </div>
@@ -452,7 +452,7 @@ export function MerchantOffersTab({
               </p>
             </div>
           ) : (
-            <div className="max-h-[600px] space-y-3 overflow-y-auto pe-1">
+            <div className="space-y-3">
               {offers.map((offer) => (
                 <article
                   key={offer.id}
@@ -521,11 +521,11 @@ export function MerchantOffersTab({
                     </span>
                   </div>
 
-                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-[#e8f2ec] pt-2.5">
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[#e8f2ec] pt-2.5">
                     <button
                       type="button"
                       onClick={() => onToggleOfferStatus(offer.id)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#dcebe2] bg-white px-2.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
                     >
                       {offer.status === 'active' ? (
                         <>
@@ -542,7 +542,7 @@ export function MerchantOffersTab({
                     <button
                       type="button"
                       onClick={() => onDeleteOffer(offer.id)}
-                      className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#f5c2c2] bg-white px-3 text-[12.5px] font-bold text-[#c84b4b] hover:bg-[#fceeee]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>{isEn ? 'Delete' : 'حذف'}</span>

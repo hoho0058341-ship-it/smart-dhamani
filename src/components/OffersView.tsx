@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { BadgeCheck, Calendar, Copy, Megaphone, Search, Tag } from 'lucide-react';
 import type { MerchantOffer, OfferTypeKey } from '../types/warranty';
 import { getTodayISODate } from '../utils/warrantyLogic';
+import { isOfferVisibleTo } from '../utils/offers';
 import { useLanguage } from '../i18n';
 
 interface OffersViewProps {
@@ -23,13 +24,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
     const q = query.trim().toLowerCase();
     return offers
       .filter((o) => {
-        if (o.status !== 'active') return false;
-        if (o.validUntil && o.validUntil < today) return false;
-        if (o.targetAudience === 'specific_phone') {
-          if (!consumerPhone || o.targetPhone?.replace(/\s+/g, '') !== consumerPhone.replace(/\s+/g, '')) {
-            return false;
-          }
-        }
+        if (!isOfferVisibleTo(o, consumerPhone, today)) return false;
         if (typeFilter !== 'all' && o.offerType !== typeFilter) return false;
         if (!q) return true;
         return (

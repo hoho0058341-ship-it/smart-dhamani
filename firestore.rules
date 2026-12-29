@@ -127,6 +127,7 @@ service cloud.firestore {
         && optString('fullName', 200)
         && optString('email', 320)
         && optString('phone', 40)
+        && optString('phoneNormalized', 40)
         && optString('city', 100)
         && optString('avatarUrl', 2048)
         && optString('role', 40)
@@ -322,6 +323,51 @@ service cloud.firestore {
         && data().zatcaVerified is bool
         && optDateLike('createdAt');
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // ---------- عروض المنشآت المشتركة ----------
+    // offers/{id}: ينشرها التاجر المسجل (merchantUid = حسابه) فيصل
+    // العرض للعملاء المسجلين عند فتح التطبيق/التحديث (لا إشعار
+    // خادمي على الخطة المجانية). العرض العام يقرأه أي مسجل، والعرض
+    // الموجه لرقم محدد لا يقرأه من هنا إلا التاجر نفسه، ويصل العميل
+    // المستهدف عبر offerInbox أدناه حتى لا تنكشف أرقام العملاء.
+    function validOffer() {
+      return data().size() <= 20
+        && data().merchantUid == request.auth.uid
+        && data().targetAudience in ['all', 'expiring_soon', 'specific_phone']
+        && data().status in ['active', 'paused']
+        && optString('id', 100)
+        && optString('merchantName', 300)
+        && optString('merchantCR', 32)
+        && optString('title', 300)
+        && optString('description', 2000)
+        && optString('offerType', 40)
+        && optString('discountValue', 100)
+        && optString('promoCode', 100)
+        && optString('targetPhone', 40)
+        && optString('targetPhoneNormalized', 40)
+        && optString('category', 100)
+        && optString('validUntil', 32)
+        && optString('createdAt', 64);
+    }
+    match /offers/{offerId} {
+      allow get, list: if signedIn()
+        && (resource.data.targetAudience != 'specific_phone'
+            || resource.data.merchantUid == request.auth.uid);
+      allow create, update: if signedIn() && validOffer();
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+    // offerInbox/{phone}/offers/{id}: نسخة العرض الموجه لعميل محدد.
+    // يقرأها فقط صاحب الرقم (phoneNormalized في ملفه)، وينشئها/
+    // يعدلها/يحذفها التاجر الناشر فقط.
+    match /offerInbox/{phone}/offers/{offerId} {
+      allow get, list: if signedIn()
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+             .data.get('phoneNormalized', '') == phone;
+      allow create, update: if signedIn() && validOffer()
+        && data().targetPhoneNormalized == phone;
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
     }
 
     // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).

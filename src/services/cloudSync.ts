@@ -4,10 +4,12 @@ import {
   doc,
   getDoc,
   getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   Timestamp,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, FCM_VAPID_KEY, firebaseApp } from '../firebase';
@@ -19,7 +21,8 @@ import {
   transferClaimStatus,
   type SharedTransferRecord,
 } from '../utils/transferClaim';
-import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
+import type { Claim, MerchantOffer, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
+import { buildSharedOfferDoc, offerInboxPhone } from '../utils/offers';
 import { normalizePhone } from '../utils/acceptPhone';
 
 function cleanRecord<T extends Record<string, unknown>>(
@@ -70,6 +73,7 @@ export async function saveUserProfile(session: PortalSession, merchant?: { vatNu
       merchantCR: session.merchantCR,
       branch: session.branch,
       phone: session.phone,
+      phoneNormalized: normalizePhone(session.phone) || undefined,
       email: session.email,
       city: merchant?.city || session.city,
       merchantVat: merchant?.vatNumber,
@@ -676,4 +680,67 @@ export async function deleteMyCloudData(uid: string): Promise<void> {
     }
   }
   await deleteDoc(doc(db, 'users', uid)).catch(() => undefined);
+}
+
+/* ---------- Merchant offers (shared) ---------- */
+
+/**
+ * Publish one offer to the shared `offers/{id}` collection so registered
+ * customers can actually receive it. Targeted offers also land in the
+ * customer's `offerInbox/{normalizedPhone}/offers/{id}` (rules let only
+ * that customer read it). Throws on refusal so the UI never claims an
+ * offer was sent when it only exists on the merchant device.
+ */
+export async function publishOffer(uid: string, offer: MerchantOffer): Promise<void> {
+  assertOwner(uid);
+  const shared = buildSharedOfferDoc(offer, uid);
+  await setDoc(doc(db, 'offers', offer.id), shared, { merge: true });
+  const inboxPhone = offerInboxPhone(offer);
+  if (inboxPhone) {
+    await setDoc(doc(db, 'offerInbox', inboxPhone, 'offers', offer.id), shared, { merge: true });
+  }
+  const confirmed = await getDoc(doc(db, 'offers', offer.id));
+  if (!confirmed.exists() || confirmed.data()?.merchantUid !== uid) {
+    throw codedError('offer/publish-unconfirmed');
+  }
+}
+
+export async function deleteOfferCloud(uid: string, offer: MerchantOffer): Promise<void> {
+  assertOwner(uid);
+  const inboxPhone = offerInboxPhone(offer);
+  if (inboxPhone) {
+    await deleteDoc(doc(db, 'offerInbox', inboxPhone, 'offers', offer.id)).catch(() => undefined);
+  }
+  await deleteDoc(doc(db, 'offers', offer.id));
+}
+
+/** The merchant's own published offers (other device / reinstall). */
+export async function fetchMerchantOffers(uid: string): Promise<MerchantOffer[]> {
+  assertOwner(uid);
+  const snap = await getDocs(query(collection(db, 'offers'), where('merchantUid', '==', uid)));
+  return snap.docs.map((d) => ({ ...(d.data() as MerchantOffer), id: d.id }));
+}
+
+/**
+ * Offers a signed-in customer may see: all-customers offers from every
+ * store plus targeted offers in their own phone inbox. No server push
+ * on Spark, so this runs when the customer opens the app / refreshes.
+ */
+export async function fetchOffersForConsumer(
+  consumerPhone: string | undefined
+): Promise<MerchantOffer[]> {
+  if (!auth.currentUser) throw codedError('auth/no-session');
+  const byId = new Map<string, MerchantOffer>();
+  const publicSnap = await getDocs(
+    query(collection(db, 'offers'), where('targetAudience', 'in', ['all', 'expiring_soon']))
+  );
+  for (const d of publicSnap.docs) byId.set(d.id, { ...(d.data() as MerchantOffer), id: d.id });
+  const inboxPhone = normalizePhone(consumerPhone);
+  if (inboxPhone) {
+    try {
+      const inboxSnap = await getDocs(collection(db, 'offerInbox', inboxPhone, 'offers'));
+      for (const d of inboxSnap.docs) byId.set(d.id, { ...(d.data() as MerchantOffer), id: d.id });
+    } catch { /* profile phone not saved yet: targeted offers retry next open */ }
+  }
+  return [...byId.values()];
 }

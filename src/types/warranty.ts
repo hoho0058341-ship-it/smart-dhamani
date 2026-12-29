@@ -73,6 +73,10 @@ export interface MerchantOffer {
   promoCode: string;
   targetAudience: OfferAudienceKey;
   targetPhone?: string;
+  /** Normalized +9665… copy stored on the shared cloud document. */
+  targetPhoneNormalized?: string;
+  /** Publishing merchant account; absent on device-only legacy offers. */
+  merchantUid?: string;
   category?: WarrantyCategory;
   validUntil: string; // YYYY-MM-DD
   status: 'active' | 'paused';

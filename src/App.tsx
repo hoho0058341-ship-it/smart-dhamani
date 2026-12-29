@@ -97,7 +97,12 @@ import {
   syncUserData,
   deleteMyCloudData,
   publishPublicVerification,
+  publishOffer,
+  deleteOfferCloud,
+  fetchMerchantOffers,
+  fetchOffersForConsumer,
 } from './services/cloudSync';
+import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot, type SharedTransferRecord } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
@@ -300,6 +305,12 @@ export default function App() {
   // write must carry the NEW store name/CR, not the stale closure.
   const portalSessionRef = useRef<PortalSession | null>(null);
   const [offers, setOffers] = useState<MerchantOffer[]>(() => loadMerchantOffers());
+  // Offers published by other stores, fetched from the shared cloud
+  // collection for the consumer view. Never persisted as own offers.
+  const [remoteOffers, setRemoteOffers] = useState<MerchantOffer[]>([]);
+  const consumerOffers = useMemo(() => mergeOffers(offers, remoteOffers), [offers, remoteOffers]);
+  const offersRef = useRef<MerchantOffer[]>([]);
+  offersRef.current = offers;
   const [branches, setBranches] = useState<MerchantBranch[]>(() => loadMerchantBranches());
   const [merchantSettings, setMerchantSettings] = useState<MerchantSettings>(() =>
     loadMerchantSettings()
@@ -1269,7 +1280,7 @@ export default function App() {
       });
     }
 
-    for (const offer of offers) {
+    for (const offer of consumerOffers) {
       if (offer.status !== 'active' || (offer.validUntil && offer.validUntil < todayISO)) continue;
       if (
         offer.targetAudience === 'specific_phone' &&
@@ -1301,7 +1312,7 @@ export default function App() {
     incomingPendingWarranties,
     activeWarrantiesWithStatus,
     openClaims,
-    offers,
+    consumerOffers,
     notificationStates,
     todayISO,
     portalSession?.phone,
@@ -2253,6 +2264,16 @@ export default function App() {
     merchantRefreshingRef.current = true;
     setMerchantRefreshing(true);
     try {
+      const uid = portalSessionRef.current?.accountId;
+      if (uid) {
+        // «تحديث» also (re)publishes this store's offers so customers
+        // receive them, and pulls offers published from another device.
+        for (const offer of offersRef.current) {
+          await publishOffer(uid, { ...offer, merchantUid: uid }).catch(() => undefined);
+        }
+        const cloudOffers = await fetchMerchantOffers(uid).catch(() => [] as MerchantOffer[]);
+        if (cloudOffers.length) setOffers((prev) => mergeOffers(prev, cloudOffers));
+      }
       const changed = await refreshIssuedStatuses();
       showToast(changed ? (isEn ? `Updated ${changed} consumer decision(s)` : `تم تحديث ${changed} قرار مستهلك`) : (isEn ? 'Business data refreshed' : 'تم تحديث بيانات المنشأة'));
     } finally { merchantRefreshingRef.current = false; setMerchantRefreshing(false); }
@@ -2266,6 +2287,38 @@ export default function App() {
     merchantStatusCheckedForRef.current = portalSession.accountId;
     void refreshIssuedStatuses().catch(() => undefined);
   }, [portalSession?.role, portalSession?.accountId, refreshIssuedStatuses]);
+
+  // Offers: opening the merchant portal publishes this store's existing
+  // device-only offers (they were created to be sent) and pulls its
+  // cloud offers; opening a consumer account fetches store offers so
+  // they appear in «عروض المتاجر» and notifications. No server push on
+  // the free plan — arrival is on app open / refresh, stated in the UI.
+  const offersLoadedForRef = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = portalSession?.accountId;
+    if (!uid || portalSession?.isGuest) return;
+    const key = `${portalSession.role}:${uid}`;
+    if (offersLoadedForRef.current === key) return;
+    offersLoadedForRef.current = key;
+    if (portalSession.role === 'merchant') {
+      void (async () => {
+        for (const offer of offersRef.current) {
+          await publishOffer(uid, { ...offer, merchantUid: uid }).catch(() => undefined);
+        }
+        const cloudOffers = await fetchMerchantOffers(uid).catch(() => [] as MerchantOffer[]);
+        if (cloudOffers.length) setOffers((prev) => mergeOffers(prev, cloudOffers));
+      })();
+    } else {
+      void (async () => {
+        // Profile phoneNormalized gates the targeted-offer inbox rules.
+        await saveUserProfile(portalSession).catch(() => undefined);
+        const fetched = await fetchOffersForConsumer(portalSession.phone).catch(
+          () => [] as MerchantOffer[]
+        );
+        if (fetched.length) setRemoteOffers(fetched);
+      })();
+    }
+  }, [portalSession]);
 
   const handleSaveIssuedWarranty = useCallback(
     (newWarranty: Warranty) => {
@@ -2554,28 +2607,53 @@ export default function App() {
   }, [lastMerchantSession, isEn, showToast]);
 
   const handleCreateOffer = (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => {
+    const uid = portalSession?.accountId;
     const newOffer: MerchantOffer = {
       ...offer,
       id: `offer-${Date.now()}`,
       status: 'active',
       createdAt: getTodayISODate(),
+      merchantUid: uid,
     };
     setOffers((prev) => [newOffer, ...prev]);
-    showToast(isEn ? 'Offer published to customers' : 'تم إرسال ونشر العرض للعملاء بنجاح');
+    if (!uid) {
+      showToast(isEn ? 'Offer saved on this device only — sign in to publish it to customers' : 'حُفظ العرض على جهازك فقط — سجّل دخولك لنشره للعملاء', 'error');
+      return;
+    }
+    void publishOffer(uid, newOffer)
+      .then(() => showToast(isEn ? 'Offer published — customers see it when they open the app or refresh' : 'تم نشر العرض — يظهر للعملاء عند فتحهم التطبيق أو التحديث'))
+      .catch(() => showToast(isEn ? 'Offer saved on this device but publishing to customers failed — press Refresh in the business portal to retry' : 'حُفظ العرض على جهازك لكن نشرُه للعملاء فشل — اضغط «تحديث» في بوابة المنشأة لإعادة المحاولة', 'error'));
   };
 
   const handleToggleOfferStatus = (offerId: string) => {
+    const uid = portalSession?.accountId;
+    let updated: MerchantOffer | undefined;
     setOffers((prev) =>
-      prev.map((o) =>
-        o.id === offerId ? { ...o, status: o.status === 'active' ? 'paused' : 'active' } : o
-      )
+      prev.map((o) => {
+        if (o.id !== offerId) return o;
+        updated = { ...o, status: o.status === 'active' ? 'paused' : 'active', merchantUid: uid ?? o.merchantUid };
+        return updated;
+      })
     );
     showToast(isEn ? 'Offer status updated' : 'تم تحديث حالة العرض');
+    if (uid && updated) {
+      void publishOffer(uid, updated).catch(() =>
+        showToast(isEn ? 'Status changed on this device only — publishing failed, press Refresh to retry' : 'تغيّرت الحالة على جهازك فقط — فشل النشر، اضغط «تحديث» لإعادة المحاولة', 'error')
+      );
+    }
   };
 
   const handleDeleteOffer = (offerId: string) => {
+    const uid = portalSession?.accountId;
+    const target = offers.find((o) => o.id === offerId);
     setOffers((prev) => prev.filter((o) => o.id !== offerId));
+    setRemoteOffers((prev) => prev.filter((o) => o.id !== offerId));
     showToast(isEn ? 'Offer deleted' : 'تم حذف العرض');
+    if (uid && target) {
+      void deleteOfferCloud(uid, target).catch(() =>
+        showToast(isEn ? 'Deleted on this device only — cloud delete failed' : 'حُذف من جهازك فقط — فشل الحذف من السحابة', 'error')
+      );
+    }
   };
 
   const handleAddBranch = (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => {
@@ -2604,20 +2682,10 @@ export default function App() {
     showToast(isEn ? 'Main branch updated' : 'تم تعيين الفرع الرئيسي');
   };
 
-  const activeOffersForConsumerCount = useMemo(() => {
-    return offers.filter((o) => {
-      if (o.status !== 'active' || (o.validUntil && o.validUntil < todayISO)) return false;
-      if (
-        o.targetAudience === 'specific_phone' &&
-        (!portalSession?.phone ||
-          String(o.targetPhone ?? '').replace(/\s+/g, '') !==
-            String(portalSession?.phone ?? '').replace(/\s+/g, ''))
-      ) {
-        return false;
-      }
-      return true;
-    }).length;
-  }, [offers, todayISO, portalSession?.phone]);
+  const activeOffersForConsumerCount = useMemo(
+    () => consumerOffers.filter((o) => isOfferVisibleTo(o, portalSession?.phone, todayISO)).length,
+    [consumerOffers, todayISO, portalSession?.phone]
+  );
 
   const linkedMerchantWarrantiesCount = useMemo(() => {
     if (!portalSession || portalSession.isGuest || !portalSession.phone) return 0;
@@ -2943,7 +3011,7 @@ export default function App() {
 
           {activeView === 'offers' && (
             <OffersView
-              offers={offers}
+              offers={consumerOffers}
               consumerPhone={portalSession.phone}
               onNotify={showToast}
             />
