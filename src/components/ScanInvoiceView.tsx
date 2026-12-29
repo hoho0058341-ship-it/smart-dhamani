@@ -55,6 +55,7 @@ import { selectInvoiceAndSerials } from '../utils/multiBarcode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
+import { expandLineItems } from '../utils/ocrLineItems';
 import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
 import { QuickChips } from './QuickChips';
 import { CustomerQRScannerModal } from './CustomerQRScannerModal';
@@ -185,8 +186,12 @@ export function ScanInvoiceView({
   // Extra products on the same invoice: each becomes its own warranty card
   // with its own serial, linked to the same store/invoice, transferable alone.
   const [extraProducts, setExtraProducts] = useState<
-    Array<{ product: string; brand: string; serialNumber: string; partNumber: string }>
+    Array<{ product: string; brand: string; serialNumber: string; partNumber: string; price?: string }>
   >([]);
+  const draftRef = useRef<ExtractedWarrantyDraft | null>(null);
+  const extraProductsRef = useRef(extraProducts);
+  draftRef.current = draft;
+  extraProductsRef.current = extraProducts;
   const [serialScanTarget, setSerialScanTarget] = useState<'main' | number | null>(null);
   const [cropImage, setCropImage] = useState<{
     dataUrl: string;
@@ -259,7 +264,7 @@ export function ScanInvoiceView({
     setOcrState('preparing');
     setOcrFilledCount(0);
     try {
-      const { fields, textLength } = await runOnDeviceOcr(dataUrl, (stage) => {
+      const { fields, items, textLength } = await runOnDeviceOcr(dataUrl, (stage) => {
         if (mountedRef.current) setOcrState(stage);
       });
       if (!mountedRef.current) return;
@@ -288,13 +293,62 @@ export function ScanInvoiceView({
         }
         return next;
       });
+      // Devices come from the printed invoice lines (the ZATCA QR holds
+      // only seller/VAT/date/total/VAT). Each device line becomes its
+      // own card on the same invoice; serials already read from linear
+      // barcodes are kept in order, and user-typed cards are not touched.
+      const cards = expandLineItems(items);
+      const currentDraft = draftRef.current;
+      if (cards.length && currentDraft && currentDraft.source !== 'smart_qr') {
+        const existingExtras = extraProductsRef.current;
+        const userTypedExtras = existingExtras.some((x) => x.product.trim());
+        const serialPool = [
+          currentDraft.serialNumber,
+          ...existingExtras.map((x) => x.serialNumber),
+        ].filter((s) => s.trim());
+        if (!currentDraft.product.trim() || !userTypedExtras) {
+          const [first, ...rest] = cards;
+          setDraft((prev) => {
+            if (!prev) return prev;
+            const next = { ...prev };
+            if (!next.product.trim()) {
+              next.product = first.product;
+              filled += 1;
+            }
+            if (!next.brand.trim() && first.brand) next.brand = first.brand;
+            if (!next.serialNumber.trim() && serialPool[0]) {
+              next.serialNumber = serialPool[0];
+            }
+            return next;
+          });
+          const restSerials = serialPool.slice(
+            currentDraft.serialNumber.trim() || serialPool[0] ? 1 : 0
+          );
+          setExtraProducts(
+            rest.map((item, i) => ({
+              product: item.product,
+              brand: item.brand || '',
+              serialNumber: restSerials[i] || '',
+              partNumber: '',
+              price: item.unitPrice || '',
+            }))
+          );
+          if (cards.length > 1) {
+            onNotify(
+              lang === 'ar'
+                ? `وجدنا ${cards.length} أجهزة في الفاتورة — أنشأنا بطاقة لكل جهاز على نفس الفاتورة، راجعها قبل الحفظ.`
+                : `Found ${cards.length} devices on the invoice — one card per device on the same invoice; review before saving.`
+            );
+          }
+        }
+      }
       setOcrFilledCount(filled);
-      setOcrState(filled > 0 ? 'done' : 'empty');
+      setOcrState(filled > 0 || cards.length > 0 ? 'done' : 'empty');
       void textLength;
     } catch {
       if (mountedRef.current) setOcrState('failed');
     }
-  }, [receipt]);
+  }, [receipt, lang, onNotify]);
 
   const handleDecodedPayload = useCallback(
     (
@@ -749,6 +803,9 @@ export function ScanInvoiceView({
           ? 'تم إرفاق صورة الفاتورة الورقية — ستُحفظ مع الضمان على هذا الجهاز.'
           : 'Paper invoice photo attached — it will be saved with the warranty on this device.'
       );
+      // Direct flow: photographing the full invoice after a QR scan
+      // reads its device lines immediately, one card per device.
+      if (isImage) void runOcr(dataUrl);
     } catch {
       onNotify(lang === 'ar' ? 'تعذرت قراءة الصورة المختارة.' : 'Failed to read selected image.', 'error');
     }
@@ -883,7 +940,7 @@ export function ScanInvoiceView({
           brand: x.brand,
           serialNumber: x.serialNumber,
           partNumber: x.partNumber,
-          price: '',
+          price: x.price || '',
           vatAmount: '',
         })
       ),
@@ -1271,6 +1328,31 @@ export function ScanInvoiceView({
               <ScanLine className="h-4 w-4" />
               <span>{lang === 'ar' ? 'قصّ منطقة الرمز وإعادة المحاولة' : 'Crop the code area & retry'}</span>
             </button>
+          )}
+          {draft.source === 'zatca_qr' && !receipt?.mimeType.startsWith('image/') && (
+            <div className="mb-3 rounded-xl border border-[#b7dcc6] bg-[#f7fbf8] p-3.5">
+              <p className="text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
+                {lang === 'ar'
+                  ? 'باركود الفاتورة يعطينا بيانات المتجر والإجمالي فقط، والأجهزة مكتوبة في الفاتورة نفسها.'
+                  : 'The invoice QR gives store and total only; the devices are printed on the invoice itself.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => paperCameraRef.current?.click()}
+                className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-extrabold text-white transition-colors hover:bg-[#146c43]"
+              >
+                <Camera className="h-5 w-5" />
+                <span>{lang === 'ar' ? 'صوّر الفاتورة كاملة لإضافة الأجهزة تلقائياً' : 'Photograph the full invoice to add devices automatically'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => paperGalleryRef.current?.click()}
+                className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-white px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+              >
+                <ImagePlus className="h-4 w-4" />
+                <span>{lang === 'ar' ? 'أو ارفع صورة الفاتورة من الاستوديو' : 'Or upload the invoice photo'}</span>
+              </button>
+            </div>
           )}
           <button
             type="button"

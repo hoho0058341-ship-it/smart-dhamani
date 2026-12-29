@@ -7,11 +7,14 @@
  * fast. The photo never leaves the phone.
  */
 import { extractOcrFields, type OcrExtractedFields } from '../utils/ocrFields';
+import { extractOcrLineItems, type OcrLineItem } from '../utils/ocrLineItems';
 
 export type OcrStage = 'preparing' | 'reading';
 
 export interface OnDeviceOcrResult {
   fields: OcrExtractedFields;
+  /** Device lines read from the invoice body (QR never carries them). */
+  items: OcrLineItem[];
   /** Length of recognized text; 0 means nothing readable was found. */
   textLength: number;
 }
@@ -119,7 +122,12 @@ export async function runOnDeviceOcr(
       ),
     ]);
     const text = result?.data?.text || '';
-    return { fields: extractOcrFields(text), textLength: text.trim().length };
+    const fields = extractOcrFields(text);
+    return {
+      fields,
+      items: extractOcrLineItems(text, { totalAmount: fields.totalAmount }),
+      textLength: text.trim().length,
+    };
   } catch (err) {
     // Drop a stuck worker so the next press starts clean.
     if (workerPromise) {
