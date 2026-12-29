@@ -92,3 +92,32 @@ test('accepted store link copy is locked merchant warranty', async () => {
   assert.equal(copy.consumerPhone, '0501234567');
   assert.equal(copy.claimCode, 'DHM-ISS-2026-ABCD2345');
 });
+
+test('transferred copy keeps original purchase/duration: 6 months used, 18 left', async () => {
+  const old = { ...snapshot, purchase: '2026-06-29', months: 24 } as unknown as Warranty;
+  const copy = buildTransferredWarranty(
+    { ...record, warrantySnapshot: old }, 'مشتري جديد', '2026-12-29T00:00:00Z', 'w-buyer', ''
+  );
+  assert.equal(copy.purchase, '2026-06-29');
+  assert.equal(copy.months, 24);
+  const { getWarrantyStatus, getWarrantyUsage, formatWarrantyUsage } = await import('./warrantyLogic');
+  const ref = new Date(Date.UTC(2026, 11, 29));
+  const st = getWarrantyStatus(copy, 30, ref);
+  assert.equal(st.endDateIso, '2028-06-29');
+  const usage = getWarrantyUsage(copy, 'ar', ref);
+  assert.equal(usage.usedLabel, '6 أشهر');
+  assert.equal(usage.remainingLabel, 'سنة ونصف');
+  assert.match(formatWarrantyUsage(copy, 'ar', ref), /المتبقي: سنة ونصف/);
+});
+
+test('expired warranty stays expired after transfer, never renewed', async () => {
+  const old = { ...snapshot, purchase: '2023-01-01', months: 24 } as unknown as Warranty;
+  const copy = buildTransferredWarranty(
+    { ...record, warrantySnapshot: old }, 'مشتري جديد', '2026-12-29T00:00:00Z', 'w-buyer2', ''
+  );
+  const { getWarrantyStatus, getWarrantyUsage } = await import('./warrantyLogic');
+  const ref = new Date(Date.UTC(2026, 11, 29));
+  assert.equal(getWarrantyStatus(copy, 30, ref).key, 'expired');
+  assert.equal(getWarrantyUsage(copy, 'ar', ref).expired, true);
+  assert.match(getWarrantyUsage(copy, 'ar', ref).remainingLabel, /منتهي/);
+});

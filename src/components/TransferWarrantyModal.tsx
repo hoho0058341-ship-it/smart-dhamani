@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { ArrowLeftRight, Check, Copy, MessageCircle, QrCode, RefreshCw, ShieldCheck, X } from 'lucide-react';
 import type { PendingTransferRecord, Warranty } from '../types/warranty';
 import { buildTransferAcceptUrl, buildWhatsAppTransferUrl } from '../utils/transferLink';
+import { formatWarrantyUsage } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 
 interface GenerateTransferModalProps {
@@ -214,6 +215,10 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             </p>
           </details>
 
+          <p className="rounded-xl bg-[#f1faf5] px-3 py-2 text-[11.5px] font-bold leading-relaxed text-[#146c43]">
+            {lang === 'ar' ? 'تاريخ الشراء: ' : 'Purchase date: '}{formatDate(warranty.purchase)}
+            <span className="block">{formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}</span>
+          </p>
           <p className="text-[11px] leading-relaxed text-[#5d786a]">{t.transfer.scanHint}</p>
 
           <button
@@ -223,7 +228,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
               if (waOpening) return;
               setWaOpening(true);
               window.open(
-                buildWhatsAppTransferUrl(warranty.product, buildTransferAcceptUrl(transferRecord.code), lang),
+                buildWhatsAppTransferUrl(warranty.product, buildTransferAcceptUrl(transferRecord.code), lang, `${lang === 'ar' ? 'تاريخ الشراء' : 'Purchase date'}: ${formatDate(warranty.purchase)}\n${formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}`),
                 '_blank',
                 'noopener,noreferrer',
               );

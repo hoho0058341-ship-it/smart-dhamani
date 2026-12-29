@@ -12,7 +12,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
-import { getReturnWindowStatus, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
+import { formatWarrantyUsage, getReturnWindowStatus, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
 import { formatTransferDateTime } from '../utils/transferTime';
 import { ProductThumbnail } from './CategoryIcon';
 import { useLanguage } from '../i18n';
@@ -232,6 +232,15 @@ export function WarrantyCard({
               <p>{lang === 'ar' ? 'الرقم المرجعي: ' : 'Reference: '}<span className="font-mono" dir="ltr">{warranty.transferReference}</span></p>
             )}
           </div>
+        )}
+
+        {(warranty.transferred || transferredOut) && (
+          <p className="mb-2.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold leading-relaxed text-[#146c43]">
+            {formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}
+            <span className="block font-semibold text-[#5d786a]">
+              {lang === 'ar' ? 'ينتهي: ' : 'Ends: '}{formatDate(status.endDate)}
+            </span>
+          </p>
         )}
 
         {returnInfo.active && !transferredOut && (

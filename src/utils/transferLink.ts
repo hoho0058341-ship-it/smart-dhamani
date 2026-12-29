@@ -87,10 +87,11 @@ export function parseIssuedClaimFromUrl(search: string): string | null {
   }
 }
 
-export function buildWhatsAppTransferUrl(product: string, acceptUrl: string, lang: 'ar' | 'en' = 'ar'): string {
+export function buildWhatsAppTransferUrl(product: string, acceptUrl: string, lang: 'ar' | 'en' = 'ar', usageText?: string): string {
+  const usage = usageText?.trim() ? `\n${usageText.trim()}` : '';
   const text =
     lang === 'ar'
-      ? `تم تحويل ضمان (${product}) إليك عبر ضماني الذكي.\nللقبول والحفظ:\n${acceptUrl}`
-      : `A warranty (${product}) was transferred to you via Smart Dhamani.\nTo accept and save it:\n${acceptUrl}`;
+      ? `تم تحويل ضمان (${product}) إليك عبر ضماني الذكي.${usage}\nللقبول والحفظ:\n${acceptUrl}`
+      : `A warranty (${product}) was transferred to you via Smart Dhamani.${usage}\nTo accept and save it:\n${acceptUrl}`;
   return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }

@@ -19,7 +19,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Warranty } from '../types/warranty';
-import { getWarrantyStatus } from '../utils/warrantyLogic';
+import { formatWarrantyUsage, getWarrantyStatus } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 import { normalizePhone, validateAcceptPhone, PHONE_MISMATCH_AR, PHONE_MISMATCH_EN } from '../utils/acceptPhone';
 
@@ -118,6 +118,7 @@ export function IncomingWarrantyModal({
     {
       purchase: typeof warranty.purchase === 'string' ? warranty.purchase : '',
       months: Number(warranty.months) > 0 ? Number(warranty.months) : 12,
+      warrantyDays: warranty.warrantyDays,
     },
     warningThresholdDays
   );
@@ -303,6 +304,9 @@ export function IncomingWarrantyModal({
                 {isEn
                   ? `${formatDate(warranty.purchase)} → ${formatDate(status.endDate)}`
                   : `${formatDate(warranty.purchase)} ← ${formatDate(status.endDate)}`}
+              </dd>
+              <dd className="mt-0.5 text-[11px] font-bold leading-relaxed text-[#146c43]">
+                {formatWarrantyUsage(warranty, isEn ? 'en' : 'ar')}
               </dd>
             </div>
 

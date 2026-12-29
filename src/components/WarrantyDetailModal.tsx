@@ -27,7 +27,7 @@ import type {
   Warranty,
   WarrantyStatusInfo,
 } from '../types/warranty';
-import { formatFileSize, getReturnWindowStatus, getTodayISODate, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
+import { formatFileSize, formatWarrantyUsage, getReturnWindowStatus, getTodayISODate, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
 import { isWarrantyLocked } from '../utils/warrantyLock';
 import { formatTransferDateTime } from '../utils/transferTime';
 import { getReceiptFromDB } from '../utils/receiptDb';
@@ -468,6 +468,9 @@ export function WarrantyDetailModal({
               <dt className="text-[11px] font-medium text-[#5d786a]">{t.warranties.expiryDate}</dt>
               <dd className="mt-1 text-[13px] font-semibold tabular-nums text-[#0f2e20]">
                 {formatDate(status.endDate)} · {formatWarrantyDuration(warranty)}
+                <span className="mt-0.5 block text-[11.5px] font-bold leading-relaxed text-[#146c43]">
+                  {formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}
+                </span>
               </dd>
             </div>
 

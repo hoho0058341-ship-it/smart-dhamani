@@ -9,6 +9,7 @@ export interface MerchantWarrantyShare {
   purchaseDate: string;
   expiryDate: string;
   statusLabel: string;
+  usageLabel?: string;
   acceptUrl?: string;
 }
 
@@ -28,6 +29,7 @@ export function buildMerchantWarrantyWhatsAppText(
           `تاريخ الشراء: ${share.purchaseDate}`,
           `ينتهي الضمان: ${share.expiryDate}`,
           `الحالة: ${share.statusLabel}`,
+          ...(share.usageLabel ? [share.usageLabel] : []),
         ]
       : [
           'Your warranty from Smart Dhamani:',
@@ -37,6 +39,7 @@ export function buildMerchantWarrantyWhatsAppText(
           `Purchase date: ${share.purchaseDate}`,
           `Warranty ends: ${share.expiryDate}`,
           `Status: ${share.statusLabel}`,
+          ...(share.usageLabel ? [share.usageLabel] : []),
         ];
   if (safeAcceptUrl) {
     lines.push(

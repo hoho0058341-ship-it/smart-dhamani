@@ -396,6 +396,98 @@ export function formatDurationArabic(months: number): string {
   return `${months} شهراً`;
 }
 
+/** Whole calendar months + leftover days between two UTC dates. */
+function monthsAndDaysBetween(from: Date, to: Date): { months: number; days: number } {
+  if (to.getTime() <= from.getTime()) return { months: 0, days: 0 };
+  let months = (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + (to.getUTCMonth() - from.getUTCMonth());
+  let anchor = addMonthsClamped(toISODateUTC(from), months);
+  if (anchor.getTime() > to.getTime()) {
+    months -= 1;
+    anchor = addMonthsClamped(toISODateUTC(from), months);
+  }
+  return { months, days: daysBetweenUTC(anchor, to) };
+}
+
+function formatMonthsDaysArabic(months: number, days: number): string {
+  const parts: string[] = [];
+  const years = Math.floor(months / 12);
+  const remMonths = months % 12;
+  if (years === 1 && remMonths === 6) parts.push('سنة ونصف');
+  else if (years === 2 && remMonths === 6) parts.push('سنتان ونصف');
+  else {
+    if (years === 1) parts.push('سنة واحدة');
+    else if (years === 2) parts.push('سنتان');
+    else if (years > 2) parts.push(`${years} سنوات`);
+    if (remMonths === 1) parts.push('شهر واحد');
+    else if (remMonths === 2) parts.push('شهران');
+    else if (remMonths > 2) parts.push(`${remMonths} أشهر`);
+  }
+  if (days > 0 && months < 12) parts.push(formatDurationDaysArabic(days));
+  else if (days > 0) parts.push(`${days} يوماً`);
+  return parts.length ? parts.join(' و') : 'أقل من يوم';
+}
+
+function formatMonthsDaysEnglish(months: number, days: number): string {
+  const parts: string[] = [];
+  if (months > 0) parts.push(months === 1 ? '1 month' : `${months} months`);
+  if (days > 0) parts.push(days === 1 ? '1 day' : `${days} days`);
+  return parts.length ? parts.join(' ') : 'under a day';
+}
+
+export interface WarrantyUsageInfo {
+  totalLabel: string;
+  usedLabel: string;
+  remainingLabel: string;
+  expired: boolean;
+  endDateIso: string;
+}
+
+/**
+ * Used vs remaining warranty time measured from the ORIGINAL purchase
+ * date — transferring to a new buyer never restarts the clock
+ * (Hassan: bought 6 months ago, 2-year warranty => 18 months left).
+ */
+export function getWarrantyUsage(
+  warranty: Pick<Warranty, 'purchase' | 'months' | 'warrantyDays'>,
+  lang: 'ar' | 'en' = 'ar',
+  referenceDate?: Date
+): WarrantyUsageInfo {
+  const status = getWarrantyStatus(warranty, 30, referenceDate);
+  const start = parseISODateUTC(warranty.purchase);
+  const now = referenceDate
+    ? new Date(Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), referenceDate.getUTCDate()))
+    : parseISODateUTC(getTodayISODate());
+  const fmt = lang === 'ar' ? formatMonthsDaysArabic : formatMonthsDaysEnglish;
+  const used = monthsAndDaysBetween(start, now.getTime() > status.endDate.getTime() ? status.endDate : now);
+  const remaining = monthsAndDaysBetween(now, status.endDate);
+  const totalLabel = lang === 'ar'
+    ? formatWarrantyDurationArabic(warranty)
+    : (warranty.warrantyDays && warranty.warrantyDays > 0
+        ? `${Math.trunc(warranty.warrantyDays)} days`
+        : `${Number(warranty.months) || 0} months`);
+  return {
+    totalLabel,
+    usedLabel: fmt(used.months, used.days),
+    remainingLabel: status.key === 'expired'
+      ? (lang === 'ar' ? 'منتهي — لا متبقي' : 'expired — none left')
+      : fmt(remaining.months, remaining.days),
+    expired: status.key === 'expired',
+    endDateIso: status.endDateIso,
+  };
+}
+
+/** One clear line: total · used · remaining (never a restarted total). */
+export function formatWarrantyUsage(
+  warranty: Pick<Warranty, 'purchase' | 'months' | 'warrantyDays'>,
+  lang: 'ar' | 'en' = 'ar',
+  referenceDate?: Date
+): string {
+  const u = getWarrantyUsage(warranty, lang, referenceDate);
+  return lang === 'ar'
+    ? `المدة الكلية: ${u.totalLabel} · المستخدَم: ${u.usedLabel} · المتبقي: ${u.remainingLabel}`
+    : `Total: ${u.totalLabel} · Used: ${u.usedLabel} · Remaining: ${u.remainingLabel}`;
+}
+
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

@@ -30,7 +30,7 @@ import type {
   WarrantyCategory,
   WarrantyStatusKey,
 } from '../../types/warranty';
-import { getWarrantyStatus, maskPhone } from '../../utils/warrantyLogic';
+import { formatWarrantyUsage, getWarrantyStatus, maskPhone } from '../../utils/warrantyLogic';
 import { formatTransferDateTime } from '../../utils/transferTime';
 import { triggerFileDownload } from '../../utils/storage';
 import { findDuplicateSerial } from '../../utils/zatcaDecoder';
@@ -145,6 +145,7 @@ export function MerchantWarrantiesTab({
         purchaseDate: formatDate(w.purchase),
         expiryDate: formatDate(st.endDate),
         statusLabel: formatWarrantyStatus(st.key),
+        usageLabel: formatWarrantyUsage(w, isEn ? 'en' : 'ar'),
       },
       isEn ? 'en' : 'ar'
     );
