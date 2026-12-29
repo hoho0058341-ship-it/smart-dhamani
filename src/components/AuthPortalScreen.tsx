@@ -36,6 +36,7 @@ import { auth } from '../firebase';
 import { saveUserProfile } from '../services/cloudSync';
 import { normalizeSaudiPhone } from '../utils/phoneAuth';
 import { getSiteBaseUrl } from '../utils/siteUrl';
+import { GOOGLE_REDIRECT_FLAG, shouldFallbackToRedirect } from '../utils/googleAuth';
 
 interface AuthPortalScreenProps {
   defaultRole?: PortalRole;
@@ -120,11 +121,7 @@ export function AuthPortalScreen({
 
   const normalizeDigits = (value: string) => value.replace(/\s+/g, '').trim();
 
-  const authErrorMessage = (err: unknown): string => {
-    const code = ((err as { code?: string })?.code || '').toLowerCase();
-    const text = authErrorText(err);
-    return code && !text.includes(code) ? `${text} (${code})` : text;
-  };
+  const authErrorMessage = (err: unknown): string => authErrorText(err);
 
   const authErrorText = (err: unknown): string => {
     const code = ((err as { code?: string })?.code || '').toLowerCase();
@@ -215,14 +212,20 @@ export function AuthPortalScreen({
         ? 'The browser blocked the Google sign-in window. Allow popups for this site, then try again.'
         : 'المتصفح حجب نافذة دخول Google. اسمح بالنوافذ المنبثقة لهذا الموقع ثم حاول مرة أخرى.';
     }
+    if (code.includes('internal-error')) {
+      return isEn
+        ? 'Google sign-in could not be completed in this browser. Try again, or sign in with your email and app password instead.'
+        : 'تعذّر إكمال الدخول بحساب Google في هذا المتصفح. حاول مرة أخرى، أو ادخل ببريدك الإلكتروني وكلمة مرور التطبيق.';
+    }
     if (code.includes('unauthorized-domain')) {
       return isEn
         ? 'This website domain is not authorized in Firebase yet.'
         : 'نطاق هذا الموقع غير مصرّح به في Firebase بعد.';
     }
+    void raw;
     return isEn
-      ? `Sign-in could not be completed (${code || 'unknown error'}). ${raw ? 'Details: ' + raw : ''}`
-      : `تعذّر إكمال تسجيل الدخول (${code || 'خطأ غير معروف'}). ${raw ? 'التفاصيل: ' + raw : 'جرّب إنشاء حساب أو الدخول بحساب Google.'}`;
+      ? 'Sign-in could not be completed. Check your connection and try again, or use email sign-in.'
+      : 'تعذّر إكمال تسجيل الدخول. تحقق من الاتصال وحاول مرة أخرى، أو ادخل بالبريد الإلكتروني.';
   };
 
   const finishAuth = async (user: FirebaseUser, extra: Partial<PortalSession> = {}) => {
@@ -266,9 +269,23 @@ export function AuthPortalScreen({
     let cancelled = false;
     getRedirectResult(auth)
       .then(async (result) => {
-        if (!cancelled && result?.user) await finishAuth(result.user);
+        const wasRedirect = sessionStorage.getItem(GOOGLE_REDIRECT_FLAG) === '1';
+        sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
+        if (!cancelled && result?.user) {
+          await finishAuth(result.user);
+        } else if (!cancelled && wasRedirect) {
+          // Redirect returned without a user (browser blocked the
+          // cross-domain auth storage). Guide to the working email route
+          // instead of silently doing nothing.
+          setError(
+            isEn
+              ? 'Google sign-in did not complete in this browser. Sign in with your email and app password instead.'
+              : 'لم يكتمل الدخول بحساب Google في هذا المتصفح. ادخل ببريدك الإلكتروني وكلمة مرور التطبيق بدلاً منه.'
+          );
+        }
       })
       .catch((err) => {
+        sessionStorage.removeItem(GOOGLE_REDIRECT_FLAG);
         if (!cancelled) setError(authErrorMessage(err));
       });
     return () => {
@@ -293,16 +310,16 @@ export function AuthPortalScreen({
     setSubmitting(true);
     try {
       const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
       try {
         const result = await signInWithPopup(auth, provider);
         await finishAuth(result.user);
       } catch (err) {
         const code = ((err as { code?: string })?.code || '').toLowerCase();
-        if (
-          code.includes('popup-blocked') ||
-          code.includes('operation-not-supported-in-this-environment') ||
-          code.includes('web-storage-unsupported')
-        ) {
+        if (shouldFallbackToRedirect(code)) {
+          // Mobile browsers often cannot complete the popup flow
+          // (auth/internal-error); the redirect flow is the working route.
+          sessionStorage.setItem(GOOGLE_REDIRECT_FLAG, '1');
           await signInWithRedirect(auth, provider);
           return;
         }
