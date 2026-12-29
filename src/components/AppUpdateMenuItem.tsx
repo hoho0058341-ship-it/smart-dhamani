@@ -71,7 +71,7 @@ export function AppUpdateMenuItem() {
         className="flex min-h-[50px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[14px] font-medium text-[#d8efe2] transition-colors hover:bg-white/10 hover:text-white"
       >
         <span className="flex items-center gap-3 whitespace-nowrap">
-          <span className="nav-icon-3d grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef8f2] text-[#0f5132] shadow-sm">
+          <span className="nav-icon-3d grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#eef8f2] text-[#0f4c2c] shadow-sm">
             <RefreshCw className={`h-5 w-5 ${checking ? 'animate-spin' : ''}`} />
           </span>
           <span>{isEn ? 'App Update' : 'تحديث التطبيق'}</span>
@@ -116,7 +116,7 @@ export function AppUpdateMenuItem() {
             <button
               type="button"
               onClick={() => void applyAppUpdate()}
-              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#157347]"
+              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#157347]"
             >
               <Download className="h-4 w-4" />
               <span>

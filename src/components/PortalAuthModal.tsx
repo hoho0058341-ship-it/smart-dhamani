@@ -44,7 +44,7 @@ export function PortalAuthModal({
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-[17px] font-extrabold text-[#0f5132]">
+            <h2 className="text-[17px] font-extrabold text-[#0f4c2c]">
               {isEn ? 'Your account' : 'حسابك'}
             </h2>
             <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">
@@ -61,7 +61,7 @@ export function PortalAuthModal({
             type="button"
             onClick={onClose}
             aria-label={isEn ? 'Close' : 'إغلاق'}
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f4faf6] text-[#0f5132]"
+            className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#f4f7f5] text-[#0f4c2c]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -71,7 +71,7 @@ export function PortalAuthModal({
           <button
             type="button"
             onClick={() => onOpenFullAuth('consumer')}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white hover:bg-[#146c43]"
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 text-[14px] font-bold text-white hover:bg-[#155a34]"
           >
             <User className="h-4 w-4" />
             <span>{isEn ? 'Individuals sign-in' : 'دخول الأفراد'}</span>

@@ -66,7 +66,7 @@ export function ConfirmModal({
               className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                 tone === 'danger'
                   ? 'bg-[#fceeee] text-[#c84b4b]'
-                  : 'bg-[#e8f5ee] text-[#198754]'
+                  : 'bg-[#e8f5ee] text-[#1b6b3e]'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
@@ -87,7 +87,7 @@ export function ConfirmModal({
             type="button"
             onClick={onCancel}
             aria-label={t.nav.close}
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f2e20]"
+            className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4f7f5] hover:text-[#0f2e20]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -111,7 +111,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4faf6]"
+            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4f7f5]"
           >
             {resolvedCancel}
           </button>
@@ -122,7 +122,7 @@ export function ConfirmModal({
             className={`min-h-[44px] rounded-xl px-5 text-[13px] font-semibold text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
               tone === 'danger'
                 ? 'bg-[#c84b4b] hover:bg-[#a93b3b]'
-                : 'bg-[#198754] hover:bg-[#146c43]'
+                : 'bg-[#1b6b3e] hover:bg-[#155a34]'
             }`}
           >
             {resolvedConfirm}

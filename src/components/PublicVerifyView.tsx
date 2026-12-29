@@ -39,10 +39,10 @@ export function PublicVerifyView({ token }: { token: string }) {
     : [];
 
   return (
-    <main dir="rtl" className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center bg-[#f4faf6] p-5">
+    <main dir="rtl" className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center bg-[#f4f7f5] p-5">
       <div className="w-full rounded-3xl border border-[#dcebe2] bg-white p-6 text-center shadow-sm">
-        <ShieldCheck className="mx-auto h-12 w-12 text-[#0f5132]" />
-        <h1 className="mt-2 text-[19px] font-extrabold text-[#0f5132]">ضماني الذكي — التحقق من الضمان</h1>
+        <ShieldCheck className="mx-auto h-12 w-12 text-[#0f4c2c]" />
+        <h1 className="mt-2 text-[19px] font-extrabold text-[#0f4c2c]">ضماني الذكي — التحقق من الضمان</h1>
         {state === 'loading' && <p className="mt-4 text-[13px] text-[#5d786a]">جارٍ التحقق…</p>}
         {state === 'missing' && (
           <div className="mt-4">
@@ -55,7 +55,7 @@ export function PublicVerifyView({ token }: { token: string }) {
             {rows.map((row) => (
               <div key={row.label} className="flex items-center justify-between gap-3 rounded-xl bg-[#eef4f0] px-4 py-3">
                 <dt className="shrink-0 font-bold text-[#5d786a]">{row.label}</dt>
-                <dd className="min-w-0 break-words text-end font-extrabold tabular-nums text-[#0f5132]">{row.value || '—'}</dd>
+                <dd className="min-w-0 break-words text-end font-extrabold tabular-nums text-[#0f4c2c]">{row.value || '—'}</dd>
               </div>
             ))}
           </dl>

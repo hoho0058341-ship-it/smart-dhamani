@@ -188,11 +188,11 @@ export function SettingsView({
         {/* Language Switcher Card */}
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
           <div className="mb-4 flex items-center gap-3 border-b border-[#e8f2ec] pb-3.5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f5132]">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#0f4c2c]">
               <Globe className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[16px] font-bold text-[#0f5132]">
+              <h2 className="text-[16px] font-bold text-[#0f4c2c]">
                 {t.settings.languageSection}
               </h2>
               <p className="mt-0.5 text-[12px] text-[#5d786a]">
@@ -210,7 +210,7 @@ export function SettingsView({
               }}
               className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] min-[431px]:min-h-[52px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-sm font-extrabold transition-all ${
                 lang === 'ar'
-                  ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
+                  ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]'
                   : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'
               }`}
             >
@@ -226,7 +226,7 @@ export function SettingsView({
               }}
               className={`flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border-2 px-2 text-[13px] min-[431px]:min-h-[52px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-sm font-extrabold transition-all ${
                 lang === 'en'
-                  ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
+                  ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]'
                   : 'border-[#dcebe2] bg-[#f7fbf8] text-[#5d786a] hover:border-[#b7d6c4]'
               }`}
             >
@@ -239,7 +239,7 @@ export function SettingsView({
         {/* Reminder Threshold & Notifications Card */}
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
           <div className="mb-4 border-b border-[#e8f2ec] pb-3.5">
-            <h2 className="text-[16px] font-bold text-[#0f5132]">
+            <h2 className="text-[16px] font-bold text-[#0f4c2c]">
               {t.settings.alertsSection}
             </h2>
             <p className="mt-0.5 text-[12px] text-[#5d786a]">
@@ -251,7 +251,7 @@ export function SettingsView({
 
           <div className="space-y-5">
             <div>
-              <span className="mb-2 block text-[13px] font-semibold text-[#0f5132]">
+              <span className="mb-2 block text-[13px] font-semibold text-[#0f4c2c]">
                 {t.settings.thresholdLabel}:
               </span>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -262,8 +262,8 @@ export function SettingsView({
                     onClick={() => handleThresholdSelect(days)}
                     className={`min-h-[44px] rounded-xl border px-3 text-[13px] font-bold tabular-nums transition-colors ${
                       threshold === days
-                        ? 'border-[#198754] bg-[#198754] text-white'
-                        : 'border-[#dcebe2] bg-[#f7fbf8] text-[#0f5132] hover:bg-[#e8f5ee]'
+                        ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white'
+                        : 'border-[#dcebe2] bg-[#f7fbf8] text-[#0f4c2c] hover:bg-[#e8f5ee]'
                     }`}
                   >
                     {days} {lang === 'ar' ? (days <= 10 ? 'أيام' : 'يوماً') : 'days'}
@@ -274,9 +274,9 @@ export function SettingsView({
 
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4 sm:flex-row sm:items-center">
               <div className="flex items-start gap-3">
-                <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-[#198754]" />
+                <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-[#1b6b3e]" />
                 <div>
-                  <span className="block text-[13px] font-bold text-[#0f5132]">
+                  <span className="block text-[13px] font-bold text-[#0f4c2c]">
                     {t.settings.enableAlerts}
                   </span>
                   <span className="mt-0.5 block text-[12px] text-[#5d786a]">
@@ -294,7 +294,7 @@ export function SettingsView({
                   aria-label={t.settings.enableAlerts}
                   onClick={handleToggleNotifications}
                   className={`relative h-7 w-12 rounded-full transition-colors ${
-                    notificationsEnabled ? 'bg-[#198754]' : 'bg-[#b7cbbd]'
+                    notificationsEnabled ? 'bg-[#1b6b3e]' : 'bg-[#b7cbbd]'
                   }`}
                 >
                   <span
@@ -308,7 +308,7 @@ export function SettingsView({
                   <button
                     type="button"
                     onClick={() => void handleRequestPermission()}
-                    className="min-h-[40px] whitespace-nowrap rounded-xl border border-[#198754]/40 bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                    className="min-h-[40px] whitespace-nowrap rounded-xl border border-[#1b6b3e]/40 bg-white px-3 text-[12px] font-semibold text-[#0f4c2c] hover:bg-[#e8f5ee]"
                   >
                     {lang === 'ar' ? 'طلب إذن المتصفح' : 'Allow Alerts'}
                   </button>
@@ -325,7 +325,7 @@ export function SettingsView({
         >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#e8f2ec] pb-3.5">
             <div>
-              <h2 className="text-[16px] font-bold text-[#0f5132]">{t.settings.profileSection}</h2>
+              <h2 className="text-[16px] font-bold text-[#0f4c2c]">{t.settings.profileSection}</h2>
               <p className="mt-0.5 text-[12px] text-[#5d786a]">
                 {lang === 'ar'
                   ? 'تُستخدم تلقائياً في بطاقات المطالبة ونصوص شكاوى وزارة التجارة.'
@@ -336,7 +336,7 @@ export function SettingsView({
               <button
                 type="button"
                 onClick={onOpenConsumerQR}
-                className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-[#0f5132] px-3.5 text-[12.5px] font-bold text-white transition hover:bg-[#0b3e26]"
+                className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-xl bg-[#0f4c2c] px-3.5 text-[12.5px] font-bold text-white transition hover:bg-[#0b3e26]"
               >
                 <QrCode className="h-4 w-4 text-[#a7f3d0]" />
                 <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>
@@ -346,7 +346,7 @@ export function SettingsView({
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="profileName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+              <label htmlFor="profileName" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                 {t.settings.nameLabel}
               </label>
               <input
@@ -354,12 +354,12 @@ export function SettingsView({
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="profileEmail" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+              <label htmlFor="profileEmail" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                 {t.settings.emailLabel}
               </label>
               <input
@@ -368,12 +368,12 @@ export function SettingsView({
                 dir="ltr"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="profilePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+              <label htmlFor="profilePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                 {t.settings.phoneLabel}
               </label>
               <input
@@ -382,12 +382,12 @@ export function SettingsView({
                 dir="ltr"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label htmlFor="profileCity" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+              <label htmlFor="profileCity" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                 {t.settings.cityLabel}
               </label>
               <input
@@ -395,7 +395,7 @@ export function SettingsView({
                 type="text"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
           </div>
@@ -403,7 +403,7 @@ export function SettingsView({
           <div className="mt-5 flex justify-end border-t border-[#e8f2ec] pt-4">
             <button
               type="submit"
-              className="min-h-[44px] rounded-xl bg-[#198754] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+              className="min-h-[44px] rounded-xl bg-[#1b6b3e] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#155a34]"
             >
               {t.settings.saveProfile}
             </button>
@@ -414,20 +414,20 @@ export function SettingsView({
       {/* Backup & Data management */}
       <div className="space-y-5 lg:col-span-5">
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
-          <h2 className="text-[16px] font-bold text-[#0f5132]">{t.settings.backupSection}</h2>
+          <h2 className="text-[16px] font-bold text-[#0f4c2c]">{t.settings.backupSection}</h2>
           <p className="mt-1 text-[12px] text-[#5d786a]">
             {lang === 'ar' ? (
               <>
                 محفظتك الحالية تحتوي على{' '}
-                <strong className="tabular-nums text-[#0f5132]">{warrantiesCount}</strong> ضمانات و{' '}
-                <strong className="tabular-nums text-[#0f5132]">{claimsCount}</strong> مطالبات، مع حفظ
+                <strong className="tabular-nums text-[#0f4c2c]">{warrantiesCount}</strong> ضمانات و{' '}
+                <strong className="tabular-nums text-[#0f4c2c]">{claimsCount}</strong> مطالبات، مع حفظ
                 ملفات الفواتير محلياً للعمل دون إنترنت.
               </>
             ) : (
               <>
                 Your local vault holds{' '}
-                <strong className="tabular-nums text-[#0f5132]">{warrantiesCount}</strong> warranties and{' '}
-                <strong className="tabular-nums text-[#0f5132]">{claimsCount}</strong> claims saved offline.
+                <strong className="tabular-nums text-[#0f4c2c]">{warrantiesCount}</strong> warranties and{' '}
+                <strong className="tabular-nums text-[#0f4c2c]">{claimsCount}</strong> claims saved offline.
               </>
             )}
           </p>
@@ -436,18 +436,18 @@ export function SettingsView({
             <button
               type="button"
               onClick={onExportJSON}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f4c2c] transition-colors hover:bg-[#f4f7f5]"
             >
-              <Download className="h-4 w-4 text-[#198754]" />
+              <Download className="h-4 w-4 text-[#1b6b3e]" />
               <span>{t.settings.exportBackup}</span>
             </button>
 
             <button
               type="button"
               onClick={onExportCSV}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f4c2c] transition-colors hover:bg-[#f4f7f5]"
             >
-              <Download className="h-4 w-4 text-[#0f5132]" />
+              <Download className="h-4 w-4 text-[#0f4c2c]" />
               <span>{t.warranties.exportCSV}</span>
             </button>
 
@@ -462,7 +462,7 @@ export function SettingsView({
             <button
               type="button"
               onClick={() => importRef.current?.click()}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
+              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#0f4c2c] transition-colors hover:bg-[#f4f7f5]"
             >
               <Upload className="h-4 w-4 text-[#3f5c4d]" />
               <span>{t.settings.importBackup}</span>
@@ -471,11 +471,11 @@ export function SettingsView({
         </section>
 
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5">
-          <h3 className="text-[14px] font-bold text-[#0f5132]">{lang === 'ar' ? 'الخصوصية وحذف الحساب' : 'Privacy & account deletion'}</h3>
+          <h3 className="text-[14px] font-bold text-[#0f4c2c]">{lang === 'ar' ? 'الخصوصية وحذف الحساب' : 'Privacy & account deletion'}</h3>
           <p className="mt-1 text-[12px] leading-relaxed text-[#5d786a]">
             {lang === 'ar' ? 'بياناتك لتوثيق الضمان فقط، ولا تُباع ولا تُشارك. اقرأ السياسة أو احذف حسابك وبياناتك نهائياً.' : 'Your data is only for warranty documentation, never sold or shared. Read the policy or permanently delete your account and data.'}
           </p>
-          <button type="button" onClick={onOpenPrivacy} className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#0f5132] px-3 text-[12.5px] font-extrabold text-white hover:bg-[#0b3e26]">
+          <button type="button" onClick={onOpenPrivacy} className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[#0f4c2c] px-3 text-[12.5px] font-extrabold text-white hover:bg-[#0b3e26]">
             {lang === 'ar' ? 'سياسة الخصوصية وحذف الحساب' : 'Privacy policy & delete account'}
           </button>
         </section>

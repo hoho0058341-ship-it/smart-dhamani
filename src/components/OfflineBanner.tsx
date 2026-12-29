@@ -40,7 +40,7 @@ export function OfflineBanner({ isEn, localOnlyCount, canSync, syncing, onSyncNo
       role={online ? 'status' : 'alert'}
       aria-live="polite"
       className={`no-print fixed inset-x-0 top-0 z-[90] px-3 pt-[max(env(safe-area-inset-top),0px)] text-white shadow-md ${
-        online ? 'bg-[#146c43]' : 'bg-[#8a5a12]'
+        online ? 'bg-[#155a34]' : 'bg-[#8a5a12]'
       }`}
     >
       <div className="mx-auto flex min-h-[44px] w-full max-w-3xl flex-wrap items-center justify-center gap-x-3 gap-y-1 py-1.5 text-center">
@@ -59,7 +59,7 @@ export function OfflineBanner({ isEn, localOnlyCount, canSync, syncing, onSyncNo
             type="button"
             disabled={syncing}
             onClick={() => { onSyncNow(); setReconnected(false); }}
-            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-[12px] font-extrabold text-[#0f5132] disabled:opacity-60"
+            className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-[12px] font-extrabold text-[#0f4c2c] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
             {isEn ? 'Sync now' : 'مزامنة الآن'}

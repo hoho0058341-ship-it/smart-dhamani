@@ -366,7 +366,7 @@ export function CustomerQRScannerModal({
         onClick={(e) => e.stopPropagation()}
         className="animate-modal-in w-full max-w-[440px] overflow-hidden rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
       >
-        <div className="flex items-center justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+        <div className="flex items-center justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
           <div className="flex items-center gap-2.5">
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-white/15">
               <QrCode className="h-5 w-5 text-[#8fe4b8]" />
@@ -429,7 +429,7 @@ export function CustomerQRScannerModal({
               <button
                 type="button"
                 onClick={() => manualInputRef.current?.focus()}
-                className="mt-2 min-h-[42px] w-full rounded-xl bg-[#198754] px-4 text-[12.5px] font-extrabold text-white hover:bg-[#146c43]"
+                className="mt-2 min-h-[42px] w-full rounded-xl bg-[#1b6b3e] px-4 text-[12.5px] font-extrabold text-white hover:bg-[#155a34]"
               >
                 {isEn ? 'Enter code manually' : 'إدخال يدوي'}
               </button>
@@ -441,12 +441,12 @@ export function CustomerQRScannerModal({
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={processing}
-              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
             >
               {processing ? (
-                <Loader2 className="h-4 w-4 animate-spin text-[#198754]" />
+                <Loader2 className="h-4 w-4 animate-spin text-[#1b6b3e]" />
               ) : (
-                <ImagePlus className="h-4 w-4 text-[#198754]" />
+                <ImagePlus className="h-4 w-4 text-[#1b6b3e]" />
               )}
               <span>{isEn ? 'Upload QR Image' : 'رفع صورة الرمز'}</span>
             </button>
@@ -479,11 +479,11 @@ export function CustomerQRScannerModal({
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
               placeholder={manualPlaceholder ?? (serialMode ? (isEn ? 'Enter serial / IMEI manually' : 'أدخل الرقم التسلسلي أو IMEI يدوياً') : isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX')}
-              className={`min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] outline-none focus:border-[#198754] focus:bg-white ${serialMode && !isEn ? 'px-2 text-[10px] font-semibold' : 'px-3 font-mono text-[12px]'}`}
+              className={`min-h-[40px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] outline-none focus:border-[#1b6b3e] focus:bg-white ${serialMode && !isEn ? 'px-2 text-[10px] font-semibold' : 'px-3 font-mono text-[12px]'}`}
             />
             <button
               type="submit"
-              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#0f5132] px-3.5 text-[12px] font-bold text-white hover:bg-[#0b3d26]"
+              className="inline-flex min-h-[40px] items-center gap-1 rounded-xl bg-[#0f4c2c] px-3.5 text-[12px] font-bold text-white hover:bg-[#0a3820]"
             >
               <Camera className="h-3.5 w-3.5" />
               <span>{isEn ? 'Use' : 'اعتماد'}</span>

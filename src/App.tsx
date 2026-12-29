@@ -193,7 +193,7 @@ const PrintSheet = lazy(() => import('./components/PrintSheet').then((m) => ({ d
 function ViewLoading() {
   return (
     <div className="flex min-h-[40vh] items-center justify-center" role="status" aria-label="جاري التحميل">
-      <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#dcebe2] border-t-[#198754]" />
+      <span className="h-9 w-9 animate-spin rounded-full border-[3px] border-[#dcebe2] border-t-[#1b6b3e]" />
     </div>
   );
 }
@@ -3000,12 +3000,12 @@ export default function App() {
 
     if (portalSession.role === 'merchant') {
       return (
-        <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4faf6] px-4 text-[#0f2e20]">
-          <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,81,50,0.08)]">
-            <p className="text-[15px] font-bold leading-relaxed text-[#0f5132]">
+        <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4f7f5] px-4 text-[#0f2e20]">
+          <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,76,44,0.08)]">
+            <p className="text-[15px] font-bold leading-relaxed text-[#0f4c2c]">
               هذا التطبيق مخصص لحسابات الأفراد (المستهلكين) فقط. للدخول إلى حساب منشأتك، يرجى استخدام بوابة ضماني الذكي للمنشآت
             </p>
-            <a href="https://smart-dhamani.github.io/smart-dhamani-merchant/" className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white hover:bg-[#146c43]">
+            <a href="https://smart-dhamani.github.io/smart-dhamani-merchant/" className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1b6b3e] px-4 text-[14px] font-bold text-white hover:bg-[#155a34]">
               بوابة ضماني الذكي للمنشآت
             </a>
             <button type="button" onClick={handleLogoutPortal} className="mt-2.5 flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[#f2d0d0] bg-[#fffafa] px-4 text-[14px] font-bold text-[#9c2a2a]">
@@ -3153,7 +3153,7 @@ export default function App() {
     }
 
     return (
-      <div dir={dir} className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+      <div dir={dir} className="min-h-screen bg-[#f4f7f5] text-[#0f2e20]">
         <Sidebar
           activeView={activeView}
           onNavigate={handleNavigate}
@@ -3548,9 +3548,9 @@ export default function App() {
       {expiredLinkPage && (
         <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
           <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
-            <h2 className="text-[17px] font-extrabold text-[#0f5132]">{isEn ? 'Link expired' : 'انتهت صلاحية الرابط'}</h2>
+            <h2 className="text-[17px] font-extrabold text-[#0f4c2c]">{isEn ? 'Link expired' : 'انتهت صلاحية الرابط'}</h2>
             <p className="mt-2 text-[13px] leading-relaxed text-[#5d786a]">{isEn ? 'This warranty link was valid for 24 hours and has expired. Ask the store to resend a new link.' : 'هذا رابط الضمان كان صالحاً لمدة 24 ساعة وانتهت صلاحيته. اطلب من التاجر إعادة إرسال رابط جديد.'}</p>
-            <button type="button" onClick={() => setExpiredLinkPage(false)} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
+            <button type="button" onClick={() => setExpiredLinkPage(false)} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#1b6b3e] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
           </div>
         </div>
       )}
@@ -3610,7 +3610,7 @@ export default function App() {
           role="status"
           aria-live="polite"
           className={`no-print animate-toast-in fixed right-4 bottom-[88px] left-4 z-[80] mx-auto flex max-w-[380px] items-center gap-2.5 rounded-xl px-4 py-3 text-[13px] font-medium text-white shadow-lg sm:right-auto sm:left-5 sm:mx-0 lg:bottom-5 ${
-            toast.tone === 'error' ? 'bg-[#a93b3b]' : 'bg-[#0f5132]'
+            toast.tone === 'error' ? 'bg-[#a93b3b]' : 'bg-[#0f4c2c]'
           }`}
         >
           {toast.tone === 'error' ? (

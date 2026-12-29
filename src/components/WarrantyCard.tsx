@@ -38,8 +38,8 @@ export function WarrantyCard({
   const statusStyles = {
     active: {
       badgeBg: 'bg-[#e8f5ee]',
-      badgeText: 'text-[#146c43]',
-      bar: 'bg-[#198754]',
+      badgeText: 'text-[#155a34]',
+      bar: 'bg-[#1b6b3e]',
       Icon: CheckCircle2,
     },
     warning: {
@@ -80,8 +80,8 @@ export function WarrantyCard({
         <ProductThumbnail warranty={warranty} className="h-full w-full" />
 
         {hasReceipt && (
-          <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-[#0f5132] shadow-xs">
-            <FileText className="h-3 w-3 text-[#198754]" />
+          <span className="absolute bottom-2 end-2 inline-flex items-center gap-1 rounded-lg bg-white/95 px-2 py-1 text-[11px] font-bold text-[#0f4c2c] shadow-xs">
+            <FileText className="h-3 w-3 text-[#1b6b3e]" />
             <span>{lang === 'ar' ? 'فاتورة مرفقة' : 'Receipt'}</span>
           </span>
         )}
@@ -93,8 +93,8 @@ export function WarrantyCard({
             <span>{t.verification.warningShort}</span>
           </span>
         ) : isVerifiedInvoice ? (
-          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#e8f5ee]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#0f5132] shadow-xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#198754]" />
+          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#e8f5ee]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#0f4c2c] shadow-xs">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#1b6b3e]" />
             <span>{t.verification.verified}</span>
           </span>
         ) : null}
@@ -104,14 +104,14 @@ export function WarrantyCard({
         <div className="mb-2.5">
           <div className="flex items-start justify-between gap-2">
             <h3
-              className="min-w-0 flex-1 break-words text-[15px] font-extrabold leading-snug text-[#0f5132]"
+              className="min-w-0 flex-1 break-words text-[15px] font-extrabold leading-snug text-[#0f4c2c]"
               title={warranty.product}
             >
               {warranty.product}
             </h3>
             {warranty.verifiedStore && (
               <span
-                className="shrink-0 text-[#198754]"
+                className="shrink-0 text-[#1b6b3e]"
                 title={t.warranties.verifiedStoreBadge}
                 aria-label={t.warranties.verifiedStoreBadge}
               >
@@ -157,7 +157,7 @@ export function WarrantyCard({
                 <span>{lang === 'ar' ? 'منقول لمشتري جديد' : 'Transferred to new buyer'}</span>
               </span>
             ) : warranty.transferred ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0f5132]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#e8f5ee] px-2 py-0.5 text-[10.5px] font-extrabold text-[#0f4c2c]">
                 <ArrowLeftRight className="h-3 w-3" />
                 <span>{t.transfer.badgeTransferred}</span>
               </span>
@@ -177,17 +177,17 @@ export function WarrantyCard({
               isRejected
                 ? 'border-[#f5c2c7] bg-[#fff5f5] text-[#b42318]'
                 : isPendingAcceptance
-                  ? 'border-[#e8c38e] bg-[#fffaf2] text-[#a5560e]'
-                  : 'border-[#c6e6d3] bg-[#edf8f1] text-[#0f5132]'
+                  ? 'border-[#d4a63a]/60 bg-[#fdf6e0] text-[#8a6508]'
+                  : 'border-[#c6e6d3] bg-[#edf8f1] text-[#0f4c2c]'
             }`}
           >
             <div className="flex items-center gap-1.5">
               {isRejected ? (
                 <XCircle className="h-3.5 w-3.5 shrink-0 text-[#c84b4b]" />
               ) : isPendingAcceptance ? (
-                <Clock className="h-3.5 w-3.5 shrink-0 text-[#c96f18]" />
+                <Clock className="h-3.5 w-3.5 shrink-0 text-[#d4a63a]" />
               ) : (
-                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#198754]" />
+                <BadgeCheck className="h-3.5 w-3.5 shrink-0 text-[#1b6b3e]" />
               )}
               <span>
                 {isRejected
@@ -235,7 +235,7 @@ export function WarrantyCard({
         )}
 
         {(warranty.transferred || transferredOut) && (
-          <p className="mb-2.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold leading-relaxed text-[#146c43]">
+          <p className="mb-2.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold leading-relaxed text-[#155a34]">
             {formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}
             <span className="block font-semibold text-[#5d786a]">
               {lang === 'ar' ? 'ينتهي: ' : 'Ends: '}{formatDate(status.endDate)}
@@ -244,7 +244,7 @@ export function WarrantyCard({
         )}
 
         {returnInfo.active && !transferredOut && (
-          <div className="mb-2.5 flex items-center gap-1.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold text-[#146c43]">
+          <div className="mb-2.5 flex items-center gap-1.5 rounded-xl bg-[#f1faf5] px-2.5 py-1.5 text-[11.5px] font-bold text-[#155a34]">
             <RefreshCw className="h-3.5 w-3.5 shrink-0" />
             <span>
               {lang === 'ar' ? (
@@ -291,7 +291,7 @@ export function WarrantyCard({
           <button
             type="button"
             onClick={() => onOpenDetails(warranty)}
-            className="min-h-[44px] whitespace-nowrap rounded-[12px] border border-[#dcebe2] bg-white px-3 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#f4faf6]"
+            className="min-h-[44px] whitespace-nowrap rounded-[12px] border border-[#dcebe2] bg-white px-3 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#f4f7f5]"
           >
             {t.warranties.viewDetails}
           </button>
@@ -307,7 +307,7 @@ export function WarrantyCard({
             <button
               type="button"
               onClick={() => onReviewIncoming(warranty)}
-              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#0f5132] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#0b3e26]"
+              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#0f4c2c] px-3 text-[13px] font-extrabold text-white transition-colors hover:bg-[#0b3e26]"
             >
               {lang === 'ar' ? 'مراجعة وقبول' : 'Review & Accept'}
             </button>
@@ -315,7 +315,7 @@ export function WarrantyCard({
             <button
               type="button"
               onClick={() => onStartClaim(warranty)}
-              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#198754] px-3 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+              className="min-h-[44px] whitespace-nowrap rounded-[12px] bg-[#1b6b3e] px-3 text-[13px] font-bold text-white transition-colors hover:bg-[#155a34]"
             >
               {t.warranties.createClaim}
             </button>

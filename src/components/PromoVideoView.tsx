@@ -309,7 +309,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
     <div className="space-y-5">
       {/* Main Video Player Card */}
       <section className="dhamani-card overflow-hidden border border-[#dcebe2] bg-white">
-        <div className="relative overflow-hidden bg-[#0f5132] px-5 py-4 text-white sm:px-6">
+        <div className="relative overflow-hidden bg-[#0f4c2c] px-5 py-4 text-white sm:px-6">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"
@@ -341,7 +341,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                 type="button"
                 onClick={() => void handleSaveToGallery()}
                 disabled={savingToGallery}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#198754] px-3.5 text-[12.5px] font-bold text-white ring-1 ring-white/25 transition-colors hover:bg-[#146c43] disabled:opacity-65"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1b6b3e] px-3.5 text-[12.5px] font-bold text-white ring-1 ring-white/25 transition-colors hover:bg-[#155a34] disabled:opacity-65"
               >
                 {savingToGallery ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -354,9 +354,9 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                 href={PROMO_VIDEO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-[12.5px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-white px-3.5 text-[12.5px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee]"
               >
-                <ExternalLink className="h-4 w-4 text-[#198754]" />
+                <ExternalLink className="h-4 w-4 text-[#1b6b3e]" />
                 <span>{isEn ? 'Direct Open' : 'فتح مباشر (للتنزيل)'}</span>
               </a>
               <button
@@ -434,7 +434,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
         )}
 
         {saveNotice && (
-          <div className="border-t border-[#cce3d5] bg-[#eef8f2] px-5 py-2.5 text-[12.5px] font-bold text-[#0f5132]">
+          <div className="border-t border-[#cce3d5] bg-[#eef8f2] px-5 py-2.5 text-[12.5px] font-bold text-[#0f4c2c]">
             {saveNotice}
           </div>
         )}
@@ -458,7 +458,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
             <button
               type="button"
               onClick={onOpenScanner}
-              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+              className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 text-[13px] font-bold text-white transition-colors hover:bg-[#155a34]"
             >
               <ScanLine className="h-4 w-4" />
               <span>{isEn ? 'Scan First Invoice' : 'ابدأ بمسح أول فاتورة'}</span>
@@ -471,8 +471,8 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
       <section className="dhamani-card border border-[#dcebe2] bg-white p-5 sm:p-6">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div>
-            <h3 className="flex items-center gap-2 text-[16px] font-extrabold text-[#0f5132]">
-              <PlayCircle className="h-5 w-5 text-[#198754]" />
+            <h3 className="flex items-center gap-2 text-[16px] font-extrabold text-[#0f4c2c]">
+              <PlayCircle className="h-5 w-5 text-[#1b6b3e]" />
               <span>{isEn ? 'Interactive Video Chapters' : 'فصول الفيديو التفاعلية'}</span>
             </h3>
             <p className="mt-0.5 text-[12.5px] text-[#5d786a]">
@@ -494,17 +494,17 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                 onClick={() => jumpToChapter(chapter)}
                 className={`flex items-start gap-3 rounded-2xl border p-3.5 text-start transition-all ${
                   isActive
-                    ? 'border-[#198754] bg-[#eef8f2] shadow-sm'
+                    ? 'border-[#1b6b3e] bg-[#eef8f2] shadow-sm'
                     : 'border-[#dcebe2] bg-white hover:border-[#b5d6c3] hover:bg-[#f7fbf8]'
                 }`}
               >
                 <span
                   className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl transition-colors ${
                     isActive
-                      ? 'bg-[#198754] text-white'
+                      ? 'bg-[#1b6b3e] text-white'
                       : isBusiness
                         ? 'bg-[#fff7e0] text-[#9b6a0a]'
-                        : 'bg-[#e8f5ee] text-[#0f5132]'
+                        : 'bg-[#e8f5ee] text-[#0f4c2c]'
                   }`}
                 >
                   <Play className="h-4 w-4 fill-current" />
@@ -514,7 +514,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                     <span className="text-[13px] font-extrabold leading-snug text-[#0f2e20]">
                       {isEn ? chapter.titleEn : chapter.titleAr}
                     </span>
-                    <span className="shrink-0 rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#198754] ring-1 ring-[#cce2d5] tabular-nums">
+                    <span className="shrink-0 rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#1b6b3e] ring-1 ring-[#cce2d5] tabular-nums">
                       {chapter.timeLabel}
                     </span>
                   </div>
@@ -522,7 +522,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                     className={`mt-1 inline-block rounded-md px-1.5 py-0.5 text-[10.5px] font-bold ${
                       isBusiness
                         ? 'bg-[#fff4d4] text-[#8a5b05]'
-                        : 'bg-[#eaf5ee] text-[#146c43]'
+                        : 'bg-[#eaf5ee] text-[#155a34]'
                     }`}
                   >
                     {isEn ? chapter.badgeEn : chapter.badgeAr}
@@ -544,8 +544,8 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
           onClick={() => setShowTranscript((prev) => !prev)}
           className="flex w-full items-center justify-between gap-3 px-5 py-4 text-start sm:px-6"
         >
-          <span className="flex items-center gap-2 text-[15px] font-extrabold text-[#0f5132]">
-            <FileText className="h-5 w-5 text-[#198754]" />
+          <span className="flex items-center gap-2 text-[15px] font-extrabold text-[#0f4c2c]">
+            <FileText className="h-5 w-5 text-[#1b6b3e]" />
             <span>{isEn ? 'Full Voiceover Transcript' : 'النص الكامل للتعليق الصوتي'}</span>
           </span>
           {showTranscript ? (
@@ -568,7 +568,7 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
                     isActive ? 'bg-[#eef8f2]' : 'hover:bg-[#f7fbf8]'
                   }`}
                 >
-                  <span className="w-16 shrink-0 font-mono text-[12px] font-bold text-[#198754] tabular-nums">
+                  <span className="w-16 shrink-0 font-mono text-[12px] font-bold text-[#1b6b3e] tabular-nums">
                     {chapter.timeLabel}
                   </span>
                   <span className="text-[13.5px] leading-relaxed text-[#254435]">

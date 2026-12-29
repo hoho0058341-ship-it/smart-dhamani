@@ -52,13 +52,13 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
           className="h-auto w-[178px] select-none object-contain sm:w-[210px]"
         />
         <div className="mt-7 h-1 w-32 overflow-hidden rounded-full bg-[#e8f5ee]">
-          <div className="h-full w-full animate-[pulse_1.1s_ease-in-out_infinite] rounded-full bg-[#0f5132]" />
+          <div className="h-full w-full animate-[pulse_1.1s_ease-in-out_infinite] rounded-full bg-[#0f4c2c]" />
         </div>
-        <p className="mt-3 text-[13px] font-bold text-[#0f5132]">
+        <p className="mt-3 text-[13px] font-bold text-[#0f4c2c]">
           {isEn ? 'Damani Smart' : 'ضماني الذكي'}
         </p>
       </div>
-      <div className="absolute inset-x-0 bottom-0 h-1.5 bg-[#0f5132]" aria-hidden="true" />
+      <div className="absolute inset-x-0 bottom-0 h-1.5 bg-[#0f4c2c]" aria-hidden="true" />
     </div>
   );
 }

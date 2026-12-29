@@ -52,7 +52,7 @@ export function Topbar({
   const isGuest = !portalSession || portalSession.isGuest;
 
   return (
-    <header className="app-topbar no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f5132] text-white shadow-[0_6px_18px_rgba(15,81,50,0.16)]">
+    <header className="app-topbar no-print sticky top-0 z-20 overflow-hidden rounded-b-[24px] bg-[#0f4c2c] text-white shadow-[0_6px_18px_rgba(15,76,44,0.16)]">
       <div
         className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
         aria-hidden="true"
@@ -136,9 +136,9 @@ export function Topbar({
             <button
               type="button"
               onClick={onReturnToMerchant}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[11.5px] font-extrabold text-[#0f5132] shadow-xs transition-colors hover:bg-[#e8f5ee] sm:px-3 sm:text-[12px]"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[11.5px] font-extrabold text-[#0f4c2c] shadow-xs transition-colors hover:bg-[#e8f5ee] sm:px-3 sm:text-[12px]"
             >
-              <BackIcon className="h-3.5 w-3.5 text-[#198754]" />
+              <BackIcon className="h-3.5 w-3.5 text-[#1b6b3e]" />
               <span>{lang === 'ar' ? 'رجوع للتاجر' : 'Back to Merchant'}</span>
             </button>
           )}
@@ -184,7 +184,7 @@ export function Topbar({
           >
             <Bell className="h-[19px] w-[19px]" />
             {alertsCount > 0 && (
-              <span className="absolute -top-1 -end-1 grid h-[20px] min-w-[20px] place-items-center rounded-full border-2 border-[#0f5132] bg-[#d94d4d] px-1 font-mono text-[10px] font-bold leading-none text-white tabular-nums">
+              <span className="absolute -top-1 -end-1 grid h-[20px] min-w-[20px] place-items-center rounded-full border-2 border-[#0f4c2c] bg-[#d94d4d] px-1 font-mono text-[10px] font-bold leading-none text-white tabular-nums">
                 {alertsCount > 9 ? '9+' : alertsCount}
               </span>
             )}

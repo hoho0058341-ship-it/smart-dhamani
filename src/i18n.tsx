@@ -919,8 +919,8 @@ export const LanguageToggleButton: React.FC<{
     variant === 'header'
       ? 'border border-white/30 bg-white/12 text-white hover:bg-white/22'
       : variant === 'pill'
-        ? 'border border-[#dcebe2] bg-[#f4faf6] text-[#0f5132] hover:bg-[#e8f5ee]'
-        : 'border border-[#dcebe2] bg-white text-[#0f5132] hover:bg-[#f4faf6]';
+        ? 'border border-[#dcebe2] bg-[#f4f7f5] text-[#0f4c2c] hover:bg-[#e8f5ee]'
+        : 'border border-[#dcebe2] bg-white text-[#0f4c2c] hover:bg-[#f4f7f5]';
 
   return (
     <button

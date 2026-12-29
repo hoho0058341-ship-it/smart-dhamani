@@ -467,15 +467,15 @@ export function AuthPortalScreen({
 
   if (merchantBlocked) {
     return (
-      <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4faf6] px-4 text-[#0f2e20]">
-        <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,81,50,0.08)]">
+      <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4f7f5] px-4 text-[#0f2e20]">
+        <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,76,44,0.08)]">
           <img src={`${import.meta.env.BASE_URL}logo-shield.png`} alt={t.brandName} className="mx-auto h-14 w-14 object-contain" />
-          <p className="mt-4 text-[15px] font-bold leading-relaxed text-[#0f5132]">
+          <p className="mt-4 text-[15px] font-bold leading-relaxed text-[#0f4c2c]">
             هذا التطبيق مخصص لحسابات الأفراد (المستهلكين) فقط. للدخول إلى حساب منشأتك، يرجى استخدام بوابة ضماني الذكي للمنشآت
           </p>
           <a
             href="https://smart-dhamani.github.io/smart-dhamani-merchant/"
-            className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white hover:bg-[#146c43]"
+            className="mt-5 flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[#1b6b3e] px-4 text-[14px] font-bold text-white hover:bg-[#155a34]"
           >
             بوابة ضماني الذكي للمنشآت
           </a>
@@ -492,10 +492,10 @@ export function AuthPortalScreen({
   }
 
   return (
-    <div dir={dir} className="min-h-screen bg-[#f4faf6] text-[#0f2e20]">
+    <div dir={dir} className="min-h-screen bg-[#f4f7f5] text-[#0f2e20]">
       <div className="mx-auto grid min-h-screen max-w-[1280px] grid-cols-1 lg:grid-cols-[1.02fr_1fr] lg:items-center lg:gap-10 lg:p-8">
         {/* Brand & Value panel */}
-        <section className="relative overflow-hidden safe-top-auth bg-[#0f5132] px-5 pt-8 pb-14 text-white lg:flex lg:min-h-[680px] lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-10 lg:shadow-[0_20px_50px_rgba(15,81,50,0.2)]">
+        <section className="relative overflow-hidden safe-top-auth bg-[#0f4c2c] px-5 pt-8 pb-14 text-white lg:flex lg:min-h-[680px] lg:flex-col lg:justify-between lg:rounded-[30px] lg:p-10 lg:shadow-[0_20px_50px_rgba(15,76,44,0.2)]">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"
@@ -509,8 +509,8 @@ export function AuthPortalScreen({
                   className="h-10 w-10 object-contain"
                 />
                 <div className="text-start leading-tight">
-                  <p className="text-[17px] font-extrabold text-[#0f5132]">{t.brandName}</p>
-                  <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#198754]">
+                  <p className="text-[17px] font-extrabold text-[#0f4c2c]">{t.brandName}</p>
+                  <p className="font-mono text-[10px] font-semibold tracking-[0.12em] text-[#1b6b3e]">
                     {t.brandAlt}
                   </p>
                 </div>
@@ -544,7 +544,7 @@ export function AuthPortalScreen({
           {/* Desktop trust highlights */}
           <div className="relative z-10 mt-8 hidden space-y-3 lg:block">
             <div className="flex items-start gap-3 rounded-2xl border border-white/15 bg-white/8 p-4 backdrop-blur-[2px]">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#198754] text-white">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#1b6b3e] text-white">
                 <User className="h-5 w-5" />
               </span>
               <div>
@@ -573,9 +573,9 @@ export function AuthPortalScreen({
 
         {/* Auth Card */}
         <section className="relative z-20 -mt-8 px-4 pb-10 sm:px-6 lg:mt-0 lg:px-0 lg:pb-0">
-          <div className="mx-auto w-full max-w-[490px] rounded-[24px] border border-[#dcebe2] bg-white p-4 min-[431px]:p-5 shadow-[0_14px_40px_rgba(15,81,50,0.08)] sm:p-7">
+          <div className="mx-auto w-full max-w-[490px] rounded-[24px] border border-[#dcebe2] bg-white p-4 min-[431px]:p-5 shadow-[0_14px_40px_rgba(15,76,44,0.08)] sm:p-7">
             <div className="mb-5">
-              <h2 className="text-[20px] font-extrabold text-[#0f5132]">
+              <h2 className="text-[20px] font-extrabold text-[#0f4c2c]">
                 {mode === 'login' ? t.auth.loginMode : t.auth.registerMode}
               </h2>
               <p className="mt-0.5 text-[13px] text-[#5d786a]">
@@ -590,8 +590,8 @@ export function AuthPortalScreen({
                 onClick={() => switchMode('login')}
                 className={`border-b-2 pb-2.5 transition-colors ${
                   mode === 'login'
-                    ? 'border-[#198754] text-[#0f5132]'
-                    : 'border-transparent text-[#6c8276] hover:text-[#0f5132]'
+                    ? 'border-[#1b6b3e] text-[#0f4c2c]'
+                    : 'border-transparent text-[#6c8276] hover:text-[#0f4c2c]'
                 }`}
               >
                 {t.auth.loginMode}
@@ -601,8 +601,8 @@ export function AuthPortalScreen({
                 onClick={() => switchMode('register')}
                 className={`border-b-2 pb-2.5 transition-colors ${
                   mode === 'register'
-                    ? 'border-[#198754] text-[#0f5132]'
-                    : 'border-transparent text-[#6c8276] hover:text-[#0f5132]'
+                    ? 'border-[#1b6b3e] text-[#0f4c2c]'
+                    : 'border-transparent text-[#6c8276] hover:text-[#0f4c2c]'
                 }`}
               >
                 {t.auth.registerMode}
@@ -623,7 +623,7 @@ export function AuthPortalScreen({
                       setPassword('');
                       switchMode('register');
                     }}
-                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#1b6b3e] px-4 text-[13.5px] font-bold text-white hover:bg-[#155a34]"
                   >
                     {isEn ? 'Create account with this email' : 'إنشاء حساب بهذا البريد'}
                   </button>
@@ -636,7 +636,7 @@ export function AuthPortalScreen({
                       setPassword('');
                       switchMode('login');
                     }}
-                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#1b6b3e] px-4 text-[13.5px] font-bold text-white hover:bg-[#155a34]"
                   >
                     {isEn ? 'Go to Sign in' : 'الانتقال إلى تسجيل الدخول'}
                   </button>
@@ -647,7 +647,7 @@ export function AuthPortalScreen({
                     onClick={() =>
                       window.open(getSiteBaseUrl(), '_system')
                     }
-                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#198754] px-4 text-[13.5px] font-bold text-white hover:bg-[#146c43]"
+                    className="mt-2.5 flex min-h-[42px] w-full items-center justify-center rounded-xl bg-[#1b6b3e] px-4 text-[13.5px] font-bold text-white hover:bg-[#155a34]"
                   >
                     {isEn ? 'Open the website' : 'فتح الموقع'}
                   </button>
@@ -663,7 +663,7 @@ export function AuthPortalScreen({
                       htmlFor="auth-consumer-identifier"
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
-                      <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                      <Phone className="h-3.5 w-3.5 text-[#1b6b3e]" />
                       <span>{isEn ? 'Email' : 'البريد الإلكتروني'}</span>
                     </label>
                     <input
@@ -673,7 +673,7 @@ export function AuthPortalScreen({
                       value={consumerIdentifier}
                       onChange={(e) => { setConsumerIdentifier(e.target.value); setError(''); setErrorAction(null); }}
                       placeholder="name@email.com"
-                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
+                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20`}
                     />
                   </div>
                 </>
@@ -686,7 +686,7 @@ export function AuthPortalScreen({
                       htmlFor="auth-consumer-name"
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
-                      <User className="h-3.5 w-3.5 text-[#198754]" />
+                      <User className="h-3.5 w-3.5 text-[#1b6b3e]" />
                       <span>{t.auth.fullName}</span>
                     </label>
                     <input
@@ -695,7 +695,7 @@ export function AuthPortalScreen({
                       value={consumerName}
                       onChange={(e) => setConsumerName(e.target.value)}
                       placeholder={isEn ? 'Your full name' : 'اسمك الكامل'}
-                      className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                      className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20"
                     />
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -704,7 +704,7 @@ export function AuthPortalScreen({
                         htmlFor="auth-consumer-phone"
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
-                        <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                        <Phone className="h-3.5 w-3.5 text-[#1b6b3e]" />
                         <span>{t.auth.phone}</span>
                       </label>
                       <input
@@ -714,7 +714,7 @@ export function AuthPortalScreen({
                         value={consumerPhone}
                         onChange={(e) => setConsumerPhone(e.target.value)}
                         placeholder="05xxxxxxxx"
-                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
+                        className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20`}
                       />
                     </div>
                     <div>
@@ -722,14 +722,14 @@ export function AuthPortalScreen({
                         htmlFor="auth-consumer-city"
                         className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                       >
-                        <MapPin className="h-3.5 w-3.5 text-[#198754]" />
+                        <MapPin className="h-3.5 w-3.5 text-[#1b6b3e]" />
                         <span>{t.auth.city}</span>
                       </label>
                       <select
                         id="auth-consumer-city"
                         value={consumerCity}
                         onChange={(e) => setConsumerCity(e.target.value)}
-                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
+                        className="min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[14px] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20"
                       >
                         {SAUDI_CITIES.map((city) => (
                           <option key={city.ar} value={city.ar}>
@@ -744,7 +744,7 @@ export function AuthPortalScreen({
                       htmlFor="auth-consumer-email"
                       className="mb-1.5 flex items-center gap-1.5 text-[13px] font-bold text-[#0f2e20]"
                     >
-                      <Mail className="h-3.5 w-3.5 text-[#198754]" />
+                      <Mail className="h-3.5 w-3.5 text-[#1b6b3e]" />
                       <span>{isEn ? 'Email' : 'البريد الإلكتروني'}</span>
                     </label>
                     <input
@@ -754,7 +754,7 @@ export function AuthPortalScreen({
                       value={consumerEmail}
                       onChange={(e) => setConsumerEmail(e.target.value)}
                       placeholder="name@email.com"
-                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
+                      className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20`}
                     />
                   </div>
                 </>
@@ -767,7 +767,7 @@ export function AuthPortalScreen({
                   className="mb-1.5 flex items-center justify-between text-[13px] font-bold text-[#0f2e20]"
                 >
                   <span className="flex items-center gap-1.5">
-                    <KeyRound className="h-3.5 w-3.5 text-[#198754]" />
+                    <KeyRound className="h-3.5 w-3.5 text-[#1b6b3e]" />
                     <span>
                       {t.auth.password}
                     </span>
@@ -781,7 +781,7 @@ export function AuthPortalScreen({
                     value={password}
                     onChange={(e) => { setPassword(e.target.value); setError(''); setErrorAction(null); }}
                     placeholder="••••••"
-                    className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] ps-3.5 pe-11 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
+                    className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] ps-3.5 pe-11 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#1b6b3e] focus:bg-white focus:ring-2 focus:ring-[#1b6b3e]/20`}
                   />
                   <button
                     type="button"
@@ -795,7 +795,7 @@ export function AuthPortalScreen({
                           ? 'Show password'
                           : 'إظهار كلمة المرور'
                     }
-                    className="absolute top-1/2 end-2.5 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#5d786a] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
+                    className="absolute top-1/2 end-2.5 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-lg text-[#5d786a] hover:bg-[#e8f5ee] hover:text-[#0f4c2c]"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -808,7 +808,7 @@ export function AuthPortalScreen({
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#b9d8c6] accent-[#198754]"
+                    className="h-4 w-4 rounded border-[#b9d8c6] accent-[#1b6b3e]"
                   />
                   <span>{t.auth.rememberMe}</span>
                 </label>
@@ -819,7 +819,7 @@ export function AuthPortalScreen({
                   type="button"
                   disabled={submitting}
                   onClick={() => void handlePasswordReset()}
-                  className="text-[12.5px] font-bold text-[#198754] underline underline-offset-2 disabled:opacity-60"
+                  className="text-[12.5px] font-bold text-[#1b6b3e] underline underline-offset-2 disabled:opacity-60"
                 >
                   {isEn ? 'Create / forgot password' : 'إنشاء / نسيت كلمة المرور'}
                 </button>
@@ -828,7 +828,7 @@ export function AuthPortalScreen({
               <button
                 type="submit"
                 disabled={submitting}
-                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold text-white shadow-sm transition-colors disabled:opacity-60 bg-[#198754] hover:bg-[#146c43]"
+                className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-bold text-white shadow-sm transition-colors disabled:opacity-60 bg-[#1b6b3e] hover:bg-[#155a34]"
               >
                 <User className="h-4.5 w-4.5" />
                 <span>{mode === 'login' ? t.auth.submitLogin : t.auth.submitRegister}</span>
@@ -844,14 +844,14 @@ export function AuthPortalScreen({
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleGoogle()}
-                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-white px-3 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
+                className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#cce2d5] bg-white px-3 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
               >
                 <span aria-hidden="true" className="text-[16px] font-extrabold">G</span>
                 <span>{isEn ? 'Continue with Google' : 'المتابعة بحساب Google'}</span>
               </button>
               <div className="rounded-xl border border-[#e8f2ec] bg-[#f7fbf8] p-3">
-                <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-[#0f5132]">
-                  <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                <p className="mb-2 flex items-center gap-1.5 text-[12.5px] font-bold text-[#0f4c2c]">
+                  <Phone className="h-3.5 w-3.5 text-[#1b6b3e]" />
                   {isEn ? 'Sign in with mobile code (OTP)' : 'الدخول برمز الجوال (OTP)'}
                 </p>
                 <div className="flex gap-2">
@@ -861,13 +861,13 @@ export function AuthPortalScreen({
                     value={otpPhone}
                     onChange={(e) => setOtpPhone(e.target.value)}
                     placeholder="05xxxxxxxx"
-                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 font-mono text-[14px] outline-none focus:border-[#198754]"
+                    className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 font-mono text-[14px] outline-none focus:border-[#1b6b3e]"
                   />
                   <button
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleSendOtp()}
-                    className="min-h-[44px] shrink-0 rounded-xl bg-[#198754] px-4 text-[13px] font-bold text-white hover:bg-[#146c43] disabled:opacity-60"
+                    className="min-h-[44px] shrink-0 rounded-xl bg-[#1b6b3e] px-4 text-[13px] font-bold text-white hover:bg-[#155a34] disabled:opacity-60"
                   >
                     {otpSent ? (isEn ? 'Resend' : 'إعادة إرسال') : isEn ? 'Send code' : 'إرسال الرمز'}
                   </button>
@@ -881,13 +881,13 @@ export function AuthPortalScreen({
                       value={otpCode}
                       onChange={(e) => setOtpCode(e.target.value)}
                       placeholder="------"
-                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 text-center font-mono text-[16px] tracking-[0.3em] outline-none focus:border-[#198754]"
+                      className="min-h-[44px] min-w-0 flex-1 rounded-xl border border-[#c2dccd] bg-white px-3 text-center font-mono text-[16px] tracking-[0.3em] outline-none focus:border-[#1b6b3e]"
                     />
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => void handleVerifyOtp()}
-                      className="min-h-[44px] shrink-0 rounded-xl bg-[#0f5132] px-4 text-[13px] font-bold text-white hover:bg-[#0b3d26] disabled:opacity-60"
+                      className="min-h-[44px] shrink-0 rounded-xl bg-[#0f4c2c] px-4 text-[13px] font-bold text-white hover:bg-[#0a3820] disabled:opacity-60"
                     >
                       {isEn ? 'Verify' : 'تحقق ودخول'}
                     </button>
@@ -909,7 +909,7 @@ export function AuthPortalScreen({
           onClick={() => setPromoModalOpen(false)}
         >
           <div
-            className="w-full max-w-[920px] overflow-hidden rounded-2xl border border-white/15 bg-[#0f5132] shadow-2xl"
+            className="w-full max-w-[920px] overflow-hidden rounded-2xl border border-white/15 bg-[#0f4c2c] shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between gap-3 px-4 py-3 text-white sm:px-5">

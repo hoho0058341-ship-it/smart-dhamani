@@ -105,7 +105,7 @@ export function IssuedWarrantyQRModal({
     QRCode.toDataURL(acceptUrl, {
       width: 240,
       margin: 2,
-      color: { dark: '#0f5132', light: '#ffffff' },
+      color: { dark: '#0f4c2c', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrUrl(url);
@@ -166,7 +166,7 @@ export function IssuedWarrantyQRModal({
         onClick={(e) => e.stopPropagation()}
         className="animate-modal-in w-full max-w-[440px] overflow-hidden rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
           <div className="flex items-center gap-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 shadow-sm">
               <img
@@ -201,18 +201,18 @@ export function IssuedWarrantyQRModal({
               isRejected
                 ? 'border-[#f5c2c7] bg-[#fff5f5] text-[#b42318]'
                 : isAccepted
-                  ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                  ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c]'
                   : isPendingAcceptance
                     ? 'border-[#f2d4ad] bg-[#fffaf2] text-[#8a4508]'
                     : isDelivered
-                      ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                      ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c]'
                       : 'border-[#f2d4ad] bg-[#fffaf2] text-[#8a4508]'
             }`}
           >
             {isRejected ? (
               <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#c84b4b]" />
             ) : isAccepted || (isDelivered && !isPendingAcceptance) ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#198754]" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1b6b3e]" />
             ) : (
               <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#e88b32]" />
             )}
@@ -246,7 +246,7 @@ export function IssuedWarrantyQRModal({
 
           {/* Temporary Backup QR Code */}
           <div className="rounded-2xl border-2 border-dashed border-[#b7dcc6] bg-[#f7fbf8] p-4 text-center">
-            <p className="mb-2 text-[12px] font-bold text-[#0f5132]">
+            <p className="mb-2 text-[12px] font-bold text-[#0f4c2c]">
               {isEn
                 ? 'Temporary Accept Link + QR (Valid 24h, one use)'
                 : 'رابط قبول مؤقت + QR (صالح 24 ساعة، مرة واحدة)'}
@@ -264,14 +264,14 @@ export function IssuedWarrantyQRModal({
             )}
             {warranty.claimCode && (
               <div className="mt-3 flex items-center justify-center gap-2">
-                <span className="rounded-lg bg-white px-3 py-1 font-mono text-[13px] font-extrabold tracking-wider text-[#0f5132] ring-1 ring-[#dcebe2]" dir="ltr">
+                <span className="rounded-lg bg-white px-3 py-1 font-mono text-[13px] font-extrabold tracking-wider text-[#0f4c2c] ring-1 ring-[#dcebe2]" dir="ltr">
                   {warranty.claimCode}
                 </span>
                 <button
                   type="button"
                   onClick={() => void copyValue(warranty.claimCode!, 'code')}
                   aria-label={isEn ? 'Copy claim code' : 'نسخ كود الاستلام'}
-                  className="grid h-8 w-8 place-items-center rounded-lg border border-[#dcebe2] bg-white text-[#198754] hover:bg-[#e8f5ee]"
+                  className="grid h-8 w-8 place-items-center rounded-lg border border-[#dcebe2] bg-white text-[#1b6b3e] hover:bg-[#e8f5ee]"
                 >
                   {copied === 'code' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                 </button>
@@ -290,7 +290,7 @@ export function IssuedWarrantyQRModal({
               <button
                 type="button"
                 onClick={() => setPublishTick((n) => n + 1)}
-                className="mt-2 rounded-lg bg-[#0f5132] px-4 py-2 text-[12px] font-extrabold text-white"
+                className="mt-2 rounded-lg bg-[#0f4c2c] px-4 py-2 text-[12px] font-extrabold text-white"
               >
                 {isEn ? 'Retry publishing the link' : 'إعادة نشر الرابط'}
               </button>
@@ -310,7 +310,7 @@ export function IssuedWarrantyQRModal({
             </div>
             <div>
               <span className="block text-[#5d786a]">{isEn ? 'Price' : 'السعر'}</span>
-              <span className="font-bold text-[#0f5132]">
+              <span className="font-bold text-[#0f4c2c]">
                 {warranty.price ? formatSAR(warranty.price) : '—'}
               </span>
             </div>
@@ -342,7 +342,7 @@ export function IssuedWarrantyQRModal({
               if (!phone) return;
               window.location.href = buildSmsIssuedUrl(warranty.store, warranty.product, acceptUrl, phone, lang);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 py-2.5 text-sm font-extrabold text-white transition hover:brightness-95 disabled:opacity-60"
           >
             <MessageSquareText className="h-4 w-4" />
             <span>{lang === 'ar' ? 'إرسال رسالة نصية لرقم العميل' : 'SMS to customer number'}</span>
@@ -356,7 +356,7 @@ export function IssuedWarrantyQRModal({
                   onClose();
                   onSwitchToConsumer(warranty.consumerPhone);
                 }}
-                className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#198754] px-3 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
+                className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1b6b3e] px-3 text-[12.5px] font-bold text-white hover:bg-[#155a34]"
               >
                 <User className="h-4 w-4" />
                 <span>{isEn ? 'Review as Consumer' : 'معاينة إشعار العميل'}</span>
@@ -366,21 +366,21 @@ export function IssuedWarrantyQRModal({
               type="button"
               disabled={linkState !== 'ready'}
               onClick={() => void copyValue(acceptUrl, 'qr')}
-              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] disabled:opacity-50"
+              className="flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee] disabled:opacity-50"
             >
               {copied === 'qr' ? (
-                <Check className="h-4 w-4 text-[#198754]" />
+                <Check className="h-4 w-4 text-[#1b6b3e]" />
               ) : (
-                <QrCode className="h-4 w-4 text-[#198754]" />
+                <QrCode className="h-4 w-4 text-[#1b6b3e]" />
               )}
               <span>{isEn ? 'Copy QR' : 'نسخ الرمز'}</span>
             </button>
             <button
               type="button"
               onClick={onClose}
-              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-[#f7fbf8] px-4 text-[12.5px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]"
+              className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-[#f7fbf8] px-4 text-[12.5px] font-extrabold text-[#0f4c2c] hover:bg-[#e8f5ee]"
             >
-              <BackIcon className="h-4 w-4 text-[#198754]" />
+              <BackIcon className="h-4 w-4 text-[#1b6b3e]" />
               <span>{isEn ? 'Back to Merchant' : 'رجوع للتاجر'}</span>
             </button>
           </div>

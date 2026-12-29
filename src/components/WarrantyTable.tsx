@@ -66,7 +66,7 @@ export function WarrantyTable({
                   : XCircle;
             const colorClass =
               status.key === 'active'
-                ? 'text-[#198754]'
+                ? 'text-[#1b6b3e]'
                 : status.key === 'warning'
                   ? 'text-[#a5560e]'
                   : 'text-[#c84b4b]';
@@ -87,7 +87,7 @@ export function WarrantyTable({
                       className="h-10 w-10 shrink-0 rounded-lg border border-[#dcebe2]"
                     />
                     <span className="min-w-0">
-                      <span className="block max-w-[200px] truncate font-bold text-[#0f5132]">
+                      <span className="block max-w-[200px] truncate font-bold text-[#0f4c2c]">
                         {warranty.product}
                       </span>
                       <span className="block text-[11px] text-[#5d786a]">
@@ -100,13 +100,13 @@ export function WarrantyTable({
                             <span>{t.verification.warningShort}</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5132]">
-                            <ShieldCheck className="h-3 w-3 text-[#198754]" />
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f4c2c]">
+                            <ShieldCheck className="h-3 w-3 text-[#1b6b3e]" />
                             <span>{t.verification.verified}</span>
                           </span>
                         )}
                         {warranty.transferred && (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f5132]">
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f4c2c]">
                             <ArrowLeftRight className="h-2.5 w-2.5" />
                             <span>{t.transfer.badgeTransferred}</span>
                           </span>
@@ -125,8 +125,8 @@ export function WarrantyTable({
                           )}
                         {warranty.issuedByMerchant &&
                           warranty.consumerAcceptanceStatus === 'accepted' && (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0f5132]">
-                              <CheckCircle2 className="h-2.5 w-2.5 text-[#198754]" />
+                            <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0f4c2c]">
+                              <CheckCircle2 className="h-2.5 w-2.5 text-[#1b6b3e]" />
                               <span>{isEn ? 'Accepted & Verified' : 'مقبول وموثّق'}</span>
                             </span>
                           )}
@@ -145,7 +145,7 @@ export function WarrantyTable({
                     <span>{warranty.store}</span>
                     {warranty.verifiedStore && (
                       <BadgeCheck
-                        className="h-4 w-4 shrink-0 text-[#198754]"
+                        className="h-4 w-4 shrink-0 text-[#1b6b3e]"
                         aria-label={t.warranties.verifiedStoreBadge}
                       />
                     )}
@@ -181,7 +181,7 @@ export function WarrantyTable({
                       onClick={() => onOpenDetails(warranty)}
                       aria-label={`${t.warranties.viewDetails} ${warranty.product}`}
                       title={t.warranties.viewDetails}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
+                      className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f4c2c]"
                     >
                       <Eye className="h-4 w-4" />
                     </button>
@@ -190,7 +190,7 @@ export function WarrantyTable({
                       onClick={() => onEdit(warranty)}
                       aria-label={`${t.nav.edit} ${warranty.product}`}
                       title={isWarrantyLocked(warranty) ? (isEn ? 'Edit notes only — core locked' : 'تعديل الملاحظات فقط — البيانات مقفلة') : t.nav.edit}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f5132]"
+                      className="grid h-9 w-9 place-items-center rounded-lg text-[#3f5c4d] hover:bg-[#e8f5ee] hover:text-[#0f4c2c]"
                     >
                       <Pencil className="h-4 w-4" />
                     </button>)}
@@ -199,7 +199,7 @@ export function WarrantyTable({
                       onClick={() => onStartClaim(warranty)}
                       aria-label={`${t.warranties.createClaim} ${warranty.product}`}
                       title={t.warranties.createClaim}
-                      className="grid h-9 w-9 place-items-center rounded-lg text-[#198754] hover:bg-[#e8f5ee]"
+                      className="grid h-9 w-9 place-items-center rounded-lg text-[#1b6b3e] hover:bg-[#e8f5ee]"
                     >
                       <FilePlus2 className="h-4 w-4" />
                     </button>)}

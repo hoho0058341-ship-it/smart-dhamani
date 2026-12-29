@@ -35,8 +35,8 @@ export function QuickChips({
             onClick={() => onPick(chip)}
             className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] font-bold transition-colors ${
               active
-                ? 'border-[#198754] bg-[#198754] text-white'
-                : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f5132] hover:bg-[#d8efe1]'
+                ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white'
+                : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f4c2c] hover:bg-[#d8efe1]'
             }`}
           >
             {chip}
@@ -50,7 +50,7 @@ export function QuickChips({
           // Focus after the clear renders so the keyboard opens on the field.
           window.setTimeout(() => inputRef?.current?.focus(), 30);
         }}
-        className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-dashed border-[#198754]/60 bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+        className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-dashed border-[#1b6b3e]/60 bg-white px-3 text-[12px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
       >
         {isEn ? '+ Other (type manually)' : '+ أخرى (إدخال يدوي)'}
       </button>

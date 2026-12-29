@@ -128,10 +128,10 @@ export function CropRegionEditor({
     imgSize && crop.height > 0 ? (crop.width * imgSize.w) / (crop.height * imgSize.h) : 4 / 3;
 
   return (
-    <section className="animate-modal-in rounded-2xl border-2 border-[#198754]/50 bg-white p-4 shadow-sm sm:p-5">
+    <section className="animate-modal-in rounded-2xl border-2 border-[#1b6b3e]/50 bg-white p-4 shadow-sm sm:p-5">
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
-          <h3 className="text-[15px] font-extrabold text-[#0f5132]">
+          <h3 className="text-[15px] font-extrabold text-[#0f4c2c]">
             {ar ? 'حدّد منطقة رمز QR / الباركود' : 'Select the QR / barcode area'}
           </h3>
           <p className="mt-0.5 text-[12px] leading-relaxed text-[#3f5c4d]">
@@ -154,7 +154,7 @@ export function CropRegionEditor({
         <button
           type="button"
           onClick={presetSquare}
-          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
         >
           <Square className="h-4 w-4" />
           {ar ? 'مربع QR (1:1)' : 'QR square (1:1)'}
@@ -162,7 +162,7 @@ export function CropRegionEditor({
         <button
           type="button"
           onClick={presetBarcode}
-          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
         >
           <ScanBarcode className="h-4 w-4" />
           {ar ? 'باركود أفقي' : 'Horizontal barcode'}
@@ -170,7 +170,7 @@ export function CropRegionEditor({
         <button
           type="button"
           onClick={() => setCrop(DEFAULT_CROP)}
-          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+          className="inline-flex min-h-[40px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
         >
           <RotateCcw className="h-4 w-4" />
           {ar ? 'إعادة ضبط' : 'Reset'}
@@ -199,7 +199,7 @@ export function CropRegionEditor({
           role="slider"
           aria-label={ar ? 'إطار القص' : 'Crop frame'}
           onPointerDown={onPointerDown('move')}
-          className="absolute cursor-move touch-none border-2 border-[#34d399] bg-[#198754]/15 shadow-[0_0_0_9999px_rgba(8,32,21,0.45)]"
+          className="absolute cursor-move touch-none border-2 border-[#34d399] bg-[#1b6b3e]/15 shadow-[0_0_0_9999px_rgba(8,32,21,0.45)]"
           style={{
             left: `${crop.x * 100}%`,
             top: `${crop.y * 100}%`,
@@ -213,7 +213,7 @@ export function CropRegionEditor({
               key={h.id}
               onPointerDown={onPointerDown(h.id)}
               aria-hidden="true"
-              className={`absolute grid h-7 w-7 touch-none place-items-center rounded-full border-2 border-white bg-[#198754] shadow ${h.className} ${h.cursor}`}
+              className={`absolute grid h-7 w-7 touch-none place-items-center rounded-full border-2 border-white bg-[#1b6b3e] shadow ${h.className} ${h.cursor}`}
               style={{ touchAction: 'none' }}
             />
           ))}
@@ -248,12 +248,12 @@ export function CropRegionEditor({
         </div>
       </div>
 
-      <div className="sticky bottom-[84px] z-20 mt-4 flex flex-wrap gap-2 rounded-2xl bg-white/95 p-2 shadow-[0_-4px_20px_rgba(15,81,50,0.15)] backdrop-blur">
+      <div className="sticky bottom-[84px] z-20 mt-4 flex flex-wrap gap-2 rounded-2xl bg-white/95 p-2 shadow-[0_-4px_20px_rgba(15,76,44,0.15)] backdrop-blur">
         <button
           type="button"
           disabled={busy}
           onClick={() => onConfirm(crop)}
-          className="flex min-h-[48px] flex-1 basis-[55%] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:opacity-60"
+          className="flex min-h-[48px] flex-1 basis-[55%] items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#155a34] disabled:opacity-60"
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Crop className="h-4 w-4" />}
           <span>{ar ? 'قصّ وإعادة المحاولة' : 'Crop & retry'}</span>
@@ -271,7 +271,7 @@ export function CropRegionEditor({
           type="button"
           disabled={busy}
           onClick={onManual}
-          className="flex min-h-[48px] flex-1 basis-[35%] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[14px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
+          className="flex min-h-[48px] flex-1 basis-[35%] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[14px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee] disabled:opacity-60"
         >
           <PencilLine className="h-4 w-4" />
           <span>{ar ? 'إدخال يدوي' : 'Manual entry'}</span>

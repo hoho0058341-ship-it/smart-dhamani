@@ -989,7 +989,7 @@ export function ScanInvoiceView({
   const QR_CORE_FIELDS = ['store', 'vatNumber', 'price', 'vatAmount', 'purchase'];
   const fieldLocked = (f: string) =>
     Boolean(isQrDraft && (QR_CORE_FIELDS.includes(f) || draft?.extractedFields?.includes(f)));
-  const lockNote = lang === 'ar' ? '🔒 مقفل من الفاتورة' : '🔒 Locked from invoice';
+  const lockNote = lang === 'ar' ? 'مقفل من الفاتورة' : 'Locked from invoice';
   const lockedCls = 'bg-[#eef4f0] text-[#3f5c4d] cursor-not-allowed';
 
   return (
@@ -998,11 +998,11 @@ export function ScanInvoiceView({
       <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
           <div className="flex items-start gap-3.5">
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#1b6b3e]">
               <ScanLine className="h-6 w-6" />
             </span>
             <div>
-              <h2 className="text-[18px] font-bold text-[#0f5132] sm:text-[20px]">
+              <h2 className="text-[18px] font-bold text-[#0f4c2c] sm:text-[20px]">
                 {t.scanner.title}
               </h2>
               <p className="mt-1 text-[13px] leading-relaxed text-[#3f5c4d]">
@@ -1058,7 +1058,7 @@ export function ScanInvoiceView({
                     <button
                       type="button"
                       onClick={onOpenManualCode}
-                      className="pointer-events-auto relative z-20 mt-4 min-h-[48px] rounded-xl bg-[#198754] px-5 text-[13.5px] font-extrabold text-white shadow-lg hover:bg-[#146c43]"
+                      className="pointer-events-auto relative z-20 mt-4 min-h-[48px] rounded-xl bg-[#1b6b3e] px-5 text-[13.5px] font-extrabold text-white shadow-lg hover:bg-[#155a34]"
                     >
                       {lang === 'ar' ? 'إدخال كود الضمان يدوياً' : 'Enter warranty code manually'}
                     </button>
@@ -1070,10 +1070,10 @@ export function ScanInvoiceView({
 
           {/* Corners + laser */}
           <div className="pointer-events-none absolute inset-6 z-10 sm:inset-10">
-            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#198754]" />
-            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#198754]" />
-            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#198754]" />
-            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#198754]" />
+            <span className="absolute top-0 right-0 h-8 w-8 rounded-tr-xl border-t-4 border-r-4 border-[#1b6b3e]" />
+            <span className="absolute top-0 left-0 h-8 w-8 rounded-tl-xl border-t-4 border-l-4 border-[#1b6b3e]" />
+            <span className="absolute bottom-0 right-0 h-8 w-8 rounded-br-xl border-b-4 border-r-4 border-[#1b6b3e]" />
+            <span className="absolute bottom-0 left-0 h-8 w-8 rounded-bl-xl border-b-4 border-l-4 border-[#1b6b3e]" />
             <div className="absolute inset-x-2 inset-y-2 overflow-hidden">
               <div className="animate-scan-laser h-0.5 w-full bg-gradient-to-l from-transparent via-[#34d399] to-transparent shadow-[0_0_8px_1px_rgba(25,135,84,0.7)]" />
             </div>
@@ -1117,9 +1117,9 @@ export function ScanInvoiceView({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex min-h-[48px] min-w-0 flex-1 flex-col max-w-[110px] items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+            className="flex min-h-[48px] min-w-0 flex-1 flex-col max-w-[110px] items-center justify-center gap-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-[12px] font-semibold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee]"
           >
-            <ImagePlus className="h-5 w-5 text-[#198754]" />
+            <ImagePlus className="h-5 w-5 text-[#1b6b3e]" />
             <span>{lang === 'ar' ? 'من الاستوديو' : 'Upload'}</span>
           </button>
 
@@ -1127,7 +1127,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={() => void handleCaptureNow()}
             aria-label={t.scanner.startCamera}
-            className="grid h-[64px] w-[64px] shrink-0 min-[431px]:h-[72px] min-[431px]:w-[72px] place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#198754] text-white shadow-lg transition-transform hover:bg-[#146c43] active:scale-95"
+            className="grid h-[64px] w-[64px] shrink-0 min-[431px]:h-[72px] min-[431px]:w-[72px] place-items-center rounded-full border-4 border-[#e8f5ee] bg-[#1b6b3e] text-white shadow-lg transition-transform hover:bg-[#155a34] active:scale-95"
           >
             <ScanLine className="h-8 w-8" />
           </button>
@@ -1138,12 +1138,12 @@ export function ScanInvoiceView({
             aria-pressed={torchOn}
             className={`flex min-h-[48px] min-w-0 flex-1 flex-col max-w-[110px] items-center justify-center gap-1 rounded-xl border px-3 py-2 text-[12px] font-semibold transition-colors ${
               torchOn
-                ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
+                ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]'
                 : 'border-[#dcebe2] bg-[#f7fbf8] text-[#3f5c4d] hover:bg-[#e8f5ee]'
             }`}
           >
             {torchOn ? (
-              <Flashlight className="h-5 w-5 text-[#198754]" />
+              <Flashlight className="h-5 w-5 text-[#1b6b3e]" />
             ) : (
               <FlashlightOff className="h-5 w-5 text-[#5d786a]" />
             )}
@@ -1172,8 +1172,8 @@ export function ScanInvoiceView({
                 onClick={() => handleModeSwitch(tab.id)}
                 className={`min-h-[44px] flex-1 basis-[30%] whitespace-nowrap rounded-lg px-1.5 text-[11.5px] font-semibold transition-colors min-[400px]:text-[12.5px] ${
                   active
-                    ? 'bg-white text-[#0f5132] shadow-xs'
-                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                    ? 'bg-white text-[#0f4c2c] shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f4c2c]'
                 }`}
               >
                 {tab.label}
@@ -1185,14 +1185,14 @@ export function ScanInvoiceView({
 
       {/* Issued Backup Warranty Pickup QR Detected Card */}
       {detectedIssuedClaim && (
-        <section className="animate-modal-in rounded-2xl border-2 border-[#198754] bg-[#edf8f1] p-5 shadow-sm">
+        <section className="animate-modal-in rounded-2xl border-2 border-[#1b6b3e] bg-[#edf8f1] p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f4c2c] text-white">
                 <BadgeCheck className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-[16px] font-extrabold text-[#0f5132]">
+                <h3 className="text-[16px] font-extrabold text-[#0f4c2c]">
                   {lang === 'ar'
                     ? 'تم رصد ضمان رقمي صادر من المتجر'
                     : 'Store-Issued Digital Warranty Detected'}
@@ -1200,7 +1200,7 @@ export function ScanInvoiceView({
                 <p className="mt-1 text-[12.5px] text-[#3f5c4d]">
                   {detectedIssuedClaim.payload.product} · {detectedIssuedClaim.payload.store}
                 </p>
-                <p className="mt-1.5 font-mono text-[12.5px] font-bold text-[#0f5132]" dir="ltr">
+                <p className="mt-1.5 font-mono text-[12.5px] font-bold text-[#0f4c2c]" dir="ltr">
                   {detectedIssuedClaim.payload.claimCode} · {detectedIssuedClaim.payload.invoice}
                 </p>
               </div>
@@ -1208,7 +1208,7 @@ export function ScanInvoiceView({
             <button
               type="button"
               onClick={() => onClaimIssuedWarranty?.(detectedIssuedClaim.raw)}
-              className="rounded-xl bg-[#198754] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#146c43]"
+              className="rounded-xl bg-[#1b6b3e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#155a34]"
             >
               {lang === 'ar' ? 'مراجعة الفاتورة والقبول أو الرفض' : 'Review Invoice: Accept or Reject'}
             </button>
@@ -1218,20 +1218,20 @@ export function ScanInvoiceView({
 
       {/* Transfer QR Detected Card */}
       {detectedTransfer && (
-        <section className="animate-modal-in rounded-2xl border-2 border-[#198754] bg-[#edf8f1] p-5 shadow-sm">
+        <section className="animate-modal-in rounded-2xl border-2 border-[#1b6b3e] bg-[#edf8f1] p-5 shadow-sm">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#0f4c2c] text-white">
                 <ArrowLeftRight className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-[16px] font-extrabold text-[#0f5132]">
+                <h3 className="text-[16px] font-extrabold text-[#0f4c2c]">
                   {t.scanner.transferDetectedTitle}
                 </h3>
                 <p className="mt-1 text-[12.5px] text-[#3f5c4d]">
                   {t.scanner.transferDetectedDesc}
                 </p>
-                <p className="mt-2 font-mono text-[13px] font-bold text-[#0f5132]" dir="ltr">
+                <p className="mt-2 font-mono text-[13px] font-bold text-[#0f4c2c]" dir="ltr">
                   {detectedTransfer.code}
                 </p>
               </div>
@@ -1239,7 +1239,7 @@ export function ScanInvoiceView({
             <button
               type="button"
               onClick={() => onClaimTransfer(detectedTransfer.code)}
-              className="rounded-xl bg-[#198754] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#146c43]"
+              className="rounded-xl bg-[#1b6b3e] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#155a34]"
             >
               {t.scanner.claimTransferNow}
             </button>
@@ -1263,20 +1263,20 @@ export function ScanInvoiceView({
         <section
           ref={previewRef}
           className={`animate-modal-in rounded-2xl border-2 bg-white p-5 shadow-sm sm:p-6 ${
-            (draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified')) ? 'border-[#198754]/50' : 'border-[#e88b32]'
+            (draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified')) ? 'border-[#1b6b3e]/50' : 'border-[#e88b32]'
           }`}
         >
           {/* Prominent Verification Badge */}
           <div
             className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3.5 ${
               (draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified'))
-                ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132]'
+                ? 'border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c]'
                 : 'border-[#f5c2c7] bg-[#fff4e6] text-[#a5560e]'
             }`}
           >
             <div className="flex items-center gap-2.5">
               {draft.source === 'smart_qr' || (draft.source === 'zatca_qr' && liveVerification.status === 'verified') ? (
-                <ShieldCheck className="h-6 w-6 shrink-0 text-[#198754]" />
+                <ShieldCheck className="h-6 w-6 shrink-0 text-[#1b6b3e]" />
               ) : (
                 <ShieldAlert className="h-6 w-6 shrink-0 text-[#c84b4b]" />
               )}
@@ -1379,7 +1379,7 @@ export function ScanInvoiceView({
             <button
               type="button"
               onClick={() => setCropImage({ dataUrl: receipt.dataUrl, receipt })}
-              className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#d8efe1]"
+              className="mb-3 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#1b6b3e]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#d8efe1]"
             >
               <ScanLine className="h-4 w-4" />
               <span>{lang === 'ar' ? 'قصّ منطقة الرمز وإعادة المحاولة' : 'Crop the code area & retry'}</span>
@@ -1387,7 +1387,7 @@ export function ScanInvoiceView({
           )}
           {draft.source === 'zatca_qr' && !receipt?.mimeType.startsWith('image/') && (
             <div className="mb-3 rounded-xl border border-[#b7dcc6] bg-[#f7fbf8] p-3.5">
-              <p className="text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
+              <p className="text-[12.5px] font-bold leading-relaxed text-[#0f4c2c]">
                 {lang === 'ar'
                   ? 'باركود الفاتورة يعطينا بيانات المتجر والإجمالي فقط، والأجهزة مكتوبة في الفاتورة نفسها.'
                   : 'The invoice QR gives store and total only; the devices are printed on the invoice itself.'}
@@ -1395,7 +1395,7 @@ export function ScanInvoiceView({
               <button
                 type="button"
                 onClick={() => paperCameraRef.current?.click()}
-                className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-extrabold text-white transition-colors hover:bg-[#146c43]"
+                className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f4c2c] px-4 text-[14px] font-extrabold text-white transition-colors hover:bg-[#155a34]"
               >
                 <Camera className="h-5 w-5" />
                 <span>{lang === 'ar' ? 'صوّر الفاتورة كاملة لإضافة الأجهزة تلقائياً' : 'Photograph the full invoice to add devices automatically'}</span>
@@ -1403,7 +1403,7 @@ export function ScanInvoiceView({
               <button
                 type="button"
                 onClick={() => paperGalleryRef.current?.click()}
-                className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-white px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+                className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#1b6b3e]/40 bg-white px-4 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee]"
               >
                 <ImagePlus className="h-4 w-4" />
                 <span>{lang === 'ar' ? 'أو ارفع صورة الفاتورة من الاستوديو' : 'Or upload the invoice photo'}</span>
@@ -1414,7 +1414,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={() => { ocrRunForRef.current = ''; void runOcr(); }}
             disabled={!receipt?.mimeType.startsWith('image/') || ocrState === 'preparing' || ocrState === 'reading'}
-            className="mb-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#d8efe1] disabled:cursor-not-allowed disabled:opacity-60"
+            className="mb-1.5 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#1b6b3e]/40 bg-[#e8f5ee] px-4 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#d8efe1] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {ocrState === 'preparing' || ocrState === 'reading' ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -1456,7 +1456,7 @@ export function ScanInvoiceView({
           {draft.zatcaData && (
             <div className="mb-5 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-4">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-[12.5px] font-extrabold text-[#0f5132]">
+                <h4 className="text-[12.5px] font-extrabold text-[#0f4c2c]">
                   {t.verification.tlvTitle}
                 </h4>
                 <span className="font-mono text-[10.5px] font-bold text-[#5d786a]">
@@ -1499,7 +1499,7 @@ export function ScanInvoiceView({
                   <dt className="text-[#5d786a]">{t.verification.digitalSignature}</dt>
                   <dd
                     className={`mt-0.5 font-bold ${
-                      draft.zatcaData.hasDigitalSignature ? 'text-[#198754]' : 'text-[#a5560e]'
+                      draft.zatcaData.hasDigitalSignature ? 'text-[#1b6b3e]' : 'text-[#a5560e]'
                     }`}
                   >
                     {draft.zatcaData.hasDigitalSignature
@@ -1518,7 +1518,7 @@ export function ScanInvoiceView({
             <button
               type="button"
               onClick={() => paperGalleryRef.current?.click()}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#146c43]"
+              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f4c2c] px-4 text-[14px] font-bold text-white transition-colors hover:bg-[#155a34]"
             >
               <ImagePlus className="h-5 w-5" />
               <span>{lang === 'ar' ? 'إرفاق صورة الفاتورة الورقية' : 'Attach paper invoice photo'}</span>
@@ -1526,7 +1526,7 @@ export function ScanInvoiceView({
             <button
               type="button"
               onClick={() => paperCameraRef.current?.click()}
-              className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#198754]/40 bg-white px-4 text-[13px] font-bold text-[#0f5132] transition-colors hover:bg-[#e8f5ee]"
+              className="mt-2 flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[#1b6b3e]/40 bg-white px-4 text-[13px] font-bold text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee]"
             >
               <Camera className="h-4 w-4" />
               <span>{lang === 'ar' ? 'تصويرها بالكاميرا الآن' : 'Photograph it now'}</span>
@@ -1544,9 +1544,9 @@ export function ScanInvoiceView({
 
           {/* Editable Draft Fields */}
           <div className="mb-4 flex items-center justify-between border-b border-[#dcebe2] pb-3">
-            <h3 className="text-[16px] font-bold text-[#0f5132]">{t.scanner.draftTitle}</h3>
+            <h3 className="text-[16px] font-bold text-[#0f4c2c]">{t.scanner.draftTitle}</h3>
             {draft.source === 'zatca_qr' && liveVerification.status === 'verified' && (
-              <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#198754]">
+              <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[#1b6b3e]">
                 <BadgeCheck className="h-4 w-4" />
                 <span>{t.warranties.verifiedStoreBadge}</span>
               </span>
@@ -1554,15 +1554,15 @@ export function ScanInvoiceView({
           </div>
 
           {isQrDraft && (
-            <p className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-4 py-2.5 text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
+            <p className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-4 py-2.5 text-[12.5px] font-bold leading-relaxed text-[#0f4c2c]">
               {lang === 'ar'
-                ? '🔒 بيانات الفاتورة المستخرجة من الباركود مقفلة ولا يمكن تعديلها — المتجر والرقم الضريبي والتاريخ والسعر وقيمة الضريبة ومدة الضمان. يمكنك فقط إضافة الحقول الفارغة الاختيارية.'
-                : '🔒 Invoice data extracted from the barcode is locked — store, VAT number, date, price, VAT amount and warranty duration. You can only add empty optional fields.'}
+                ? 'بيانات الفاتورة المستخرجة من الباركود مقفلة ولا يمكن تعديلها — المتجر والرقم الضريبي والتاريخ والسعر وقيمة الضريبة ومدة الضمان. يمكنك فقط إضافة الحقول الفارغة الاختيارية.'
+                : 'Invoice data extracted from the barcode is locked — store, VAT number, date, price, VAT amount and warranty duration. You can only add empty optional fields.'}
             </p>
           )}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.storeField}
               </label>
               <input
@@ -1571,12 +1571,12 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('store')}
                 placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, store: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.productField}
               </label>
               <input
@@ -1586,13 +1586,13 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('product')}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, product: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
               {!fieldLocked('product') && <QuickChips storeName={draft.store} field="product" value={draft.product} isEn={lang === 'en'} inputRef={productInputRef} onPick={(v) => setDraft({ ...draft, product: v })} />}
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.brandField}
               </label>
               <input
@@ -1602,13 +1602,13 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('brand')}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
               {!fieldLocked('brand') && <QuickChips storeName={draft.store} field="brand" value={draft.brand} isEn={lang === 'en'} inputRef={brandInputRef} onPick={(v) => setDraft({ ...draft, brand: v })} />}
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.vatField}
               </label>
               <input
@@ -1618,12 +1618,12 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('vatNumber')}
                 onChange={(e) => setDraft({ ...draft, vatNumber: e.target.value })}
                 placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.invoiceField}
               </label>
               <input
@@ -1633,12 +1633,12 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('invoice')}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, invoice: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.serialField}
               </label>
               <div className="flex gap-2">
@@ -1650,17 +1650,17 @@ export function ScanInvoiceView({
                 onChange={(e) => setDraft({ ...draft, serialNumber: e.target.value })}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 className={`min-h-[44px] w-full min-w-0 flex-1 rounded-xl border bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:bg-white ${
-                  duplicateSerialMatch ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'
+                  duplicateSerialMatch ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'
                 }`}
               />
-              {!fieldLocked('serialNumber') && <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget('main')} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132] hover:bg-[#d8efe1]">
+              {!fieldLocked('serialNumber') && <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget('main')} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c] hover:bg-[#d8efe1]">
                 <ScanLine className="h-5 w-5" />
               </button>}
               </div>
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}
               </label>
               <input
@@ -1669,12 +1669,12 @@ export function ScanInvoiceView({
                 value={draft.partNumber}
                 onChange={(e) => setDraft({ ...draft, partNumber: e.target.value })}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {lang === 'ar' ? 'رقم تواصل المتجر' : 'Store contact number'}
               </label>
               <input
@@ -1684,12 +1684,12 @@ export function ScanInvoiceView({
                 value={draft.storePhone}
                 onChange={(e) => setDraft({ ...draft, storePhone: e.target.value })}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.priceField}
               </label>
               <input
@@ -1702,12 +1702,12 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('price')}
                 placeholder={lang === 'ar' ? 'عبّئه يدوياً' : 'Fill in manually'}
                 onChange={(e) => setDraft({ ...draft, price: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {lang === 'ar' ? 'قيمة الضريبة (ر.س)' : 'VAT amount (SAR)'}
               </label>
               <input
@@ -1720,12 +1720,12 @@ export function ScanInvoiceView({
                 readOnly={fieldLocked('vatAmount')}
                 placeholder="0.00"
                 onChange={(e) => setDraft({ ...draft, vatAmount: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start text-[14px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.purchaseField}
               </label>
               {fieldLocked('purchase') ? (
@@ -1735,7 +1735,7 @@ export function ScanInvoiceView({
                 type="date" lang="en"
                 value={draft.purchase}
                 onChange={(e) => setDraft({ ...draft, purchase: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
               )}
               {draft.purchase && (
@@ -1747,15 +1747,15 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.monthsField}
               </label>
               {isQrDraft ? (
                 <div className={`rounded-xl border border-[#dcebe2] px-3 py-2.5 ${lockedCls}`}>
                   <p className="text-[14px] font-bold tabular-nums" dir="auto">
                     {draft.monthsFromInvoice && Number(draft.months) >= 1
-                      ? lang === 'ar' ? `${draft.months} شهراً — من الفاتورة 🔒` : `${draft.months} months — from invoice 🔒`
-                      : lang === 'ar' ? '12 شهراً — مدة افتراضية تلقائية 🔒' : '12 months — automatic default 🔒'}
+                      ? lang === 'ar' ? `${draft.months} شهراً — من الفاتورة` : `${draft.months} months — from invoice`
+                      : lang === 'ar' ? '12 شهراً — مدة افتراضية تلقائية' : '12 months — automatic default'}
                   </p>
                   <p className="mt-1 text-[11.5px] leading-relaxed">
                     {draft.monthsFromInvoice && Number(draft.months) >= 1
@@ -1774,7 +1774,7 @@ export function ScanInvoiceView({
                 value={draft.months}
                 placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
                 onChange={(e) => setDraft({ ...draft, months: e.target.value, warrantyDays: undefined })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {[
@@ -1803,8 +1803,8 @@ export function ScanInvoiceView({
                       }}
                       className={`min-h-[36px] rounded-full border px-3 text-[12px] font-bold transition-colors ${
                         active
-                          ? 'border-[#198754] bg-[#198754] text-white'
-                          : 'border-[#dcebe2] bg-white text-[#0f5132] hover:bg-[#e8f5ee]'
+                          ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white'
+                          : 'border-[#dcebe2] bg-white text-[#0f4c2c] hover:bg-[#e8f5ee]'
                       }`}
                     >
                       {opt.label}
@@ -1813,12 +1813,12 @@ export function ScanInvoiceView({
                 })}
               </div>
               <div className="mt-2 flex items-center gap-2">
-                <label className="text-[11.5px] font-semibold text-[#0f5132]">{lang === 'ar' ? 'أو أيام مخصصة:' : 'Or custom days:'}</label>
-                <input type="number" lang="en" min={1} max={3650} value={draft.warrantyDays ?? ''} placeholder="1" onChange={(e) => { const v = Math.trunc(Number(e.target.value)); setDraft({ ...draft, warrantyDays: v >= 1 ? Math.min(3650, v) : undefined, months: v >= 1 ? '' : draft.months }); }} className="min-h-[36px] w-24 rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2 text-[13px] tabular-nums text-[#0f2e20] focus:border-[#198754] focus:bg-white" />
+                <label className="text-[11.5px] font-semibold text-[#0f4c2c]">{lang === 'ar' ? 'أو أيام مخصصة:' : 'Or custom days:'}</label>
+                <input type="number" lang="en" min={1} max={3650} value={draft.warrantyDays ?? ''} placeholder="1" onChange={(e) => { const v = Math.trunc(Number(e.target.value)); setDraft({ ...draft, warrantyDays: v >= 1 ? Math.min(3650, v) : undefined, months: v >= 1 ? '' : draft.months }); }} className="min-h-[36px] w-24 rounded-lg border border-[#dcebe2] bg-[#f7fbf8] px-2 text-[13px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white" />
                 <span className="text-[11.5px] text-[#5d786a]">{lang === 'ar' ? 'يوم من تاريخ الشراء' : 'days from purchase'}</span>
               </div>
               {draft.warrantyDays ? (
-                <p className="mt-1.5 text-[11.5px] font-semibold text-[#198754]">
+                <p className="mt-1.5 text-[11.5px] font-semibold text-[#1b6b3e]">
                   {lang === 'ar' ? `مدة الضمان: ${draft.warrantyDays === 1 ? 'يوم واحد' : `${draft.warrantyDays} يوم`} من تاريخ الشراء` : `Warranty: ${draft.warrantyDays} day(s) from purchase`}
                 </p>
               ) : null}
@@ -1827,7 +1827,7 @@ export function ScanInvoiceView({
             </div>
 
             <div>
-              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">
+              <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.categoryField}
               </label>
               <div className="relative">
@@ -1836,7 +1836,7 @@ export function ScanInvoiceView({
                   onChange={(e) =>
                     setDraft({ ...draft, category: e.target.value as WarrantyCategory })
                   }
-                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
                 >
                   {WARRANTY_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -1852,7 +1852,7 @@ export function ScanInvoiceView({
           {extraProducts.map((extra, idx) => (
             <div key={idx} className="mt-4 rounded-2xl border border-[#cfe6d8] bg-[#f7fbf8] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
-                <h4 className="text-[14px] font-extrabold text-[#0f5132]">
+                <h4 className="text-[14px] font-extrabold text-[#0f4c2c]">
                   {lang === 'ar' ? `منتج إضافي ${idx + 2} — نفس الفاتورة` : `Extra product ${idx + 2} — same invoice`}
                 </h4>
                 <button type="button" onClick={() => setExtraProducts(extraProducts.filter((_, i) => i !== idx))} className="inline-flex min-h-[36px] items-center gap-1 rounded-lg px-2 text-[12px] font-bold text-[#c84b4b] hover:bg-[#fceeee]">
@@ -1862,30 +1862,30 @@ export function ScanInvoiceView({
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.productField}</label>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.productField}</label>
                   <input ref={(el) => { extraProductRefs.current[idx] = el; }} type="text" value={extra.product}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#198754]" />
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e]" />
                   {!extra.extracted && <QuickChips storeName={draft.store} field="product" value={extra.product} isEn={lang === 'en'} inputRef={{ current: extraProductRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: v } : x))} />}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.brandField}</label>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.brandField}</label>
                   <input ref={(el) => { extraBrandRefs.current[idx] = el; }} type="text" value={extra.brand}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#198754]" />
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e]" />
                   {!extra.extracted && <QuickChips storeName={draft.store} field="brand" value={extra.brand} isEn={lang === 'en'} inputRef={{ current: extraBrandRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: v } : x))} />}
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{t.scanner.serialField}</label>
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.serialField}</label>
                   <div className="flex gap-2">
                     <input type="text" dir="ltr" value={extra.serialNumber}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, serialNumber: e.target.value } : x))} className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754]" />
-                    <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget(idx)} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f5132] hover:bg-[#d8efe1]">
+ readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, serialNumber: e.target.value } : x))} className="min-h-[44px] w-full min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e]" />
+                    <button type="button" aria-label={lang === 'ar' ? 'مسح باركود الرقم التسلسلي' : 'Scan serial barcode'} onClick={() => setSerialScanTarget(idx)} className="grid min-h-[44px] w-[48px] shrink-0 place-items-center rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] text-[#0f4c2c] hover:bg-[#d8efe1]">
                       <ScanLine className="h-5 w-5" />
                     </button>
                   </div>
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f5132]">{lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}</label>
-                  <input type="text" dir="ltr" value={extra.partNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, partNumber: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754]" />
+                  <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{lang === 'ar' ? 'رقم القطعة / الصنف (Part Number)' : 'Part Number'}</label>
+                  <input type="text" dir="ltr" value={extra.partNumber} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, partNumber: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e]" />
                 </div>
               </div>
               <p className="mt-2 text-[11.5px] leading-relaxed text-[#5d786a]">
@@ -1895,7 +1895,7 @@ export function ScanInvoiceView({
           ))}
 
           <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }])} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-[#198754]/60 bg-[#f7fbf8] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#e8f5ee]">
+            <button type="button" onClick={() => setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }])} className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-xl border border-dashed border-[#1b6b3e]/60 bg-[#f7fbf8] px-4 text-[14px] font-extrabold text-[#0f4c2c] hover:bg-[#e8f5ee]">
               <Plus className="h-5 w-5 shrink-0" />
               <span>{lang === 'ar' ? '+ إضافة منتج آخر لنفس الفاتورة' : '+ Add another product to this invoice'}</span>
             </button>
@@ -1906,7 +1906,7 @@ export function ScanInvoiceView({
                 setExtraProducts([...extraProducts, { product: '', brand: '', serialNumber: '', partNumber: '' }]);
                 setSerialScanTarget(idx);
               }}
-              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#198754] bg-[#e8f5ee] px-4 text-[14px] font-extrabold text-[#0f5132] hover:bg-[#d8efe1]"
+              className="flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[#1b6b3e] bg-[#e8f5ee] px-4 text-[14px] font-extrabold text-[#0f4c2c] hover:bg-[#d8efe1]"
             >
               <ScanLine className="h-5 w-5 shrink-0" />
               <span>{lang === 'ar' ? 'مسح باركود' : 'Scan barcode'}</span>
@@ -1914,14 +1914,14 @@ export function ScanInvoiceView({
           </div>
 
           <label className="mt-4 flex min-h-[48px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-2.5">
-            <span className="text-[13px] font-semibold text-[#0f5132]">
+            <span className="text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.returnReminder}
             </span>
             <input
               type="checkbox"
               checked={returnReminderEnabled}
               onChange={(e) => setReturnReminderEnabled(e.target.checked)}
-              className="h-5 w-5 rounded accent-[#198754]"
+              className="h-5 w-5 rounded accent-[#1b6b3e]"
             />
           </label>
 
@@ -1934,7 +1934,7 @@ export function ScanInvoiceView({
                   className="h-14 w-14 shrink-0 rounded-lg border border-[#dcebe2] object-cover"
                 />
               ) : (
-                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[#e8f5ee] text-[#198754]">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-[#e8f5ee] text-[#1b6b3e]">
                   <FileText className="h-5 w-5" />
                 </span>
               )}
@@ -1955,7 +1955,7 @@ export function ScanInvoiceView({
             type="button"
             onClick={handleConfirm}
             disabled={Boolean(duplicateInvoiceMatch || duplicateSerialMatch)}
-            className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
+            className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCircle2 className="h-5 w-5" />
             <span>{t.scanner.confirmSave}</span>

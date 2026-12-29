@@ -28,12 +28,12 @@ export const CLAIM_STATUS_META: Record<
 > = {
   under_review: {
     label: 'قيد المراجعة',
-    colorClass: 'text-[#0f5132]',
+    colorClass: 'text-[#0f4c2c]',
     bgClass: 'bg-[#e8f5ee]',
   },
   approved: {
     label: 'مقبولة',
-    colorClass: 'text-[#198754]',
+    colorClass: 'text-[#1b6b3e]',
     bgClass: 'bg-[#e8f5ee]',
   },
   completed: {

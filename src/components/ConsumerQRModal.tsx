@@ -64,7 +64,7 @@ export function ConsumerQRModal({
     QRCode.toDataURL(qrPayload, {
       width: 260,
       margin: 2,
-      color: { dark: '#0f5132', light: '#ffffff' },
+      color: { dark: '#0f4c2c', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrUrl(url);
@@ -116,7 +116,7 @@ export function ConsumerQRModal({
         onClick={(e) => e.stopPropagation()}
         className="animate-modal-in w-full max-w-[400px] overflow-hidden rounded-[26px] border border-[#dcebe2] bg-white shadow-2xl"
       >
-        <div className="relative bg-[#0f5132] px-5 pt-5 pb-6 text-white">
+        <div className="relative bg-[#0f4c2c] px-5 pt-5 pb-6 text-white">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"
@@ -161,8 +161,8 @@ export function ConsumerQRModal({
                 <QrCode className="h-10 w-10 opacity-40" />
               </div>
             )}
-            <div className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-[#0f5132]">
-              <BadgeCheck className="h-4 w-4 text-[#198754]" />
+            <div className="mt-3 flex items-center gap-1.5 text-[12px] font-bold text-[#0f4c2c]">
+              <BadgeCheck className="h-4 w-4 text-[#1b6b3e]" />
               <span>{fullName || (isEn ? 'My account' : 'حسابي')}</span>
             </div>
           </div>
@@ -170,19 +170,19 @@ export function ConsumerQRModal({
           <div className="grid grid-cols-2 gap-2 text-start">
             <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-2.5">
               <span className="flex items-center gap-1 text-[10.5px] font-bold text-[#5d786a]">
-                <Smartphone className="h-3 w-3 text-[#198754]" />
+                <Smartphone className="h-3 w-3 text-[#1b6b3e]" />
                 <span>{isEn ? 'Mobile Number' : 'رقم الجوال'}</span>
               </span>
-              <p className="mt-0.5 font-mono text-[13px] font-extrabold text-[#0f5132]" dir="ltr">
+              <p className="mt-0.5 font-mono text-[13px] font-extrabold text-[#0f4c2c]" dir="ltr">
                 {hasPhone ? normalizedPhone : '—'}
               </p>
             </div>
             <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] p-2.5">
               <span className="flex items-center gap-1 text-[10.5px] font-bold text-[#5d786a]">
-                <ShieldCheck className="h-3 w-3 text-[#198754]" />
+                <ShieldCheck className="h-3 w-3 text-[#1b6b3e]" />
                 <span>{isEn ? 'Account ID' : 'معرّف الحساب'}</span>
               </span>
-              <p className="mt-0.5 truncate font-mono text-[12px] font-extrabold text-[#0f5132]" dir="ltr" title={effectiveAccountId}>
+              <p className="mt-0.5 truncate font-mono text-[12px] font-extrabold text-[#0f4c2c]" dir="ltr" title={effectiveAccountId}>
                 {effectiveAccountId ? `${effectiveAccountId.slice(0, 8)}…` : '—'}
               </p>
             </div>
@@ -203,7 +203,7 @@ export function ConsumerQRModal({
               onChange={(e) => setPhoneDraft(e.target.value)}
               placeholder="05XXXXXXXX"
               aria-label={isEn ? 'Mobile number' : 'رقم الجوال'}
-              className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] font-bold text-[#0f5132] focus:border-[#198754] focus:bg-white"
+              className="min-h-[42px] min-w-0 flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] font-bold text-[#0f4c2c] focus:border-[#1b6b3e] focus:bg-white"
             />
             <button
               type="button"
@@ -212,7 +212,7 @@ export function ConsumerQRModal({
                 onSavePhone?.(normalizedPhone);
                 onNotify?.(isEn ? 'Mobile number saved' : 'تم حفظ رقم الجوال وتحديث الرمز');
               }}
-              className="min-h-[42px] shrink-0 rounded-xl bg-[#198754] px-4 text-[12.5px] font-bold text-white hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
+              className="min-h-[42px] shrink-0 rounded-xl bg-[#1b6b3e] px-4 text-[12.5px] font-bold text-white hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {isEn ? 'Save' : 'حفظ'}
             </button>
@@ -230,12 +230,12 @@ export function ConsumerQRModal({
               type="button"
               disabled={!hasPhone}
               onClick={() => void copyText(normalizedPhone, 'phone')}
-              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
             >
               {copiedField === 'phone' ? (
-                <Check className="h-4 w-4 text-[#198754]" />
+                <Check className="h-4 w-4 text-[#1b6b3e]" />
               ) : (
-                <Copy className="h-4 w-4 text-[#198754]" />
+                <Copy className="h-4 w-4 text-[#1b6b3e]" />
               )}
               <span>{isEn ? 'Copy Phone' : 'نسخ الرقم'}</span>
             </button>
@@ -243,7 +243,7 @@ export function ConsumerQRModal({
               type="button"
               disabled={!qrPayload}
               onClick={() => void copyText(qrPayload, 'payload')}
-              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0f5132] px-3 text-[12.5px] font-bold text-white hover:bg-[#0b3d26]"
+              className="flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0f4c2c] px-3 text-[12.5px] font-bold text-white hover:bg-[#0a3820]"
             >
               {copiedField === 'payload' ? (
                 <Check className="h-4 w-4 text-[#8fe4b8]" />

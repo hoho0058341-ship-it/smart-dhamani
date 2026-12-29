@@ -84,7 +84,7 @@ export function Sidebar({
 
       <aside
         aria-label={t.nav.mainMenu}
-        className={`no-print fixed inset-y-0 start-0 z-40 flex w-[min(262px,86vw)] flex-col bg-[#0f5132] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
+        className={`no-print fixed inset-y-0 start-0 z-40 flex w-[min(262px,86vw)] flex-col bg-[#0f4c2c] text-white transition-transform duration-200 ease-out lg:translate-x-0 ${
           mobileOpen ? 'translate-x-0 shadow-2xl' : closedTranslateClass
         }`}
       >
@@ -107,7 +107,7 @@ export function Sidebar({
               type="button"
               onClick={onCloseMobile}
               aria-label={t.nav.close}
-              className="absolute top-2 end-2 grid h-9 w-9 place-items-center rounded-xl text-[#0f5132]/75 hover:bg-[#e8f5ee] hover:text-[#0f5132] lg:hidden"
+              className="absolute top-2 end-2 grid h-9 w-9 place-items-center rounded-xl text-[#0f4c2c]/75 hover:bg-[#e8f5ee] hover:text-[#0f4c2c] lg:hidden"
             >
               <X className="h-5 w-5" />
             </button>
@@ -126,7 +126,7 @@ export function Sidebar({
                 aria-current={isActive ? 'page' : undefined}
                 className={`flex min-h-[50px] w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-start text-[14px] transition-colors ${
                   isActive
-                    ? 'bg-white font-bold text-[#0f5132]'
+                    ? 'bg-white font-bold text-[#0f4c2c]'
                     : 'font-medium text-[#d8efe2] hover:bg-white/10 hover:text-white'
                 }`}
               >
@@ -139,7 +139,7 @@ export function Sidebar({
                 {typeof item.count === 'number' && item.count > 0 && (
                   <span
                     className={`font-mono text-[11px] tabular-nums ${
-                      isActive ? 'text-[#0f5132]/75' : 'text-[#b4dcc7]'
+                      isActive ? 'text-[#0f4c2c]/75' : 'text-[#b4dcc7]'
                     }`}
                   >
                     {item.count}
@@ -188,7 +188,7 @@ export function Sidebar({
                 className="h-9 w-9 shrink-0 rounded-full border border-white/30 object-cover"
               />
             ) : (
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8f5ee] text-sm font-bold text-[#0f5132]">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#e8f5ee] text-sm font-bold text-[#0f4c2c]">
                 {initial}
               </span>
             )}

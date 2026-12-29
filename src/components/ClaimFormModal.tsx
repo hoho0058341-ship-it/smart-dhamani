@@ -94,14 +94,14 @@ export function ClaimFormModal({
         className="animate-modal-in flex max-h-[90vh] w-full max-w-[520px] flex-col overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-2xl"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-[#dcebe2] px-5 py-4">
-          <h2 id="claim-modal-title" className="text-[16px] font-bold text-[#0f5132]">
+          <h2 id="claim-modal-title" className="text-[16px] font-bold text-[#0f4c2c]">
             {isEn ? 'Create New Warranty Claim' : 'إنشاء مطالبة ضمان جديدة'}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.nav.close}
-            className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f5132]"
+            className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4f7f5] hover:text-[#0f4c2c]"
           >
             <X className="h-5 w-5" />
           </button>
@@ -117,7 +117,7 @@ export function ClaimFormModal({
           ) : (
             <>
               <div>
-                <label htmlFor="claimWarranty" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+                <label htmlFor="claimWarranty" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Linked Product *' : 'المنتج المرتبط *'}
                 </label>
                 <div className="relative">
@@ -125,7 +125,7 @@ export function ClaimFormModal({
                     id="claimWarranty"
                     value={warrantyId}
                     onChange={(e) => setWarrantyId(e.target.value)}
-                    className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                    className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
                   >
                     {warranties.map((w) => (
                       <option key={w.id} value={w.id}>
@@ -138,7 +138,7 @@ export function ClaimFormModal({
               </div>
 
               <div>
-                <span className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+                <span className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Claim Type' : 'نوع المطالبة'}
                 </span>
                 <div className="grid grid-cols-3 gap-1.5 min-[431px]:gap-2">
@@ -149,8 +149,8 @@ export function ClaimFormModal({
                       onClick={() => setType(key)}
                       className={`min-h-[44px] rounded-xl border px-1 text-[11px] leading-tight min-[431px]:px-2 min-[431px]:text-[12px] font-semibold transition-colors ${
                         type === key
-                          ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]'
-                          : 'border-[#dcebe2] bg-white text-[#3f5c4d] hover:bg-[#f4faf6]'
+                          ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]'
+                          : 'border-[#dcebe2] bg-white text-[#3f5c4d] hover:bg-[#f4f7f5]'
                       }`}
                     >
                       {formatClaimType(key)}
@@ -160,7 +160,7 @@ export function ClaimFormModal({
               </div>
 
               <div>
-                <label htmlFor="claimPhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+                <label htmlFor="claimPhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Contact Number' : 'رقم التواصل'}
                 </label>
                 <input
@@ -170,12 +170,12 @@ export function ClaimFormModal({
                   value={contactPhone}
                   onChange={(e) => setContactPhone(e.target.value)}
                   placeholder="05XXXXXXXX"
-                  className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                  className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-start font-mono text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
                 />
               </div>
 
               <div>
-                <label htmlFor="claimIssue" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+                <label htmlFor="claimIssue" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Fault / Issue Description *' : 'وصف العطل أو المشكلة *'}
                 </label>
                 <textarea
@@ -191,7 +191,7 @@ export function ClaimFormModal({
                       ? 'Briefly explain the issue and when it started...'
                       : 'اشرح المشكلة بإيجاز ومتى بدأت لتسهيل إجراءات الصيانة أو الاستبدال...'
                   }
-                  className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#198754] focus:bg-white"
+                  className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#1b6b3e] focus:bg-white"
                 />
               </div>
 
@@ -213,14 +213,14 @@ export function ClaimFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4faf6]"
+            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-4 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4f7f5]"
           >
             {isEn ? 'Cancel' : 'إلغاء'}
           </button>
           <button
             type="submit"
             disabled={warranties.length === 0}
-            className="min-h-[44px] rounded-xl bg-[#198754] px-5 text-[13px] font-bold text-white hover:bg-[#146c43] disabled:opacity-50"
+            className="min-h-[44px] rounded-xl bg-[#1b6b3e] px-5 text-[13px] font-bold text-white hover:bg-[#155a34] disabled:opacity-50"
           >
             {isEn ? 'Save Claim' : 'حفظ المطالبة'}
           </button>

@@ -126,7 +126,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
                 type="text"
                 value={store}
                 onChange={(e) => setStore(e.target.value)}
-                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
             <div>
@@ -138,7 +138,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
                 value={invoice}
                 onChange={(e) => setInvoice(e.target.value)}
                 dir="ltr"
-                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 font-mono text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 font-mono text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
             <div>
@@ -150,7 +150,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
                 value={vatNumber}
                 onChange={(e) => setVatNumber(e.target.value)}
                 dir="ltr"
-                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 font-mono text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 font-mono text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
             </div>
             <div>
@@ -160,7 +160,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
               <select
                 value={violationType}
                 onChange={(e) => setViolationType(e.target.value as MinistryViolationType)}
-                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+                className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               >
                 {VIOLATION_KEYS.map((key) => (
                   <option key={key} value={key}>
@@ -180,7 +180,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
               value={details}
               onChange={(e) => setDetails(e.target.value)}
               placeholder={t.ministry.notesPlaceholder}
-              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2 text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
 
@@ -192,7 +192,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
               readOnly
               value={reportText}
               rows={8}
-              className="w-full resize-none rounded-xl border border-[#dcebe2] bg-[#f4faf6] p-3 text-xs leading-relaxed text-[#0f2e20]"
+              className="w-full resize-none rounded-xl border border-[#dcebe2] bg-[#f4f7f5] p-3 text-xs leading-relaxed text-[#0f2e20]"
             />
           </div>
         </div>
@@ -202,7 +202,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f5132] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#0b3d26]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#0f4c2c] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#0a3820]"
             >
               {copied ? <Check className="h-4 w-4 shrink-0" /> : <Copy className="h-4 w-4 shrink-0" />}
               <span>{copied ? t.ministry.copiedReport : t.ministry.copyReport}</span>
@@ -217,7 +217,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
                   window.open(balaghHref, '_blank', 'noopener,noreferrer');
                 }
               }}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#146c43]"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#1b6b3e] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#155a34]"
             >
               <ExternalLink className="h-4 w-4 shrink-0" />
               <span>{lang === 'ar' ? 'فتح تطبيق بلاغ تجاري' : 'Open Balagh Tijari app'}</span>
@@ -238,7 +238,7 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="mt-2.5 min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] transition hover:bg-[#f4faf6]"
+            className="mt-2.5 min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] transition hover:bg-[#f4f7f5]"
           >
             {t.nav.close}
           </button>

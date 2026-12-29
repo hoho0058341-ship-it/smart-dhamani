@@ -47,10 +47,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     return (
       <div
         dir="rtl"
-        className="flex min-h-screen items-center justify-center bg-[#f4faf6] p-5 text-[#0f2e20]"
+        className="flex min-h-screen items-center justify-center bg-[#f4f7f5] p-5 text-[#0f2e20]"
       >
         <div className="w-full max-w-[440px] rounded-2xl border border-[#dcebe2] bg-white p-6 text-center shadow-lg">
-          <h1 className="text-[18px] font-extrabold text-[#0f5132]">
+          <h1 className="text-[18px] font-extrabold text-[#0f4c2c]">
             تعذر عرض الصفحة مؤقتاً
           </h1>
           <p className="mt-2 text-[13px] leading-relaxed text-[#4f6d5e]">
@@ -67,14 +67,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleReload}
-              className="min-h-[42px] rounded-xl bg-[#0f5132] px-5 text-[13px] font-bold text-white hover:bg-[#0b3e26]"
+              className="min-h-[42px] rounded-xl bg-[#0f4c2c] px-5 text-[13px] font-bold text-white hover:bg-[#0b3e26]"
             >
               إعادة التحميل
             </button>
             <button
               type="button"
               onClick={this.handleResetAndReload}
-              className="min-h-[42px] rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+              className="min-h-[42px] rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
             >
               إصلاح البيانات وإعادة التشغيل
             </button>

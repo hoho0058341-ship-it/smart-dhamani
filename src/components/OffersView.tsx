@@ -57,7 +57,7 @@ export function OffersView({
     QRCode.toDataURL(payload, {
       width: 260,
       margin: 2,
-      color: { dark: '#0f5132', light: '#ffffff' },
+      color: { dark: '#0f4c2c', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrUrl(url);
@@ -147,11 +147,11 @@ export function OffersView({
       <section className="dhamani-card border border-[#dcebe2] bg-white p-4 sm:p-5">
         <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
           <div className="flex items-center gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#1b6b3e]">
               <Megaphone className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[17px] font-extrabold text-[#0f5132]">{t.offers.title}</h2>
+              <h2 className="text-[17px] font-extrabold text-[#0f4c2c]">{t.offers.title}</h2>
               <p className="text-[12.5px] text-[#5d786a]">{t.offers.subtitle}</p>
             </div>
           </div>
@@ -163,7 +163,7 @@ export function OffersView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={isEn ? 'Search store or offer...' : 'ابحث بالمتجر أو العرض...'}
-              className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-9 pe-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
+              className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-9 pe-3 text-[13px] outline-none focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
         </div>
@@ -182,7 +182,7 @@ export function OffersView({
               onClick={() => setTypeFilter(tab.id)}
               className={`min-h-[36px] rounded-xl px-3.5 text-[12.5px] font-bold transition-colors ${
                 typeFilter === tab.id
-                  ? 'bg-[#0f5132] text-white'
+                  ? 'bg-[#0f4c2c] text-white'
                   : 'bg-[#e8f5ee] text-[#3f5c4d] hover:bg-[#d8ece1]'
               }`}
             >
@@ -195,7 +195,7 @@ export function OffersView({
       {visibleOffers.length === 0 ? (
         <section className="dhamani-card flex flex-col items-center justify-center border border-[#dcebe2] bg-white px-6 py-16 text-center">
           <Tag className="mb-3 h-10 w-10 text-[#8aa998]" />
-          <h3 className="text-[15px] font-bold text-[#0f5132]">{t.offers.empty}</h3>
+          <h3 className="text-[15px] font-bold text-[#0f4c2c]">{t.offers.empty}</h3>
           <p className="mt-1 max-w-sm text-[13px] text-[#5d786a]">
             {isEn
               ? 'Offers from verified stores will automatically appear here.'
@@ -219,7 +219,7 @@ export function OffersView({
               <div>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#198754]">
+                    <p className="flex items-center gap-1.5 text-[12px] font-bold text-[#1b6b3e]">
                       <BadgeCheck className="h-4 w-4 shrink-0" />
                       <span className="truncate">{offer.merchantName}</span>
                     </p>
@@ -228,7 +228,7 @@ export function OffersView({
                       {offer.category ? ` · ${offer.category}` : ''}
                     </span>
                   </div>
-                  <span className="shrink-0 rounded-xl bg-[#0f5132] px-3 py-1.5 text-[13px] font-extrabold text-white">
+                  <span className="shrink-0 rounded-xl bg-[#0f4c2c] px-3 py-1.5 text-[13px] font-extrabold text-white">
                     {offer.discountValue}
                   </span>
                 </div>
@@ -248,7 +248,7 @@ export function OffersView({
               <div className="mt-4 space-y-2.5 border-t border-[#e8f2ec] pt-3.5">
                 <div className="flex items-center justify-between gap-2 text-[12px] text-[#5d786a]">
                   <span className="inline-flex items-center gap-1">
-                    <Calendar className="h-3.5 w-3.5 text-[#198754]" />
+                    <Calendar className="h-3.5 w-3.5 text-[#1b6b3e]" />
                     <span>
                       {t.offers.validUntil} {formatDate(offer.validUntil)}
                     </span>
@@ -256,7 +256,7 @@ export function OffersView({
                 </div>
 
                 {used && redemption && (
-                  <p className="flex items-center gap-1.5 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12px] font-bold text-[#146c43]">
+                  <p className="flex items-center gap-1.5 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12px] font-bold text-[#155a34]">
                     <CheckCircle2 className="h-4 w-4 shrink-0" />
                     <span>
                       {isEn ? 'Redeemed' : 'تم الاستخدام'} ·{' '}
@@ -269,10 +269,10 @@ export function OffersView({
                   <button
                     type="button"
                     onClick={() => void handleCopy(offer.promoCode)}
-                    className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-[#198754] bg-[#eef8f2] px-2 text-[#0f5132] transition-colors hover:bg-[#e1f3e8]"
+                    className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-[#1b6b3e] bg-[#eef8f2] px-2 text-[#0f4c2c] transition-colors hover:bg-[#e1f3e8]"
                   >
                     <span className="inline-flex items-center gap-1 text-[11.5px] font-bold">
-                      <Copy className="h-3.5 w-3.5 text-[#198754]" />
+                      <Copy className="h-3.5 w-3.5 text-[#1b6b3e]" />
                       {t.offers.copyCode}
                     </span>
                     <span className="font-mono text-[13px] font-extrabold tracking-wider">
@@ -306,7 +306,7 @@ export function OffersView({
                     className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[12px] font-extrabold transition-colors ${
                       used
                         ? 'cursor-not-allowed bg-[#d8d8d8] text-[#777]'
-                        : 'bg-[#0f5132] text-white hover:bg-[#0b3d26]'
+                        : 'bg-[#0f4c2c] text-white hover:bg-[#0a3820]'
                     }`}
                   >
                     <QrCode className="h-4.5 w-4.5" />
@@ -340,7 +340,7 @@ export function OffersView({
             onClick={(e) => e.stopPropagation()}
             className="animate-modal-in max-h-[92dvh] w-full max-w-[400px] overflow-y-auto rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
           >
-            <div className="flex items-center justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+            <div className="flex items-center justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
               <div className="min-w-0">
                 <h3 className="truncate text-[15.5px] font-extrabold">{redeemOffer.title}</h3>
                 <p className="text-[11.5px] text-[#bfe3d0]">
@@ -359,8 +359,8 @@ export function OffersView({
             <div className="space-y-3 p-5 text-center">
               {redemptions[redeemOffer.id] ? (
                 <div className="space-y-2 py-4">
-                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#198754]" />
-                  <p className="text-[16px] font-extrabold text-[#0f5132]">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#1b6b3e]" />
+                  <p className="text-[16px] font-extrabold text-[#0f4c2c]">
                     {isEn ? 'Redeemed successfully' : 'تم الاستخدام بنجاح'}
                   </p>
                   <p className="text-[12.5px] text-[#5d786a]">
@@ -377,16 +377,16 @@ export function OffersView({
                     />
                   ) : (
                     <div className="mx-auto grid h-[240px] w-[240px] place-items-center rounded-2xl border border-[#dcebe2] bg-[#f7fbf8]">
-                      <QrCode className="h-10 w-10 animate-pulse text-[#198754]" />
+                      <QrCode className="h-10 w-10 animate-pulse text-[#1b6b3e]" />
                     </div>
                   )}
-                  <p className="font-mono text-[20px] font-extrabold tracking-widest text-[#0f5132]">
+                  <p className="font-mono text-[20px] font-extrabold tracking-widest text-[#0f4c2c]">
                     {redeemOffer.promoCode}
                   </p>
                   <p className="text-[12.5px] text-[#5d786a]">
                     {t.offers.validUntil} {formatDate(redeemOffer.validUntil)}
                   </p>
-                  <p className="rounded-xl bg-[#e8f5ee] px-3 py-2.5 text-[13px] font-bold text-[#0f5132]">
+                  <p className="rounded-xl bg-[#e8f5ee] px-3 py-2.5 text-[13px] font-bold text-[#0f4c2c]">
                     {isEn
                       ? 'Show this barcode to the cashier to apply the discount once.'
                       : 'أظهر هذا الباركود للكاشير لتطبيق الخصم لمرة واحدة'}

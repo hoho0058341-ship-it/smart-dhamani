@@ -200,7 +200,7 @@ export function WarrantyFormView({
     <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6 lg:col-span-8">
         <div className="mb-5 border-b border-[#e8f2ec] pb-4">
-          <h2 className="text-[17px] font-bold text-[#0f5132]">
+          <h2 className="text-[17px] font-bold text-[#0f4c2c]">
             {isEditing ? t.warranties.editTitle : t.warranties.addTitle}
           </h2>
           <p className="mt-0.5 text-[12px] text-[#5d786a]">
@@ -209,7 +209,7 @@ export function WarrantyFormView({
         </div>
 
         {locked && (
-          <div className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] p-3 text-[12.5px] font-bold leading-relaxed text-[#0f5132]">
+          <div className="mb-4 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] p-3 text-[12.5px] font-bold leading-relaxed text-[#0f4c2c]">
             {lang === 'ar'
               ? 'ضمان موثّق/منقول: شروط وملاحظات التاجر الأصلية للقراءة فقط ولا تُعدَّل. يمكنك تحديث ملاحظتك الشخصية وسجل الصيانة فقط، ويُسجَّل التغيير في سجل التدقيق.'
               : 'Verified/transferred warranty: merchant terms/notes are read-only. Only your personal note and the service log can change, and changes are audit-logged.'}
@@ -239,7 +239,7 @@ export function WarrantyFormView({
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="productName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="productName" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.productField} *
             </label>
             <input
@@ -249,13 +249,13 @@ export function WarrantyFormView({
               value={values.product}
               onChange={(e) => setField('product', e.target.value)}
               aria-invalid={Boolean(errors.product)}
-              className={`${inputBase} ${errors.product ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
+              className={`${inputBase} ${errors.product ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`}
             />
             {errors.product && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.product}</p>}
           </div>
 
           <div>
-            <label htmlFor="productBrand" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="productBrand" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.brandField} *
             </label>
             <input
@@ -265,13 +265,13 @@ export function WarrantyFormView({
               value={values.brand}
               onChange={(e) => setField('brand', e.target.value)}
               aria-invalid={Boolean(errors.brand)}
-              className={`${inputBase} ${errors.brand ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
+              className={`${inputBase} ${errors.brand ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`}
             />
             {errors.brand && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.brand}</p>}
           </div>
 
           <div>
-            <label htmlFor="storeName" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="storeName" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.storeField} *
             </label>
             <input
@@ -281,13 +281,13 @@ export function WarrantyFormView({
               value={values.store}
               onChange={(e) => setField('store', e.target.value)}
               aria-invalid={Boolean(errors.store)}
-              className={`${inputBase} ${errors.store ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
+              className={`${inputBase} ${errors.store ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`}
             />
             {errors.store && <p className="mt-1 text-[12px] font-medium text-[#c84b4b]">{errors.store}</p>}
           </div>
 
           <div>
-            <label htmlFor="storeBranch" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="storeBranch" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.branchLabel}
             </label>
             <input
@@ -296,12 +296,12 @@ export function WarrantyFormView({
               type="text"
               value={values.branch}
               onChange={(e) => setField('branch', e.target.value)}
-              className={`${inputBase} border-[#dcebe2] focus:border-[#198754]`}
+              className={`${inputBase} border-[#dcebe2] focus:border-[#1b6b3e]`}
             />
           </div>
 
           <div>
-            <label htmlFor="category" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="category" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.categoryField}
             </label>
             <div className="relative">
@@ -310,7 +310,7 @@ export function WarrantyFormView({
               disabled={locked}
                 value={values.category}
                 onChange={(e) => setField('category', e.target.value as WarrantyCategory)}
-                className={`${inputBase} appearance-none border-[#dcebe2] px-3 pe-9 focus:border-[#198754]`}
+                className={`${inputBase} appearance-none border-[#dcebe2] px-3 pe-9 focus:border-[#1b6b3e]`}
               >
                 {WARRANTY_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -323,7 +323,7 @@ export function WarrantyFormView({
           </div>
 
           <div>
-            <label htmlFor="invoiceNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="invoiceNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.invoiceNo}
             </label>
             <input
@@ -337,14 +337,14 @@ export function WarrantyFormView({
               className={`${inputBase} text-start font-mono text-[13px] ${
                 errors.invoice || duplicateInvoiceMatch
                   ? 'border-[#c84b4b]'
-                  : 'border-[#dcebe2] focus:border-[#198754]'
+                  : 'border-[#dcebe2] focus:border-[#1b6b3e]'
               }`}
             />
             {errors.invoice && <p className="mt-1 text-[12px] font-bold text-[#c84b4b]">{errors.invoice}</p>}
           </div>
 
           <div>
-            <label htmlFor="vatNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="vatNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.vatLabel}
             </label>
             <input
@@ -355,12 +355,12 @@ export function WarrantyFormView({
               value={values.vatNumber || ''}
               onChange={(e) => setField('vatNumber', e.target.value)}
               placeholder="3xxxxxxxxxxxxxx"
-              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#198754]`}
+              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#1b6b3e]`}
             />
           </div>
 
           <div>
-            <label htmlFor="serialNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="serialNumber" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.serialLabel}
             </label>
             <input
@@ -374,7 +374,7 @@ export function WarrantyFormView({
               className={`${inputBase} text-start font-mono text-[13px] ${
                 errors.serialNumber || duplicateSerialMatch
                   ? 'border-[#c84b4b]'
-                  : 'border-[#dcebe2] focus:border-[#198754]'
+                  : 'border-[#dcebe2] focus:border-[#1b6b3e]'
               }`}
             />
             {errors.serialNumber && (
@@ -383,7 +383,7 @@ export function WarrantyFormView({
           </div>
 
           <div>
-            <label htmlFor="storePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="storePhone" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.storePhoneLabel}
             </label>
             <input
@@ -394,12 +394,12 @@ export function WarrantyFormView({
               value={values.storePhone}
               onChange={(e) => setField('storePhone', e.target.value)}
               placeholder="9200XXXXX"
-              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#198754]`}
+              className={`${inputBase} border-[#dcebe2] text-start font-mono text-[13px] focus:border-[#1b6b3e]`}
             />
           </div>
 
           <div>
-            <label htmlFor="purchaseDate" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="purchaseDate" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.purchaseDate} *
             </label>
             <input
@@ -408,25 +408,25 @@ export function WarrantyFormView({
               type="date" lang="en"
               value={values.purchase}
               onChange={(e) => setField('purchase', e.target.value)}
-              className={`${inputBase} tabular-nums ${errors.purchase ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`}
+              className={`${inputBase} tabular-nums ${errors.purchase ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`}
             />
           </div>
 
           <div>
-            <label htmlFor="warrantyMonths" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="warrantyMonths" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.warranties.duration} *
             </label>
             <div className="mb-2 grid grid-cols-2 gap-1 rounded-xl bg-[#e8f5ee] p-1">
-              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'days')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${isDays ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأيام' : 'Days'}</button>
-              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'months')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${!isDays ? 'bg-white text-[#0f5132] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأشهر' : 'Months'}</button>
+              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'days')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${isDays ? 'bg-white text-[#0f4c2c] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأيام' : 'Days'}</button>
+              <button type="button" disabled={locked} onClick={() => setField('durationUnit', 'months')} className={`min-h-[36px] rounded-lg text-[12px] font-bold ${!isDays ? 'bg-white text-[#0f4c2c] shadow-xs' : 'text-[#3f5c4d]'}`}>{lang === 'ar' ? 'بالأشهر' : 'Months'}</button>
             </div>
             {isDays ? (
               <>
-                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={3650} value={values.days ?? ''} onChange={(e) => setField('days', e.target.value)} className={`${inputBase} tabular-nums ${errors.days ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`} />
+                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={3650} value={values.days ?? ''} onChange={(e) => setField('days', e.target.value)} className={`${inputBase} tabular-nums ${errors.days ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`} />
                 {errors.days ? <p className="mt-1 text-[11.5px] font-semibold text-[#c84b4b]">{errors.days}</p> : null}
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {DAY_PRESETS.map((preset) => (
-                    <button key={preset} type="button" disabled={locked} onClick={() => setField('days', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.days) === preset ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
+                    <button key={preset} type="button" disabled={locked} onClick={() => setField('days', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.days) === preset ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
                       {lang === 'ar' ? (preset === 1 ? 'يوم واحد' : preset === 30 ? '30 يوماً' : `${preset} أيام`) : preset === 1 ? '1 day' : `${preset} days`}
                     </button>
                   ))}
@@ -434,10 +434,10 @@ export function WarrantyFormView({
               </>
             ) : (
               <>
-                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={240} value={values.months} onChange={(e) => setField('months', e.target.value)} className={`${inputBase} tabular-nums ${errors.months ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#198754]'}`} />
+                <input id="warrantyMonths" disabled={locked} type="number" lang="en" min={1} max={240} value={values.months} onChange={(e) => setField('months', e.target.value)} className={`${inputBase} tabular-nums ${errors.months ? 'border-[#c84b4b]' : 'border-[#dcebe2] focus:border-[#1b6b3e]'}`} />
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {MONTH_PRESETS.map((preset) => (
-                    <button key={preset} type="button" disabled={locked} onClick={() => setField('months', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.months) === preset ? 'border-[#198754] bg-[#e8f5ee] text-[#0f5132]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
+                    <button key={preset} type="button" disabled={locked} onClick={() => setField('months', String(preset))} className={`min-h-[34px] rounded-lg border px-2.5 text-[11px] font-semibold tabular-nums ${Number(values.months) === preset ? 'border-[#1b6b3e] bg-[#e8f5ee] text-[#0f4c2c]' : 'border-[#dcebe2] bg-white text-[#5d786a] hover:border-[#b7d6c4]'}`}>
                       {lang === 'ar' ? (preset === 6 ? '6 أشهر' : `${preset} شهراً`) : `${preset} mo`}
                     </button>
                   ))}
@@ -447,7 +447,7 @@ export function WarrantyFormView({
           </div>
 
           <div>
-            <label htmlFor="purchasePrice" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="purchasePrice" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {t.scanner.priceField}
             </label>
             <input
@@ -459,27 +459,27 @@ export function WarrantyFormView({
               value={values.price}
               onChange={(e) => setField('price', e.target.value)}
               placeholder="0.00"
-              className={`${inputBase} tabular-nums border-[#dcebe2] focus:border-[#198754]`}
+              className={`${inputBase} tabular-nums border-[#dcebe2] focus:border-[#1b6b3e]`}
             />
           </div>
 
           <div className="sm:col-span-2">
             <label className="flex min-h-[54px] cursor-pointer items-center justify-between gap-3 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-4 py-3">
-              <span className="text-[13px] font-semibold text-[#0f5132]">
+              <span className="text-[13px] font-semibold text-[#0f4c2c]">
                 {t.scanner.returnReminder}
               </span>
               <input
                 type="checkbox"
                 checked={values.returnReminderEnabled}
                 onChange={(e) => setField('returnReminderEnabled', e.target.checked)}
-                className="h-5 w-5 shrink-0 accent-[#198754]"
+                className="h-5 w-5 shrink-0 accent-[#1b6b3e]"
               />
             </label>
           </div>
 
           {locked && (values.merchantTerms || values.merchantNotes) && (
             <div className="rounded-xl border border-[#dcebe2] bg-white p-3.5 sm:col-span-2">
-              <p className="text-[12px] font-extrabold text-[#0f5132]">
+              <p className="text-[12px] font-extrabold text-[#0f4c2c]">
                 {lang === 'ar' ? 'شروط وملاحظات التاجر الأصلية (للقراءة فقط)' : 'Original merchant terms/notes (read-only)'}
               </p>
               {values.merchantTerms && (
@@ -492,7 +492,7 @@ export function WarrantyFormView({
           )}
 
           <div className="sm:col-span-2">
-            <label htmlFor="notes" className="mb-1.5 block text-[13px] font-semibold text-[#0f5132]">
+            <label htmlFor="notes" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
               {locked
                 ? lang === 'ar' ? 'ملاحظة شخصية للمستهلك' : 'Consumer personal note'
                 : t.warranties.notesLabel}
@@ -506,7 +506,7 @@ export function WarrantyFormView({
                   ? setField('consumerNote', e.target.value)
                   : setField('notes', e.target.value)
               }
-              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
         </div>
@@ -515,14 +515,14 @@ export function WarrantyFormView({
           <button
             type="button"
             onClick={onCancel}
-            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-5 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4faf6]"
+            className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-5 text-[13px] font-semibold text-[#3f5c4d] hover:bg-[#f4f7f5]"
           >
             {t.nav.cancel}
           </button>
           <button
             type="submit"
             disabled={Boolean(duplicateSerialMatch || duplicateInvoiceMatch)}
-            className="min-h-[44px] rounded-xl bg-[#198754] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-50"
+            className="min-h-[44px] rounded-xl bg-[#1b6b3e] px-6 text-[13px] font-bold text-white transition-colors hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isEditing ? t.warranties.saveChanges : t.warranties.saveWarranty}
           </button>
@@ -532,7 +532,7 @@ export function WarrantyFormView({
       {/* Receipt Upload + Expiry Preview */}
       <div className="flex flex-col gap-5 lg:col-span-4">
         <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs">
-          <h3 className="mb-3 text-[14px] font-bold text-[#0f5132]">{t.warranties.receiptLabel}</h3>
+          <h3 className="mb-3 text-[14px] font-bold text-[#0f4c2c]">{t.warranties.receiptLabel}</h3>
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -541,7 +541,7 @@ export function WarrantyFormView({
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
             className={`rounded-xl border-2 border-dashed p-5 text-center transition-colors ${
-              dragActive ? 'border-[#198754] bg-[#e8f5ee]' : 'border-[#b7d6c4] bg-[#f7fbf8]'
+              dragActive ? 'border-[#1b6b3e] bg-[#e8f5ee]' : 'border-[#b7d6c4] bg-[#f7fbf8]'
             }`}
           >
             <input
@@ -561,8 +561,8 @@ export function WarrantyFormView({
                   />
                 ) : (
                   <div className="mx-auto flex flex-col items-center gap-2 rounded-lg border border-[#dcebe2] bg-white p-6">
-                    <FileText className="h-9 w-9 text-[#198754]" />
-                    <span className="max-w-full truncate text-[12px] font-semibold text-[#0f5132]">
+                    <FileText className="h-9 w-9 text-[#1b6b3e]" />
+                    <span className="max-w-full truncate text-[12px] font-semibold text-[#0f4c2c]">
                       {values.receipt.name}
                     </span>
                   </div>
@@ -576,7 +576,7 @@ export function WarrantyFormView({
                     type="button"
                     disabled={locked}
                     onClick={() => fileInputRef.current?.click()}
-                    className="min-h-[40px] rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                    className="min-h-[40px] rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f4c2c] hover:bg-[#e8f5ee]"
                   >
                     {t.warranties.uploadReceipt}
                   </button>
@@ -596,15 +596,15 @@ export function WarrantyFormView({
               </div>
             ) : (
               <div className="py-5">
-                <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-[#e8f5ee] text-[#198754]">
+                <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-full bg-[#e8f5ee] text-[#1b6b3e]">
                   <Upload className="h-5 w-5" />
                 </div>
-                <p className="text-[13px] font-bold text-[#0f5132]">PNG / JPG / PDF</p>
+                <p className="text-[13px] font-bold text-[#0f4c2c]">PNG / JPG / PDF</p>
                 <button
                   type="button"
                   disabled={locked}
                     onClick={() => fileInputRef.current?.click()}
-                  className="mt-4 min-h-[44px] rounded-xl border border-[#b7d6c4] bg-white px-4 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                  className="mt-4 min-h-[44px] rounded-xl border border-[#b7d6c4] bg-white px-4 text-[12px] font-semibold text-[#0f4c2c] hover:bg-[#e8f5ee]"
                 >
                   {t.warranties.uploadReceipt}
                 </button>
@@ -615,8 +615,8 @@ export function WarrantyFormView({
         </div>
 
         <div className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs">
-          <div className="flex items-center gap-2 text-[13px] font-bold text-[#0f5132]">
-            <Calendar className="h-4 w-4 text-[#198754]" />
+          <div className="flex items-center gap-2 text-[13px] font-bold text-[#0f4c2c]">
+            <Calendar className="h-4 w-4 text-[#1b6b3e]" />
             <span>{t.warranties.duration}</span>
           </div>
           {previewExpiryDate ? (
@@ -632,8 +632,8 @@ export function WarrantyFormView({
                 <dd className="font-semibold text-[#0f2e20]">{formatWarrantyDuration({ months: numericMonths, warrantyDays: isDays ? numericDays : undefined })}</dd>
               </div>
               <div className="flex items-center justify-between border-t border-[#e8f2ec] pt-2.5">
-                <dt className="font-semibold text-[#0f5132]">{t.warranties.expiryDate}</dt>
-                <dd className="font-bold tabular-nums text-[#198754]">
+                <dt className="font-semibold text-[#0f4c2c]">{t.warranties.expiryDate}</dt>
+                <dd className="font-bold tabular-nums text-[#1b6b3e]">
                   {formatDate(previewExpiryDate)}
                 </dd>
               </div>

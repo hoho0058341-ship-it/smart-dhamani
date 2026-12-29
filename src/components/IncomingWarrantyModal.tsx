@@ -117,10 +117,10 @@ export function IncomingWarrantyModal({
     return (
       <div dir={dir} role="dialog" aria-modal="true" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
         <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#198754]" /></span>
-          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f5132]">{isEn ? 'No warranty awaiting review' : 'لا يوجد ضمان بانتظار المراجعة'}</h2>
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#1b6b3e]" /></span>
+          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f4c2c]">{isEn ? 'No warranty awaiting review' : 'لا يوجد ضمان بانتظار المراجعة'}</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">{isEn ? 'This warranty may already have been accepted or rejected. Refresh and try again.' : 'ربما قُبل هذا الضمان أو رُفض من قبل. حدّث الصفحة وحاول مجدداً.'}</p>
-          <button type="button" onClick={onClose} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
+          <button type="button" onClick={onClose} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#1b6b3e] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
         </div>
       </div>
     );
@@ -161,12 +161,12 @@ export function IncomingWarrantyModal({
     return (
       <div dir={dir} role="dialog" aria-modal="true" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
         <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
-          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#198754]" /></span>
-          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f5132]">{isEn ? 'Confirm your mobile first' : 'أكّد رقم جوالك أولاً'}</h2>
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#1b6b3e]" /></span>
+          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f4c2c]">{isEn ? 'Confirm your mobile first' : 'أكّد رقم جوالك أولاً'}</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">{isEn ? 'Invoice details stay hidden until your mobile matches the number this warranty was sent to.' : 'تفاصيل الفاتورة تبقى مخفية حتى يطابق جوالك الرقم المرسل إليه الضمان.'}</p>
           <input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="mt-4 min-h-[48px] w-full rounded-xl border border-[#cce2d5] px-3 text-center text-[15px] font-bold text-[#0f2e20]" />
           {(phoneError || (normalizePhone(phoneInput) && !phoneCheck.ok)) && <p className="mt-2 text-[12px] font-bold text-[#b42318]">{phoneError || (isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR)}</p>}
-          <button type="button" onClick={confirmPhone} disabled={!phoneCheck.ok} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white disabled:opacity-40">{isEn ? 'Confirm and view warranty' : 'تأكيد وعرض الضمان'}</button>
+          <button type="button" onClick={confirmPhone} disabled={!phoneCheck.ok} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#1b6b3e] text-[14px] font-extrabold text-white disabled:opacity-40">{isEn ? 'Confirm and view warranty' : 'تأكيد وعرض الضمان'}</button>
           <button type="button" onClick={onClose} className="mt-2 min-h-[42px] w-full rounded-xl border border-[#dcebe2] text-[12.5px] font-bold text-[#3f5c4d]">{isEn ? 'Close' : 'إغلاق'}</button>
         </div>
       </div>
@@ -186,7 +186,7 @@ export function IncomingWarrantyModal({
     >
       <div className="animate-modal-in flex max-h-[92vh] w-full max-w-[520px] flex-col overflow-hidden rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl">
         {/* Branded header */}
-        <div className="relative bg-[#0f5132] px-5 pt-4 pb-5 text-white">
+        <div className="relative bg-[#0f4c2c] px-5 pt-4 pb-5 text-white">
           <div
             className="header-geo-pattern pointer-events-none absolute inset-0 opacity-[0.08]"
             aria-hidden="true"
@@ -266,12 +266,12 @@ export function IncomingWarrantyModal({
           <div className="rounded-2xl border border-[#cce3d5] bg-[#f7fbf8] p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#198754]">
+                <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#1b6b3e]">
                   <Store className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">{warranty.store}</span>
                   <BadgeCheck className="h-4 w-4 shrink-0" />
                 </div>
-                <h3 className="mt-1 text-[17px] font-extrabold text-[#0f5132]">
+                <h3 className="mt-1 text-[17px] font-extrabold text-[#0f4c2c]">
                   {warranty.product}
                 </h3>
                 <p className="mt-0.5 text-[12px] text-[#5d786a]">
@@ -284,7 +284,7 @@ export function IncomingWarrantyModal({
                   <span className="block text-[10px] font-bold text-[#5d786a]">
                     {isEn ? 'Price' : 'السعر'}
                   </span>
-                  <span className="text-[14px] font-extrabold tabular-nums text-[#0f5132]">
+                  <span className="text-[14px] font-extrabold tabular-nums text-[#0f4c2c]">
                     {formatSAR(warranty.price)}
                   </span>
                 </div>
@@ -296,7 +296,7 @@ export function IncomingWarrantyModal({
           <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <div className="rounded-xl border border-[#e3efe8] bg-white p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d786a]">
-                <Hash className="h-3.5 w-3.5 text-[#198754]" />
+                <Hash className="h-3.5 w-3.5 text-[#1b6b3e]" />
                 <span>{isEn ? 'Serial Number / IMEI' : 'الرقم التسلسلي / IMEI'}</span>
               </dt>
               <dd
@@ -309,10 +309,10 @@ export function IncomingWarrantyModal({
 
             <div className="rounded-xl border border-[#e3efe8] bg-white p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d786a]">
-                <Calendar className="h-3.5 w-3.5 text-[#198754]" />
+                <Calendar className="h-3.5 w-3.5 text-[#1b6b3e]" />
                 <span>{isEn ? 'Warranty Duration' : 'مدة الضمان'}</span>
               </dt>
-              <dd className="mt-1 text-[13px] font-extrabold text-[#0f5132]">
+              <dd className="mt-1 text-[13px] font-extrabold text-[#0f4c2c]">
                 {formatWarrantyDuration(warranty)}
               </dd>
               <dd className="mt-0.5 text-[11px] text-[#5d786a]">
@@ -320,14 +320,14 @@ export function IncomingWarrantyModal({
                   ? `${formatDate(warranty.purchase)} → ${formatDate(status.endDate)}`
                   : `${formatDate(warranty.purchase)} ← ${formatDate(status.endDate)}`}
               </dd>
-              <dd className="mt-0.5 text-[11px] font-bold leading-relaxed text-[#146c43]">
+              <dd className="mt-0.5 text-[11px] font-bold leading-relaxed text-[#155a34]">
                 {formatWarrantyUsage(warranty, isEn ? 'en' : 'ar')}
               </dd>
             </div>
 
             <div className="rounded-xl border border-[#e3efe8] bg-white p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d786a]">
-                <FileText className="h-3.5 w-3.5 text-[#198754]" />
+                <FileText className="h-3.5 w-3.5 text-[#1b6b3e]" />
                 <span>{isEn ? 'Invoice No.' : 'رقم الفاتورة'}</span>
               </dt>
               <dd
@@ -340,16 +340,16 @@ export function IncomingWarrantyModal({
 
             <div className="rounded-xl border border-[#e3efe8] bg-white p-3">
               <dt className="flex items-center gap-1.5 text-[11px] font-bold text-[#5d786a]">
-                <QrCode className="h-3.5 w-3.5 text-[#198754]" />
+                <QrCode className="h-3.5 w-3.5 text-[#1b6b3e]" />
                 <span>{isEn ? 'ZATCA / Reference' : 'رمز ZATCA / المرجع'}</span>
               </dt>
               <dd
-                className="mt-1 truncate text-start font-mono text-[12px] font-bold text-[#0f5132]"
+                className="mt-1 truncate text-start font-mono text-[12px] font-bold text-[#0f4c2c]"
                 dir="ltr"
               >
                 {warranty.vatNumber || warranty.claimCode || warranty.id}
               </dd>
-              <dd className="mt-0.5 flex items-center gap-1 text-[10.5px] font-bold text-[#198754]">
+              <dd className="mt-0.5 flex items-center gap-1 text-[10.5px] font-bold text-[#1b6b3e]">
                 <ShieldCheck className="h-3 w-3" />
                 <span>
                   {warranty.vatNumber
@@ -367,22 +367,22 @@ export function IncomingWarrantyModal({
 
           {/* Full establishment + invoice details sent to the customer */}
           <div className="rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3.5 py-3 text-[12px] leading-relaxed text-[#3f5c4d]">
-            <p className="inline-flex items-center gap-1 rounded-full bg-[#198754] px-2.5 py-1 text-[11px] font-extrabold text-white"><ShieldCheck className="h-3.5 w-3.5" />{isEn ? 'Verified electronic warranty from the establishment' : 'ضمان إلكتروني موثق من المنشأة'}</p>
-            <p className="mt-2 text-[16px] font-extrabold text-[#0f5132]">{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${warranty.partNumber}` : ''}</p>
-            <p className="font-extrabold text-[#0f5132]">{isEn ? 'Establishment & full invoice' : 'بيانات المنشأة والفاتورة كاملة'}</p>
+            <p className="inline-flex items-center gap-1 rounded-full bg-[#1b6b3e] px-2.5 py-1 text-[11px] font-extrabold text-white"><ShieldCheck className="h-3.5 w-3.5" />{isEn ? 'Verified electronic warranty from the establishment' : 'ضمان إلكتروني موثق من المنشأة'}</p>
+            <p className="mt-2 text-[16px] font-extrabold text-[#0f4c2c]">{warranty.product}{warranty.brand ? ` · ${warranty.brand}` : ''}{warranty.partNumber ? ` · ${warranty.partNumber}` : ''}</p>
+            <p className="font-extrabold text-[#0f4c2c]">{isEn ? 'Establishment & full invoice' : 'بيانات المنشأة والفاتورة كاملة'}</p>
             <p>{warranty.store}{warranty.vatNumber ? ` · ${isEn ? 'VAT' : 'الرقم الضريبي'} ${warranty.vatNumber}` : ''}{warranty.merchantCR ? ` · ${isEn ? 'CR' : 'السجل التجاري'} ${warranty.merchantCR}` : ''}</p>
             {(warranty.merchantCity || warranty.merchantAddress) && <p>{[warranty.merchantCity, warranty.merchantAddress].filter(Boolean).join(' — ')}</p>}
             {(warranty.issuedByName || warranty.issuedByStaffId || warranty.issuedByRole) && <p>{isEn ? 'Issued by: ' : 'أصدره: '}{[warranty.issuedByName, warranty.issuedByRole, warranty.issuedByStaffId ? `${isEn ? 'Staff ID' : 'رقم الموظف'} ${warranty.issuedByStaffId}` : ''].filter(Boolean).join(' · ')}</p>}
             {warranty.storePhone && <p dir="ltr" className="text-start">{warranty.storePhone}</p>}
-            {warranty.warrantyTerms && <p><strong className="text-[#0f5132]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
+            {warranty.warrantyTerms && <p><strong className="text-[#0f4c2c]">{isEn ? 'Warranty terms: ' : 'شروط الضمان: '}</strong>{warranty.warrantyTerms}</p>}
             {(warranty.quantity || warranty.taxAmount) && <p>{warranty.quantity ? `${isEn ? 'Quantity' : 'الكمية'} ${warranty.quantity}` : ''}{warranty.quantity && warranty.taxAmount ? ' · ' : ''}{warranty.taxAmount ? `${isEn ? 'VAT amount' : 'قيمة الضريبة'} ${warranty.taxAmount}` : ''}</p>}
-            <button type="button" onClick={() => setShowVerifyCode(!showVerifyCode)} className="mt-2 min-h-[40px] rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-extrabold text-[#0f5132]">{isEn ? 'Show digital verification code' : 'عرض رمز التحقق الرقمي'}</button>
-            {showVerifyCode && <p dir="ltr" className="mt-1.5 break-all text-start font-mono text-[11.5px] font-bold text-[#0f5132]">{warranty.claimCode || warranty.id}</p>}
+            <button type="button" onClick={() => setShowVerifyCode(!showVerifyCode)} className="mt-2 min-h-[40px] rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-extrabold text-[#0f4c2c]">{isEn ? 'Show digital verification code' : 'عرض رمز التحقق الرقمي'}</button>
+            {showVerifyCode && <p dir="ltr" className="mt-1.5 break-all text-start font-mono text-[11.5px] font-bold text-[#0f4c2c]">{warranty.claimCode || warranty.id}</p>}
           </div>
 
           {warranty.notes && (
             <div className="rounded-xl border border-[#e8f2ec] bg-[#fafdfb] px-3.5 py-2.5 text-[12px] leading-relaxed text-[#3f5c4d]">
-              <strong className="text-[#0f5132]">{isEn ? 'Terms & Notes: ' : 'ملاحظات وشروط المتجر: '}</strong>
+              <strong className="text-[#0f4c2c]">{isEn ? 'Terms & Notes: ' : 'ملاحظات وشروط المتجر: '}</strong>
               {warranty.notes}
             </div>
           )}
@@ -460,8 +460,8 @@ export function IncomingWarrantyModal({
 
           {/* Decision tip */}
           {!rejectMode && (
-            <div className="flex items-start gap-2 rounded-xl border border-[#e3efe8] bg-[#f4faf6] px-3 py-2 text-[11.5px] text-[#3f5c4d]">
-              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#198754]" />
+            <div className="flex items-start gap-2 rounded-xl border border-[#e3efe8] bg-[#f4f7f5] px-3 py-2 text-[11.5px] text-[#3f5c4d]">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1b6b3e]" />
               <span>
                 {isEn
                   ? 'Accepting adds this warranty to My Warranties as "Accepted & Verified". Rejecting records the reason and keeps it out of active warranties.'
@@ -479,7 +479,7 @@ export function IncomingWarrantyModal({
                 type="button"
                 onClick={() => { if (!phoneGate || phoneCheck.ok) onAccept(warranty, phoneCheck.entered || normalizePhone(accountPhone)); }}
                 disabled={phoneGate && !phoneCheck.ok}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#146c43] disabled:opacity-40"
+                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#155a34] disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4.5 w-4.5" />
                 <span>{isEn ? 'Accept Warranty' : 'قبول الضمان'}</span>
@@ -502,11 +502,11 @@ export function IncomingWarrantyModal({
                 onClose();
                 onReturnToMerchant();
               }}
-              className={`flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee] ${
+              className={`flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12.5px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee] ${
                 rejectMode ? '' : 'mt-2.5'
               }`}
             >
-              <BackIcon className="h-4 w-4 text-[#198754]" />
+              <BackIcon className="h-4 w-4 text-[#1b6b3e]" />
               <span>{isEn ? 'Back to Merchant' : 'رجوع للتاجر'}</span>
             </button>
           )}

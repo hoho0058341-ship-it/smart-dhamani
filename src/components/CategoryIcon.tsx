@@ -78,11 +78,11 @@ export function ProductThumbnail({
 
   return (
     <div
-      className={`flex items-center justify-center bg-[#eaf4ee] text-[#198754] ${className}`}
+      className={`flex items-center justify-center bg-[#eaf4ee] text-[#1b6b3e] ${className}`}
       aria-hidden="true"
     >
       <div
-        className={`flex flex-col items-center justify-center gap-1.5 text-[#0f5132]/85 ${
+        className={`flex flex-col items-center justify-center gap-1.5 text-[#0f4c2c]/85 ${
           compact ? '' : 'px-4 text-center'
         }`}
       >

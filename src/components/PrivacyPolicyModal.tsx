@@ -41,11 +41,11 @@ export function PrivacyPolicyModal({ open, onClose, onDeleteAccount }: Props) {
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/50 p-3 sm:items-center" role="dialog" aria-modal="true">
       <div className="max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-xl">
         <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 className="flex items-center gap-2 text-[17px] font-extrabold text-[#0f5132]">
-            <ShieldCheck className="h-5 w-5 text-[#198754]" />
+          <h2 className="flex items-center gap-2 text-[17px] font-extrabold text-[#0f4c2c]">
+            <ShieldCheck className="h-5 w-5 text-[#1b6b3e]" />
             {ar ? 'سياسة الخصوصية' : 'Privacy Policy'}
           </h2>
-          <button type="button" onClick={onClose} aria-label={ar ? 'إغلاق' : 'Close'} className="grid h-9 w-9 place-items-center rounded-xl bg-[#eef4f0] text-[#0f5132]">
+          <button type="button" onClick={onClose} aria-label={ar ? 'إغلاق' : 'Close'} className="grid h-9 w-9 place-items-center rounded-xl bg-[#eef4f0] text-[#0f4c2c]">
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -84,7 +84,7 @@ export function PrivacyPolicyModal({ open, onClose, onDeleteAccount }: Props) {
               <button type="button" disabled={busy} onClick={() => void handleDelete()} className="min-h-[44px] flex-1 rounded-xl bg-[#c84b4b] px-3 text-[13px] font-extrabold text-white disabled:opacity-60">
                 {busy ? (ar ? 'جارٍ الحذف…' : 'Deleting…') : ar ? 'نعم، احذف نهائياً' : 'Yes, delete permanently'}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="min-h-[44px] flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-[13px] font-bold text-[#0f5132]">
+              <button type="button" disabled={busy} onClick={() => setConfirming(false)} className="min-h-[44px] flex-1 rounded-xl border border-[#dcebe2] bg-white px-3 text-[13px] font-bold text-[#0f4c2c]">
                 {ar ? 'إلغاء' : 'Cancel'}
               </button>
             </div>

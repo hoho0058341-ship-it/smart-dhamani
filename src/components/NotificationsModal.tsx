@@ -74,7 +74,7 @@ export function NotificationsModal({
       >
         <div className="flex items-center justify-between border-b border-[#dcebe2] px-5 py-4">
           <div className="flex items-center gap-2">
-            <h2 id="notifications-modal-title" className="text-[16px] font-bold text-[#0f5132]">
+            <h2 id="notifications-modal-title" className="text-[16px] font-bold text-[#0f4c2c]">
               {isEn ? 'Alerts & Reminders' : 'التنبيهات والمتابعة'}
             </h2>
             {unreadCount > 0 && (
@@ -88,7 +88,7 @@ export function NotificationsModal({
               <button
                 type="button"
                 onClick={onMarkAllRead}
-                className="min-h-[36px] rounded-lg px-2.5 text-[12px] font-semibold text-[#198754] hover:bg-[#e8f5ee]"
+                className="min-h-[36px] rounded-lg px-2.5 text-[12px] font-semibold text-[#1b6b3e] hover:bg-[#e8f5ee]"
               >
                 {isEn ? 'Mark all read' : 'قراءة الكل'}
               </button>
@@ -97,7 +97,7 @@ export function NotificationsModal({
               type="button"
               onClick={onClose}
               aria-label={t.nav.close}
-              className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4faf6] hover:text-[#0f5132]"
+              className="grid h-9 w-9 place-items-center rounded-lg text-[#5d786a] hover:bg-[#f4f7f5] hover:text-[#0f4c2c]"
             >
               <X className="h-5 w-5" />
             </button>
@@ -108,7 +108,7 @@ export function NotificationsModal({
           {visibleItems.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
               <Bell className="mb-3 h-9 w-9 text-[#8aa998]" />
-              <p className="text-[14px] font-semibold text-[#0f5132]">
+              <p className="text-[14px] font-semibold text-[#0f4c2c]">
                 {isEn ? 'All your warranties are in great shape' : 'كل ضماناتك في وضع ممتاز'}
               </p>
               <p className="mt-1 text-[12px] text-[#5d786a]">
@@ -128,10 +128,10 @@ export function NotificationsModal({
                       : item.kind === 'expired'
                         ? { bg: 'bg-[#fceeee]', text: 'text-[#c84b4b]', Icon: XCircle }
                       : item.kind === 'return_window'
-                        ? { bg: 'bg-[#e8f5ee]', text: 'text-[#198754]', Icon: RefreshCw }
+                        ? { bg: 'bg-[#e8f5ee]', text: 'text-[#1b6b3e]', Icon: RefreshCw }
                         : item.kind === 'offer'
-                          ? { bg: 'bg-[#e6f5ed]', text: 'text-[#0f5132]', Icon: Megaphone }
-                          : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f5132]', Icon: FileText };
+                          ? { bg: 'bg-[#e6f5ed]', text: 'text-[#0f4c2c]', Icon: Megaphone }
+                          : { bg: 'bg-[#e8f5ee]', text: 'text-[#0f4c2c]', Icon: FileText };
                 const Icon = style.Icon;
                 const isIncoming = item.kind === 'incoming_warranty';
 
@@ -164,7 +164,7 @@ export function NotificationsModal({
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-1.5">
-                          <span className="truncate text-[13px] font-bold text-[#0f5132]">
+                          <span className="truncate text-[13px] font-bold text-[#0f4c2c]">
                             {item.title}
                           </span>
                           {isIncoming && (
@@ -188,7 +188,7 @@ export function NotificationsModal({
                             onClose();
                             onReviewIncoming(item.warrantyId);
                           }}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0f5132] px-3.5 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#0f4c2c] px-3.5 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
                         >
                           <ShieldCheck className="h-3.5 w-3.5 text-[#8fe4b8]" />
                           <span>{isEn ? 'Review & Accept' : 'مراجعة وقبول'}</span>
@@ -201,7 +201,7 @@ export function NotificationsModal({
                               onClose();
                               onStartClaimForWarranty(item.warrantyId!);
                             }}
-                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-semibold text-white hover:bg-[#146c43]"
+                            className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#1b6b3e] px-3 text-[12px] font-semibold text-white hover:bg-[#155a34]"
                           >
                             <FilePlus2 className="h-3.5 w-3.5" />
                             <span>{t.warranties.createClaim}</span>
@@ -212,7 +212,7 @@ export function NotificationsModal({
                       <button
                         type="button"
                         onClick={() => onSnooze(item.id)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#3f5c4d] hover:bg-[#f4faf6]"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#3f5c4d] hover:bg-[#f4f7f5]"
                       >
                         <Clock className="h-3.5 w-3.5" />
                         <span>{isEn ? 'Snooze until tomorrow' : 'تذكيري غداً'}</span>
@@ -222,7 +222,7 @@ export function NotificationsModal({
                         <button
                           type="button"
                           onClick={() => onMarkRead(item.id)}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#0f5132] hover:bg-[#e8f5ee]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[#dcebe2] bg-white px-3 text-[12px] font-medium text-[#0f4c2c] hover:bg-[#e8f5ee]"
                         >
                           <Check className="h-3.5 w-3.5" />
                           <span>{isEn ? 'Mark read' : 'تحديد كمقروء'}</span>

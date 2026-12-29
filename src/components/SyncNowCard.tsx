@@ -30,7 +30,7 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
         <div className="flex min-w-0 items-center gap-3">
           <CloudSyncIcon className="h-10 w-10 shrink-0 min-[431px]:h-12 min-[431px]:w-12" />
           <div className="min-w-0">
-            <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+            <h2 className="text-[14px] font-extrabold text-[#0f4c2c]">
               {isEn ? 'Cloud sync' : 'المزامنة السحابية'}
             </h2>
             <p className="text-[12px] text-[#456655]" aria-live="polite">
@@ -61,7 +61,7 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
               </p>
             )}
             {!syncing && verdict && (
-              <p className={`mt-0.5 flex items-center gap-1 text-[12px] font-bold ${syncState.phase === 'error' ? 'text-[#b42318]' : 'text-[#198754]'}`}>
+              <p className={`mt-0.5 flex items-center gap-1 text-[12px] font-bold ${syncState.phase === 'error' ? 'text-[#b42318]' : 'text-[#1b6b3e]'}`}>
                 {syncState.phase === 'error' ? (
                   <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 ) : (
@@ -76,7 +76,7 @@ export function SyncNowCard({ syncState, localOnlyCount, localCount, onSyncNow }
           type="button"
           onClick={onSyncNow}
           disabled={syncing}
-          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 min-[431px]:flex-initial text-[13px] font-extrabold text-white transition hover:bg-[#146c43] disabled:cursor-wait disabled:opacity-70"
+          className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 min-[431px]:flex-initial text-[13px] font-extrabold text-white transition hover:bg-[#155a34] disabled:cursor-wait disabled:opacity-70"
         >
           {syncing ? (
             <Loader2 className="h-4 w-4 animate-spin" />

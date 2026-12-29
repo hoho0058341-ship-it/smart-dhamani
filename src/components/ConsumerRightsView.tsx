@@ -156,7 +156,7 @@ export function ConsumerRightsView({
       <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
           <div>
-            <h2 className="text-[19px] font-bold text-[#0f5132]">{t.rights.title}</h2>
+            <h2 className="text-[19px] font-bold text-[#0f4c2c]">{t.rights.title}</h2>
             <p className="mt-1 text-[13px] text-[#3f5c4d]">{t.rights.subtitle}</p>
           </div>
           <div className="relative w-full min-w-0 md:w-[290px]">
@@ -166,7 +166,7 @@ export function ConsumerRightsView({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t.nav.search}
-              className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 ps-10 text-[13px] text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 ps-10 text-[13px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
         </div>
@@ -192,17 +192,17 @@ export function ConsumerRightsView({
                 className="flex min-h-[60px] w-full items-center justify-between gap-2.5 px-3.5 py-3.5 min-[431px]:min-h-[68px] min-[431px]:gap-4 min-[431px]:px-5 min-[431px]:py-4 text-start transition-colors hover:bg-[#f7fbf8]"
               >
                 <div className="flex items-start gap-3.5">
-                  <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                  <span className="mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#1b6b3e]">
                     <Icon className="h-5 w-5" />
                   </span>
                   <div>
-                    <h3 className="text-[15px] font-bold text-[#0f5132]">{title}</h3>
+                    <h3 className="text-[15px] font-bold text-[#0f4c2c]">{title}</h3>
                     <p className="mt-0.5 text-[12px] text-[#5d786a]">{summary}</p>
                   </div>
                 </div>
                 <ChevronDown
                   className={`h-5 w-5 shrink-0 text-[#5d786a] transition-transform duration-200 ${
-                    isOpen ? 'rotate-180 text-[#198754]' : ''
+                    isOpen ? 'rotate-180 text-[#1b6b3e]' : ''
                   }`}
                 />
               </button>
@@ -211,7 +211,7 @@ export function ConsumerRightsView({
                   <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#0f2e20]">
                     {points.map((point, idx) => (
                       <li key={idx} className="flex items-start gap-2.5">
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#198754]" />
+                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#1b6b3e]" />
                         <span>{point}</span>
                       </li>
                     ))}
@@ -230,14 +230,14 @@ export function ConsumerRightsView({
             <ShieldAlert className="h-5 w-5" />
           </span>
           <div>
-            <h2 className="text-[17px] font-bold text-[#0f5132]">{t.rights.reportSectionTitle}</h2>
+            <h2 className="text-[17px] font-bold text-[#0f4c2c]">{t.rights.reportSectionTitle}</h2>
             <p className="mt-0.5 text-[12px] text-[#5d786a]">{t.rights.reportSectionDesc}</p>
           </div>
         </div>
 
         <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
-            <label className="mb-1.5 block text-[12.5px] font-bold text-[#0f5132]">
+            <label className="mb-1.5 block text-[12.5px] font-bold text-[#0f4c2c]">
               {t.rights.selectWarrantyLabel}
             </label>
             <select
@@ -265,9 +265,9 @@ export function ConsumerRightsView({
 
           <a
             href="tel:1900"
-            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-sm font-bold text-[#0f5132] transition hover:bg-[#e8f5ee]"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#dcebe2] bg-white px-4 text-sm font-bold text-[#0f4c2c] transition hover:bg-[#e8f5ee]"
           >
-            <PhoneCall className="h-4 w-4 text-[#198754]" />
+            <PhoneCall className="h-4 w-4 text-[#1b6b3e]" />
             <span>1900</span>
           </a>
         </div>

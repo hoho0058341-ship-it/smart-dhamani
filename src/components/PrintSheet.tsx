@@ -41,7 +41,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
       className="print-only hidden bg-white text-[#0f2e20]"
       aria-hidden="true"
     >
-      <div className="mb-8 flex items-start justify-between border-b-2 border-[#0f5132] pb-5">
+      <div className="mb-8 flex items-start justify-between border-b-2 border-[#0f4c2c] pb-5">
         <div className="flex items-center gap-3">
           <img
             src={`${import.meta.env.BASE_URL}logo-shield.png`}
@@ -49,7 +49,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
             className="h-12 w-12 object-contain"
           />
           <div>
-            <h1 className="text-2xl font-bold text-[#0f5132]">{t.brandName}</h1>
+            <h1 className="text-2xl font-bold text-[#0f4c2c]">{t.brandName}</h1>
             <p className="mt-0.5 text-sm text-[#3f5c4d]">
               {payload.kind === 'warranty'
                 ? isEn
@@ -66,7 +66,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
             {isEn ? 'Issued:' : 'تاريخ الإصدار:'} {formatDate(new Date().toISOString().slice(0, 10))}
           </div>
           {payload.kind === 'claim' && (
-            <div className="mt-1 font-mono font-semibold text-[#0f5132]" dir="ltr">
+            <div className="mt-1 font-mono font-semibold text-[#0f4c2c]" dir="ltr">
               {payload.claim.refNumber}
             </div>
           )}
@@ -76,7 +76,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
       {payload.kind === 'warranty' && (
         <div className="space-y-6">
           <div className="rounded-xl border border-[#c2dccd] p-5">
-            <h2 className="mb-4 text-lg font-bold text-[#0f5132]">
+            <h2 className="mb-4 text-lg font-bold text-[#0f4c2c]">
               {payload.warranty.product}
             </h2>
             <dl className="grid grid-cols-2 gap-4 text-sm">
@@ -154,7 +154,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
       {payload.kind === 'claim' && (
         <div className="space-y-6">
           <div className="rounded-xl border border-[#c2dccd] p-5">
-            <h2 className="mb-3 text-base font-bold text-[#0f5132]">
+            <h2 className="mb-3 text-base font-bold text-[#0f4c2c]">
               {isEn ? 'Customer Details' : 'بيانات العميل'}
             </h2>
             <dl className="grid grid-cols-3 gap-4 text-sm">
@@ -176,7 +176,7 @@ export function PrintSheet({ payload, profile }: PrintSheetProps) {
           </div>
 
           <div className="rounded-xl border border-[#c2dccd] p-5">
-            <h2 className="mb-3 text-base font-bold text-[#0f5132]">
+            <h2 className="mb-3 text-base font-bold text-[#0f4c2c]">
               {isEn ? 'Device & Claim Details' : 'بيانات الجهاز والمطالبة'}
             </h2>
             <dl className="grid grid-cols-2 gap-4 text-sm">

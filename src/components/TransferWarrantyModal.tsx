@@ -54,7 +54,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
     QRCode.toDataURL(payload, {
       width: 240,
       margin: 2,
-      color: { dark: '#0f5132', light: '#ffffff' },
+      color: { dark: '#0f4c2c', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrDataUrl(url);
@@ -77,7 +77,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
     return (
       <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0f2e20]/55 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-label={t.transfer.modalTitle}>
         <div className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl">
-          <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+          <div className="flex items-start justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><ArrowLeftRight className="h-5 w-5" /></span>
               <div>
@@ -103,9 +103,9 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => onSelectProduct?.(item)}
-                    className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-start transition ${selected ? 'border-[#198754] bg-[#e8f5ee]' : 'border-[#dcebe2] bg-white hover:bg-[#f7fbf8]'}`}
+                    className={`flex w-full items-center gap-3 rounded-2xl border-2 p-3 text-start transition ${selected ? 'border-[#1b6b3e] bg-[#e8f5ee]' : 'border-[#dcebe2] bg-white hover:bg-[#f7fbf8]'}`}
                   >
-                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#198754] bg-[#198754] text-white' : 'border-[#b9d4c4] text-transparent'}`}><Check className="h-3 w-3" /></span>
+                    <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${selected ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white' : 'border-[#b9d4c4] text-transparent'}`}><Check className="h-3 w-3" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-extrabold text-[#0f2e20]">{item.product}</span>
                       <span className="mt-0.5 block text-[11px] text-[#5d786a]">
@@ -117,10 +117,10 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
                 );
               })}
             </div>
-            <button type="button" onClick={onConfirmSelection} className="w-full rounded-xl bg-[#198754] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#146c43]">
+            <button type="button" onClick={onConfirmSelection} className="w-full rounded-xl bg-[#1b6b3e] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#155a34]">
               {ar ? 'إنشاء كود نقل للمنتج المختار فقط' : 'Create transfer code for the chosen product only'}
             </button>
-            <button type="button" onClick={onClose} className="w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4faf6]">{t.nav.cancel}</button>
+            <button type="button" onClick={onClose} className="w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4f7f5]">{t.nav.cancel}</button>
           </div>
         </div>
       </div>
@@ -151,7 +151,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
       aria-label={t.transfer.modalTitle}
     >
       <div className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
               <ArrowLeftRight className="h-5 w-5" />
@@ -178,20 +178,20 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             {qrDataUrl ? (
               <img src={qrDataUrl} alt={transferRecord.code} className="h-full w-full rounded-xl object-contain" />
             ) : (
-              <QrCode className="h-16 w-16 text-[#198754]" />
+              <QrCode className="h-16 w-16 text-[#1b6b3e]" />
             )}
           </div>
 
-          <div className="rounded-2xl border border-[#dcebe2] bg-[#f4faf6] p-3">
+          <div className="rounded-2xl border border-[#dcebe2] bg-[#f4f7f5] p-3">
             <span className="block text-[11px] font-bold text-[#5d786a]">{t.transfer.codeLabel}</span>
             <div className="mt-1 flex items-center justify-center gap-2">
-              <span dir="ltr" className="whitespace-nowrap font-mono text-[13px] font-extrabold tracking-tight text-[#0f5132] sm:text-sm">
+              <span dir="ltr" className="whitespace-nowrap font-mono text-[13px] font-extrabold tracking-tight text-[#0f4c2c] sm:text-sm">
                 {transferRecord.code}
               </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0f5132] px-2.5 py-1 text-xs font-bold text-white transition hover:bg-[#0b3d26]"
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0f4c2c] px-2.5 py-1 text-xs font-bold text-white transition hover:bg-[#0a3820]"
               >
                 {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                 <span>{copied ? t.nav.copied : t.nav.copy}</span>
@@ -202,7 +202,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             </p>
           </div>
 
-          <details className="rounded-xl border border-[#c2dccd] bg-[#e8f5ee]/60 px-3 py-2 text-start text-xs text-[#0f5132]">
+          <details className="rounded-xl border border-[#c2dccd] bg-[#e8f5ee]/60 px-3 py-2 text-start text-xs text-[#0f4c2c]">
             <summary className="flex cursor-pointer items-center gap-2 font-bold">
               <ShieldCheck className="h-4 w-4 shrink-0" />
               <span>{t.transfer.originalFp}</span>
@@ -215,7 +215,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             </p>
           </details>
 
-          <p className="rounded-xl bg-[#f1faf5] px-3 py-2 text-[11.5px] font-bold leading-relaxed text-[#146c43]">
+          <p className="rounded-xl bg-[#f1faf5] px-3 py-2 text-[11.5px] font-bold leading-relaxed text-[#155a34]">
             {lang === 'ar' ? 'تاريخ الشراء: ' : 'Purchase date: '}{formatDate(warranty.purchase)}
             <span className="block">{formatWarrantyUsage(warranty, lang === 'ar' ? 'ar' : 'en')}</span>
           </p>
@@ -241,7 +241,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
           </button>
 
           {siblings.length > 1 && (
-            <p className="rounded-xl bg-[#e8f5ee] px-3 py-2 text-[11px] font-bold leading-relaxed text-[#0f5132]">
+            <p className="rounded-xl bg-[#e8f5ee] px-3 py-2 text-[11px] font-bold leading-relaxed text-[#0f4c2c]">
               {lang === 'ar'
                 ? `هذا الكود لمنتج «${warranty.product}» فقط. باقي منتجات الفاتورة تبقى عندك، ولا ينتقل هذا المنتج إلا بعد قبول المشتري.`
                 : `This code is for “${warranty.product}” only. Other invoice products stay with you; it moves only after the buyer accepts.`}
@@ -261,7 +261,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             <button
               type="button"
               onClick={() => onRegenerate(warranty)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-xs font-bold text-[#0f5132] transition hover:bg-[#f4faf6]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-xs font-bold text-[#0f4c2c] transition hover:bg-[#f4f7f5]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               <span>{t.transfer.generateNew}</span>
@@ -269,7 +269,7 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl bg-[#198754] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#146c43]"
+              className="rounded-xl bg-[#1b6b3e] px-5 py-2 text-xs font-bold text-white transition hover:bg-[#155a34]"
             >
               {t.nav.close}
             </button>
@@ -339,7 +339,7 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
         onSubmit={handleSubmit}
         className="animate-modal-in w-full max-w-md overflow-hidden rounded-[22px] border border-[#dcebe2] bg-white shadow-2xl"
       >
-        <div className="flex items-start justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+        <div className="flex items-start justify-between gap-3 bg-[#0f4c2c] px-5 py-4 text-white">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
               <ArrowLeftRight className="h-5 w-5" />
@@ -374,7 +374,7 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
                 setError('');
               }}
               placeholder={t.transfer.redeemPlaceholder}
-              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 font-mono text-sm font-bold text-[#0f5132] focus:border-[#198754] focus:bg-white"
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 font-mono text-sm font-bold text-[#0f4c2c] focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
 
@@ -384,7 +384,7 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
               value={newOwner}
               onChange={(e) => setNewOwner(e.target.value)}
               placeholder={t.transfer.newOwnerPlaceholder}
-              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-sm text-[#0f2e20] focus:border-[#198754] focus:bg-white"
+              className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-sm text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
             />
           </div>
 
@@ -398,14 +398,14 @@ export const RedeemTransferModal: React.FC<RedeemTransferModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4faf6]"
+              className="rounded-xl border border-[#dcebe2] bg-white px-4 py-2 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4f7f5]"
             >
               {t.nav.cancel}
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-[#198754] px-5 py-2 text-sm font-bold text-white hover:bg-[#146c43] disabled:opacity-60"
+              className="rounded-xl bg-[#1b6b3e] px-5 py-2 text-sm font-bold text-white hover:bg-[#155a34] disabled:opacity-60"
             >
               {submitting ? '…' : t.transfer.redeemSubmit}
             </button>

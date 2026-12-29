@@ -132,7 +132,7 @@ export function DashboardView({
       value: stats.total,
       onClick: onViewAllWarranties,
       cardClass: 'border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9]',
-      valueClass: 'text-[#0D5C34]',
+      valueClass: 'text-[#0f4c2c]',
       spanClass: 'col-span-2',
       icon: (
         <AllWarrantiesIcon className="h-12 w-12" />
@@ -234,7 +234,7 @@ export function DashboardView({
                 className="h-full w-full object-contain"
               />
             </span>
-            <span className="truncate text-[21px] font-extrabold tracking-tight text-[#0D5C34] sm:text-[23px]">
+            <span className="truncate text-[21px] font-extrabold tracking-tight text-[#0f4c2c] sm:text-[23px]">
               {lang === 'ar' ? 'ضماني الذكي' : 'Smart Dhamani'}
             </span>
           </div>
@@ -246,7 +246,7 @@ export function DashboardView({
               disabled={syncing}
               aria-label={lang === 'ar' ? 'تحديث' : 'Refresh'}
               title={syncLabel ?? (lang === 'ar' ? 'تحديث' : 'Refresh')}
-              className="flex h-10 items-center gap-1.5 rounded-2xl border border-[#dcebe2] bg-white px-2.5 min-[431px]:h-11 min-[431px]:px-3 text-[12px] font-extrabold text-[#0D5C34] shadow-sm transition-colors hover:bg-[#e8f5ee] disabled:cursor-wait disabled:opacity-70"
+              className="flex h-10 items-center gap-1.5 rounded-2xl border border-[#dcebe2] bg-white px-2.5 min-[431px]:h-11 min-[431px]:px-3 text-[12px] font-extrabold text-[#0f4c2c] shadow-sm transition-colors hover:bg-[#e8f5ee] disabled:cursor-wait disabled:opacity-70"
             >
               <RefreshCw className={`h-[18px] w-[18px] ${syncing ? 'animate-spin' : ''}`} />
               <span className="max-[430px]:hidden">{lang === 'ar' ? 'تحديث' : 'Refresh'}</span>
@@ -256,11 +256,11 @@ export function DashboardView({
             type="button"
             onClick={onOpenNotifications}
             aria-label={lang === 'ar' ? 'التنبيهات' : 'Notifications'}
-            className="relative grid h-10 w-10 shrink-0 min-[431px]:h-11 min-[431px]:w-11 place-items-center rounded-2xl text-[#0D5C34] transition-colors hover:bg-[#e8f5ee]"
+            className="relative grid h-10 w-10 shrink-0 min-[431px]:h-11 min-[431px]:w-11 place-items-center rounded-2xl text-[#0f4c2c] transition-colors hover:bg-[#e8f5ee]"
           >
             <span className="icon-bell block"><NotificationsIcon className="h-8 w-8 min-[431px]:h-9 min-[431px]:w-9" /></span>
             {alertsCount > 0 && (
-              <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4faf6] bg-[#f59e0b]" />
+              <span className="absolute end-2 top-2 h-2.5 w-2.5 rounded-full border-2 border-[#f4f7f5] bg-[#f59e0b]" />
             )}
           </button>
           </div>
@@ -269,8 +269,8 @@ export function DashboardView({
           <p className="mt-1 text-end text-[11px] font-bold text-[#6c8276]" aria-live="polite">{syncLabel}</p>
         )}
 
-        <h2 className="mt-5 text-[30px] font-extrabold leading-tight tracking-tight text-[#0D5C34] sm:text-[34px]">
-          {lang === 'ar' ? `أهلاً بك، ${greetingName} 👋` : `Welcome, ${greetingName} 👋`}
+        <h2 className="mt-5 text-[30px] font-extrabold leading-tight tracking-tight text-[#0f4c2c] sm:text-[34px]">
+          {lang === 'ar' ? `أهلاً بك، ${greetingName}` : `Welcome, ${greetingName}`}
         </h2>
         <p className="mt-1.5 text-[15px] font-medium text-[#456655]">
           {lang === 'ar' ? 'ضماناتك محفوظة ومرتبة' : 'Your warranties are saved and organized'}
@@ -310,7 +310,7 @@ export function DashboardView({
             key={item.title}
             type="button"
             onClick={item.onClick}
-            className={`flex w-full items-center gap-2.5 px-3 py-3 min-[431px]:gap-3.5 min-[431px]:px-4 min-[431px]:py-4 text-start transition-colors hover:bg-[#f4faf6] sm:px-5 ${
+            className={`flex w-full items-center gap-2.5 px-3 py-3 min-[431px]:gap-3.5 min-[431px]:px-4 min-[431px]:py-4 text-start transition-colors hover:bg-[#f4f7f5] sm:px-5 ${
               index > 0 ? 'border-t border-[#edf4ef]' : ''
             }`}
           >
@@ -335,7 +335,7 @@ export function DashboardView({
         <button
           type="button"
           onClick={onOpenScanner}
-          className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl min-[431px]:min-h-[60px] min-[431px]:gap-3 bg-gradient-to-l from-[#0D5C34] to-[#10B981] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_20px_rgba(13,92,52,0.28)] transition hover:opacity-95 active:scale-[.99]"
+          className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl min-[431px]:min-h-[60px] min-[431px]:gap-3 bg-gradient-to-l from-[#0f4c2c] to-[#2d8f56] px-5 text-[18px] font-extrabold text-white shadow-[0_8px_22px_rgba(15,76,44,0.30)] ring-1 ring-[#d4a63a]/60 transition hover:opacity-95 active:scale-[.99]"
         >
           <span className="icon-3d grid h-11 w-11 place-items-center rounded-xl bg-white/90 p-0.5"><ScanInvoiceIcon className="h-10 w-10" /></span>
           <span>{lang === 'ar' ? 'مسح فاتورة' : 'Scan invoice'}</span>
@@ -344,18 +344,18 @@ export function DashboardView({
           <button
             type="button"
             onClick={onAddNew}
-            className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px]"
+            className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px]"
           >
-            <ScanBarcode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
+            <ScanBarcode className="h-5 w-5 text-[#2d8f56]" strokeWidth={2} />
             <span>{t.nav.add}</span>
           </button>
           {onOpenConsumerQR && (
             <button
               type="button"
               onClick={onOpenConsumerQR}
-              className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px] font-bold text-[#0D5C34] hover:bg-[#e8f5ee]"
+              className="inline-flex min-h-[46px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-[#c8dfd1] bg-white px-2 text-[13px] min-[431px]:gap-2 min-[431px]:px-4 min-[431px]:text-[14px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
             >
-              <QrCode className="h-5 w-5 text-[#10B981]" strokeWidth={2} />
+              <QrCode className="h-5 w-5 text-[#2d8f56]" strokeWidth={2} />
               <span>{lang === 'ar' ? 'رمزي الشخصي' : 'My Warranty QR'}</span>
             </button>
           )}
@@ -367,17 +367,17 @@ export function DashboardView({
       {onOpenPortal && (!portalSession || portalSession.isGuest) && (
         <section className="dhamani-card flex flex-col justify-between gap-3 border border-[#cce3d5] bg-[#eef8f2] px-4 py-3.5 sm:flex-row sm:items-center sm:px-5">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f4c2c] text-white">
               <LogIn className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+              <h2 className="text-[14px] font-extrabold text-[#0f4c2c]">
                 {lang === 'ar' ? 'أنت تتصفح التطبيق كزائر' : 'You are browsing as a guest'}
               </h2>
               <p className="text-[12px] text-[#456655]">
                 {lang === 'ar'
-                  ? 'سجّل دخولك كأفراد لربط ضماناتك أو ادخل من بوابة الشركات.'
-                  : 'Sign in as an Individual to link warranties or enter the Business Portal.'}
+                  ? 'سجّل دخولك كفرد لربط ضماناتك وحفظها بأمان.'
+                  : 'Sign in as an individual to link and protect your warranties.'}
               </p>
             </div>
           </div>
@@ -385,16 +385,9 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => onOpenPortal('consumer')}
-              className="min-h-[40px] rounded-xl bg-[#198754] px-3.5 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
+              className="min-h-[40px] rounded-xl bg-[#1b6b3e] px-3.5 text-[12.5px] font-bold text-white hover:bg-[#155a34]"
             >
               {t.auth.consumerTab}
-            </button>
-            <button
-              type="button"
-              onClick={() => onOpenPortal('merchant')}
-              className="min-h-[40px] rounded-xl border border-[#0f5132]/25 bg-white px-3.5 text-[12.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
-            >
-              {t.header.roleMerchant}
             </button>
           </div>
         </section>
@@ -408,11 +401,11 @@ export function DashboardView({
               : 'border-[#b7dcc6] bg-[#eef8f2]'
           }`}
         >
-          <div className="flex min-w-0 flex-1 items-start gap-2.5 text-[13px] font-bold text-[#0f5132] sm:items-center">
+          <div className="flex min-w-0 flex-1 items-start gap-2.5 text-[13px] font-bold text-[#0f4c2c] sm:items-center">
             {pendingAcceptanceCount > 0 ? (
               <Clock className="mt-0.5 h-5 w-5 shrink-0 text-[#c96f18] sm:mt-0" />
             ) : (
-              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#198754] sm:mt-0" />
+              <BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#1b6b3e] sm:mt-0" />
             )}
             <div className="flex flex-wrap items-center gap-2">
               <span>
@@ -437,7 +430,7 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={() => onReviewIncoming()}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0f5132] px-3.5 text-[12.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#0b3e26]"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#0f4c2c] px-3.5 text-[12.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#0b3e26]"
               >
                 <ShieldCheck className="h-4 w-4 text-[#8fe4b8]" />
                 <span>{lang === 'ar' ? 'مراجعة وقبول' : 'Review & Accept'}</span>
@@ -447,21 +440,12 @@ export function DashboardView({
               <button
                 type="button"
                 onClick={onReturnToMerchant}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
               >
-                <Store className="h-3.5 w-3.5 text-[#198754]" />
+                <Store className="h-3.5 w-3.5 text-[#1b6b3e]" />
                 <span>{lang === 'ar' ? 'رجوع للتاجر' : 'Back to Merchant'}</span>
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => onOpenPortal('merchant')}
-                className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#b7dcc6] bg-white px-3 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
-              >
-                <Store className="h-3.5 w-3.5 text-[#198754]" />
-                <span>{t.header.roleMerchant}</span>
-              </button>
-            )}
+            ) : null}
           </div>
         </section>
       )}
@@ -470,11 +454,11 @@ export function DashboardView({
       {onOpenOffers && activeOffersCount > 0 && (
         <section className="dhamani-card flex flex-wrap items-center justify-between gap-3 border border-[#c7e4d3] bg-[#f1faf5] px-4 py-3.5 sm:px-5">
           <div className="flex items-center gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f5132] text-white">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#0f4c2c] text-white">
               <Megaphone className="h-5 w-5" />
             </span>
             <div>
-              <h2 className="text-[14px] font-extrabold text-[#0f5132]">
+              <h2 className="text-[14px] font-extrabold text-[#0f4c2c]">
                 {lang === 'ar'
                   ? `لديك ${activeOffersCount} عروض حصرية من المتاجر المعتمدة`
                   : `${activeOffersCount} exclusive offers from verified stores`}
@@ -485,7 +469,7 @@ export function DashboardView({
           <button
             type="button"
             onClick={onOpenOffers}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#198754] px-4 text-[12.5px] font-bold text-white hover:bg-[#146c43]"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[#1b6b3e] px-4 text-[12.5px] font-bold text-white hover:bg-[#155a34]"
           >
             <span>{t.nav.offers}</span>
             <ArrowIcon className="h-3.5 w-3.5" />
@@ -535,11 +519,11 @@ export function DashboardView({
       {/* Recent warranties */}
       <section className="space-y-3.5">
         <div className="flex items-center justify-between gap-4 px-1">
-          <h2 className="text-[17px] font-extrabold text-[#0f5132]">{t.dashboard.recentTitle}</h2>
+          <h2 className="text-[17px] font-extrabold text-[#0f4c2c]">{t.dashboard.recentTitle}</h2>
           <button
             type="button"
             onClick={onViewAllWarranties}
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]"
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[#dcebe2] bg-white px-3.5 text-[12px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
           >
             <span>{t.dashboard.viewAll}</span>
             <ArrowIcon className="h-3.5 w-3.5" />
@@ -549,19 +533,19 @@ export function DashboardView({
         {recentItems.length === 0 ? (
           <div className="dhamani-card flex flex-col items-center justify-center border border-[#e3efe8] bg-white px-6 py-14 text-center">
             <ShieldCheck className="mb-3 h-10 w-10 text-[#8aa998]" />
-            <h3 className="text-[15px] font-bold text-[#0f5132]">{t.dashboard.emptyWarranties}</h3>
+            <h3 className="text-[15px] font-bold text-[#0f4c2c]">{t.dashboard.emptyWarranties}</h3>
             <div className="mt-5 flex flex-wrap justify-center gap-2.5">
               <button
                 type="button"
                 onClick={onOpenScanner}
-                className="min-h-[44px] rounded-xl bg-[#198754] px-5 text-[13px] font-bold text-white hover:bg-[#146c43]"
+                className="min-h-[44px] rounded-xl bg-[#1b6b3e] px-5 text-[13px] font-bold text-white hover:bg-[#155a34]"
               >
                 {t.nav.scan}
               </button>
               <button
                 type="button"
                 onClick={onAddNew}
-                className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-5 text-[13px] font-bold text-[#0f5132] hover:bg-[#f4faf6]"
+                className="min-h-[44px] rounded-xl border border-[#dcebe2] bg-white px-5 text-[13px] font-bold text-[#0f4c2c] hover:bg-[#f4f7f5]"
               >
                 {t.nav.add}
               </button>
@@ -586,7 +570,7 @@ export function DashboardView({
       {/* Bottom insights */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <section className="dhamani-card border border-[#e3efe8] bg-white p-5 lg:col-span-5">
-          <h2 className="text-[15px] font-extrabold text-[#0f5132]">{t.dashboard.categoryTitle}</h2>
+          <h2 className="text-[15px] font-extrabold text-[#0f4c2c]">{t.dashboard.categoryTitle}</h2>
           <ul className="mt-5 space-y-4">
             {stats.categoryBreakdown.map((entry) => (
               <li key={entry.category}>
@@ -598,7 +582,7 @@ export function DashboardView({
                 </div>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[#e8f2ec]">
                   <div
-                    className="h-full rounded-full bg-[#198754]"
+                    className="h-full rounded-full bg-[#1b6b3e]"
                     style={{ width: `${Math.max(4, entry.percentage)}%` }}
                   />
                 </div>
@@ -609,11 +593,11 @@ export function DashboardView({
 
         <section className="dhamani-card border border-[#e3efe8] bg-white p-5 lg:col-span-7">
           <div className="flex items-center justify-between gap-4">
-            <h2 className="text-[15px] font-extrabold text-[#0f5132]">{t.claims.title}</h2>
+            <h2 className="text-[15px] font-extrabold text-[#0f4c2c]">{t.claims.title}</h2>
             <button
               type="button"
               onClick={onViewAllClaims}
-              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold text-[#198754] hover:bg-[#e8f5ee]"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-xl px-3 text-[12px] font-bold text-[#1b6b3e] hover:bg-[#e8f5ee]"
             >
               <span>{t.dashboard.viewAll}</span>
               <ArrowIcon className="h-3.5 w-3.5" />
@@ -633,7 +617,7 @@ export function DashboardView({
                   <li key={claim.id} className="flex items-start justify-between gap-4 py-3.5 first:pt-2 last:pb-1">
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="truncate text-[14px] font-bold text-[#0f5132]">
+                        <span className="truncate text-[14px] font-bold text-[#0f4c2c]">
                           {claim.warrantyProduct}
                         </span>
                         <span className="font-mono text-[11px] text-[#5d786a]" dir="ltr">

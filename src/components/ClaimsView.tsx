@@ -76,8 +76,8 @@ export function ClaimsView({
                 onClick={() => setStatusFilter(tab.id)}
                 className={`flex min-h-[38px] shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 text-[11.5px] min-[431px]:min-h-[40px] min-[431px]:gap-1.5 min-[431px]:px-3.5 min-[431px]:text-[12px] font-semibold transition-colors ${
                   active
-                    ? 'bg-white text-[#0f5132] shadow-xs'
-                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                    ? 'bg-white text-[#0f4c2c] shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f4c2c]'
                 }`}
               >
                 <span>{tab.label}</span>
@@ -90,7 +90,7 @@ export function ClaimsView({
         <button
           type="button"
           onClick={onCreateNewClaim}
-          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-4 sm:w-auto text-[13px] font-bold text-white transition-colors hover:bg-[#146c43]"
+          className="inline-flex min-h-[44px] w-full shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#1b6b3e] px-4 sm:w-auto text-[13px] font-bold text-white transition-colors hover:bg-[#155a34]"
         >
           <FilePlus2 className="h-4 w-4" />
           <span>{t.claims.newClaim}</span>
@@ -100,7 +100,7 @@ export function ClaimsView({
       {filtered.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
           <FileText className="mb-3 h-10 w-10 text-[#8aa998]" />
-          <h3 className="text-[15px] font-semibold text-[#0f5132]">
+          <h3 className="text-[15px] font-semibold text-[#0f4c2c]">
             {claims.length === 0
               ? t.claims.empty
               : isEn
@@ -116,7 +116,7 @@ export function ClaimsView({
             <button
               type="button"
               onClick={onCreateNewClaim}
-              className="mt-5 min-h-[44px] rounded-xl bg-[#198754] px-5 text-[13px] font-semibold text-white hover:bg-[#146c43]"
+              className="mt-5 min-h-[44px] rounded-xl bg-[#1b6b3e] px-5 text-[13px] font-semibold text-white hover:bg-[#155a34]"
             >
               {t.claims.newClaim}
             </button>
@@ -133,12 +133,12 @@ export function ClaimsView({
                 className="flex flex-col justify-between gap-4 p-4 transition-colors hover:bg-[#fbfefd] sm:p-5 lg:flex-row lg:items-center"
               >
                 <div className="flex min-w-0 items-start gap-3.5">
-                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#198754]">
+                  <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#e8f5ee] text-[#1b6b3e]">
                     <FileText className="h-5 w-5" />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                      <h3 className="text-[15px] font-bold text-[#0f5132]">
+                      <h3 className="text-[15px] font-bold text-[#0f4c2c]">
                         {claim.warrantyProduct}
                       </h3>
                       <span className="font-mono text-[11px] font-medium text-[#5d786a]" dir="ltr">
@@ -170,7 +170,7 @@ export function ClaimsView({
                       {claim.issueDescription}
                     </p>
                     {(claim.merchantStatus || claim.merchantReply || claim.technicalReply) && (
-                      <div className="mt-2 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12.5px] leading-relaxed text-[#0f5132]">
+                      <div className="mt-2 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12.5px] leading-relaxed text-[#0f4c2c]">
                         {claim.merchantStatus && (
                           <p className="font-bold">
                             {isEn ? 'Merchant status: ' : 'حالة المطالبة عند التاجر: '}
@@ -230,16 +230,16 @@ export function ClaimsView({
                     type="button"
                     onClick={() => onCopyComplaintForClaim(claim)}
                     title={t.ministry.copyReport}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#e8f5ee]"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f4c2c] hover:bg-[#e8f5ee]"
                   >
-                    <Copy className="h-3.5 w-3.5 text-[#198754]" />
+                    <Copy className="h-3.5 w-3.5 text-[#1b6b3e]" />
                     <span>{isEn ? 'Report 1900' : 'شكوى 1900'}</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onShareOrPrintClaim(claim)}
-                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f5132] hover:bg-[#f4faf6]"
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border sm:flex-initial border-[#dcebe2] bg-white px-3 text-[12px] font-semibold text-[#0f4c2c] hover:bg-[#f4f7f5]"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>{isEn ? 'Print / Share' : 'تصدير / طباعة'}</span>
