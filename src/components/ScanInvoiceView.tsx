@@ -1689,6 +1689,7 @@ export function ScanInvoiceView({
       <CustomerQRScannerModal
         isOpen={serialScanTarget !== null}
         onDetected={() => undefined}
+        serialMode
         onRawValue={(value) => {
           if (serialScanTarget === 'main') {
             setDraft((prev) => (prev ? { ...prev, serialNumber: value } : prev));

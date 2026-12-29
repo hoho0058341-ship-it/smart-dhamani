@@ -82,6 +82,6 @@ export function SmartWarrantyQrIssuer({sellerName,vatNumber,phone,merchantCR,cit
    <button type="button" onClick={printLabel} className="mt-3 flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] text-[13px] font-extrabold text-white"><Printer className="h-4 w-4"/>{isEn?'Print / download label':'طباعة / تحميل الملصق'}</button>
    <a href={qr} download="smart-warranty-qr.png" className="mt-2 block text-[12px] font-bold text-[#198754]">{isEn?'Download PNG':'تحميل الصورة'}</a>
   </div></div>}
-  <CustomerQRScannerModal isOpen={serialScanOpen} onDetected={()=>undefined} onRawValue={value=>{setF(prev=>({...prev,serial:value}));onNotify(isEn?'Serial number read successfully':'تمت قراءة الرقم التسلسلي بنجاح');}} onClose={()=>setSerialScanOpen(false)} title={isEn?'Scan serial / IMEI barcode':'مسح باركود الرقم التسلسلي / IMEI'} subtitle={isEn?'Point the camera at the device or box barcode (Code 128 / Code 39 / QR / EAN)':'وجّه الكاميرا لباركود الجهاز أو الكرتون (Code 128 / Code 39 / QR / EAN)'}/>
+  <CustomerQRScannerModal isOpen={serialScanOpen} onDetected={()=>undefined} serialMode onRawValue={value=>{setF(prev=>({...prev,serial:value}));onNotify(isEn?'Serial number read successfully':'تمت قراءة الرقم التسلسلي بنجاح');}} onClose={()=>setSerialScanOpen(false)} title={isEn?'Scan serial / IMEI barcode':'مسح باركود الرقم التسلسلي / IMEI'} subtitle={isEn?'Point the camera at the device or box barcode (Code 128 / Code 39 / QR / EAN)':'وجّه الكاميرا لباركود الجهاز أو الكرتون (Code 128 / Code 39 / QR / EAN)'}/>
  </section>;
 }

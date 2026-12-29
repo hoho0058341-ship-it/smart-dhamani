@@ -1076,6 +1076,7 @@ export function MerchantWarrantiesTab({
       <CustomerQRScannerModal
         isOpen={serialScannerOpen}
         onDetected={() => undefined}
+        serialMode
         onRawValue={(value) => { setIssueSerial(value); onNotify(isEn ? 'Serial number read successfully' : 'تمت قراءة الرقم التسلسلي بنجاح'); }}
         onClose={() => setSerialScannerOpen(false)}
       />

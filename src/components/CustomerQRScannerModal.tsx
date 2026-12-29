@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { Camera, ImagePlus, Loader2, QrCode, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
 import { validateReceiptFile } from '../utils/receiptDb';
+import { isValidSerialBarcode } from '../utils/serialBarcode';
 import {
   decodeConsumerQRPayload,
   normalizePhoneNumber,
@@ -56,6 +57,8 @@ interface CustomerQRScannerModalProps {
   onDetected: (customer: ConsumerIdentityQRPayload) => void;
   /** Raw barcode mode (product serial): any decoded value is returned. */
   onRawValue?: (value: string) => void;
+  /** Serial/IMEI mode: reject invoice QR / Base64 / URL payloads and keep scanning. */
+  serialMode?: boolean;
   onClose: () => void;
   /** Optional heading overrides (e.g. scanning an offer barcode). */
   title?: string;
@@ -68,6 +71,7 @@ export function CustomerQRScannerModal({
   onDetected,
   onClose,
   onRawValue,
+  serialMode,
   title,
   subtitle,
   manualPlaceholder,
@@ -93,6 +97,8 @@ export function CustomerQRScannerModal({
   const [cameraError, setCameraError] = useState('');
   const [processing, setProcessing] = useState(false);
   const [manualCode, setManualCode] = useState('');
+  const [scanWarning, setScanWarning] = useState('');
+  const lastRejectedRef = useRef<{ value: string; at: number }>({ value: '', at: 0 });
 
   const stopCamera = useCallback(() => {
     if (rafRef.current !== null) {
@@ -119,7 +125,25 @@ export function CustomerQRScannerModal({
 
   const parseAndEmit = useCallback(
     (raw: string): boolean => {
-      if (onRawValue && raw.trim()) { stopCamera(); onRawValue(raw.trim()); onCloseRef.current(); return true; }
+      if (onRawValue && raw.trim()) {
+        const value = raw.trim();
+        if (serialMode && !isValidSerialBarcode(value)) {
+          // Invoice QR / Base64 / URL: ignore it, warn once per code (not
+          // every frame) and keep the camera scanning for the real serial.
+          const now = Date.now();
+          if (lastRejectedRef.current.value !== value || now - lastRejectedRef.current.at > 4000) {
+            lastRejectedRef.current = { value, at: now };
+            setScanWarning(
+              isEn
+                ? 'This is an invoice barcode. Point the camera at the serial (IMEI/SN) barcode on the device or box.'
+                : 'هذا باركود فاتورة، وجّه الكاميرا نحو باركود الرقم التسلسلي (IMEI/SN) على الجهاز أو الكرتون.'
+            );
+          }
+          return false;
+        }
+        setScanWarning('');
+        stopCamera(); onRawValue(value); onCloseRef.current(); return true;
+      }
       const decoded = decodeConsumerQRPayload(raw);
       if (decoded) {
         stopCamera();
@@ -141,7 +165,7 @@ export function CustomerQRScannerModal({
       }
       return false;
     },
-    [stopCamera, onRawValue]
+    [stopCamera, onRawValue, serialMode, isEn]
   );
 
   const scanFrame = useCallback(() => {
@@ -263,6 +287,8 @@ export function CustomerQRScannerModal({
     if (!isOpen) {
       stopCamera();
       setCameraError('');
+      setScanWarning('');
+      lastRejectedRef.current = { value: '', at: 0 };
       setManualCode('');
       return;
     }
@@ -291,7 +317,7 @@ export function CustomerQRScannerModal({
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
       let raw: string | null = null;
-      const detector = createQrDetector();
+      const detector = createQrDetector(Boolean(onRawValue));
       if (detector) {
         try {
           const results = await detector.detect(canvas);
@@ -307,10 +333,14 @@ export function CustomerQRScannerModal({
         raw = qr?.data ?? null;
       }
       if (!raw || !parseAndEmit(raw)) {
-        setCameraError(
-          isEn
-            ? 'No valid Damani Smart consumer QR found in this image.'
-            : 'لم يتم العثور على رمز QR صالح لعميل ضماني الذكي في الصورة.'
+        if (!(serialMode && raw && !isValidSerialBarcode(raw))) setCameraError(
+          serialMode
+            ? isEn
+              ? 'No valid serial (IMEI/SN) barcode found in this image.'
+              : 'لم يتم العثور على باركود رقم تسلسلي (IMEI/SN) صالح في الصورة.'
+            : isEn
+              ? 'No valid Damani Smart consumer QR found in this image.'
+              : 'لم يتم العثور على رمز QR صالح لعميل ضماني الذكي في الصورة.'
         );
       }
     } catch {
@@ -381,6 +411,12 @@ export function CustomerQRScannerModal({
             )}
           </div>
 
+          {scanWarning && (
+            <div className="rounded-xl border border-[#f3dfae] bg-[#fdf6e0] px-3 py-2 text-[12px] font-medium text-[#8a6d1a]">
+              {scanWarning}
+            </div>
+          )}
+
           {cameraError && (
             <div className="rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3 py-2 text-[12px] font-medium text-[#b42318]">
               {cameraError}
@@ -414,7 +450,7 @@ export function CustomerQRScannerModal({
             onSubmit={(e) => {
               e.preventDefault();
               if (!parseAndEmit(manualCode)) {
-                setCameraError(
+                if (!serialMode) setCameraError(
                   isEn
                     ? 'Enter a valid DHM-USER code or Saudi mobile (05XXXXXXXX).'
                     : 'أدخل رمز DHM-USER صالح أو رقم جوال يبدأ بـ 05.'
