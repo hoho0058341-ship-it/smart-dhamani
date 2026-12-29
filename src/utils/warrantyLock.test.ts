@@ -42,3 +42,14 @@ test('transferred-out and merchant-issued warranties are locked', () => {
   assert.equal(isArchiveOnly({ transferredOut: true }), true);
   assert.equal(isArchiveOnly({}), false);
 });
+
+test('zatca QR warranty is locked even when verification warned; core edit cannot tamper date/price/vat/months', () => {
+  const qr = { ...base, verifiedStore: false, verificationStatus: 'warning' as const, zatcaLocked: true, purchase: '2026-11-28', price: '80.00', vatAmount: '10.44', months: 12 };
+  assert.equal(isWarrantyLocked(qr), true);
+  const out = applyLockedEdit(qr, { consumerNote: 'ملاحظة' });
+  assert.equal(out.purchase, '2026-11-28');
+  assert.equal(out.price, '80.00');
+  assert.equal(out.vatAmount, '10.44');
+  assert.equal(out.months, 12);
+  assert.equal(out.store, qr.store);
+});

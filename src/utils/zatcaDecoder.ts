@@ -66,6 +66,10 @@ export interface ExtractedWarrantyDraft {
   verificationStatus?: InvoiceVerificationStatus;
   verificationIssues?: string[];
   zatcaData?: ZatcaInvoiceData;
+  /** Fields extracted from QR/OCR/barcodes: locked in preview, never user-editable. */
+  extractedFields?: string[];
+  /** Warranty months came from printed invoice text (OCR), not the user. */
+  monthsFromInvoice?: boolean;
 }
 
 function base64ToBytes(base64: string): Uint8Array {

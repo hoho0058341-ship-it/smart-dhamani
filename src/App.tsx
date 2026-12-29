@@ -1774,6 +1774,7 @@ export default function App() {
       receiptMeta,
       returnReminderEnabled: payload.returnReminderEnabled,
       verifiedStore: draft.verifiedStore,
+      zatcaLocked: draft.source === 'zatca_qr' ? true : undefined,
       createdAt: getTodayISODate(),
     };
 

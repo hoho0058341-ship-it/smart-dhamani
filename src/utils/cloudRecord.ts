@@ -37,7 +37,7 @@ const STRING_CAPS: Record<string, number> = {
 
 const BOOL_FIELDS = new Set([
   'returnReminderEnabled', 'verifiedStore', 'issuedByMerchant',
-  'transferred', 'transferredOut', 'claimed', 'notificationsEnabled', 'zatcaSignaturePresent',
+  'transferred', 'transferredOut', 'claimed', 'zatcaLocked', 'notificationsEnabled', 'zatcaSignaturePresent',
 ]);
 
 const DATE_FIELDS = new Set([
@@ -212,7 +212,7 @@ function shapeUnknown(value: unknown, depth = 0): unknown {
 export const LOCKED_CORE_FIELDS = [
   'product','brand','store','branch','invoice','vatNumber','vatAmount',
   'invoiceTime','serialNumber','purchase','months','price','category',
-  'imageUrl','verifiedStore','verificationStatus','transferred',
+  'imageUrl','verifiedStore','verificationStatus','transferred','zatcaLocked','warrantyDays',
 ] as const;
 
 const RULE_STRING_CAPS: Record<string, number> = {
@@ -270,7 +270,7 @@ export function diagnoseCloudRefusal(
   }
   // Locked core: cloud value exists and shaped local value differs.
   if (cloud && collection === 'warranties' &&
-      (cloud.verifiedStore === true || cloud.transferred === true ||
+      (cloud.verifiedStore === true || cloud.transferred === true || cloud.zatcaLocked === true || cloud.issuedByMerchant === true || cloud.transferredOut === true ||
        cloud.verificationStatus === 'verified')) {
     for (const k of LOCKED_CORE_FIELDS) {
       if (k in shaped && cloud[k] !== undefined && cloud[k] !== null &&

@@ -75,6 +75,7 @@ service cloud.firestore {
         && optDateLike('invoiceTime')
         && optBool('returnReminderEnabled')
         && optBool('verifiedStore')
+        && optBool('zatcaLocked')
         && optBool('issuedByMerchant')
         && optBool('transferred')
         && optBool('transferredOut')
@@ -165,6 +166,7 @@ service cloud.firestore {
     // نفسها، ولا يتغير إلا الملاحظات وسجل الصيانة وسجل التدقيق.
     function warrantyLocked() {
       return resource.data.get('verifiedStore', false) == true
+        || resource.data.get('zatcaLocked', false) == true
         || resource.data.get('transferred', false) == true
         || resource.data.get('transferredOut', false) == true
         || resource.data.get('issuedByMerchant', false) == true
@@ -202,7 +204,9 @@ service cloud.firestore {
         && coreUnchanged('receiptPath')
         && coreUnchanged('consumerPhone')
         && coreUnchanged('merchantCR')
-        && coreUnchanged('issuedByMerchant');
+        && coreUnchanged('issuedByMerchant')
+        && coreUnchanged('zatcaLocked')
+        && coreUnchanged('warrantyDays');
     }
     match /users/{uid}/warranties/{warrantyId} {
       // Individual warranties: only the owner (path uid, and ownerId

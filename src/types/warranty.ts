@@ -233,6 +233,8 @@ export interface Warranty {
   returnReminderEnabled?: boolean;
   /** True when extracted via ZATCA/scanner verified flow */
   verifiedStore?: boolean;
+  /** ZATCA QR invoice: core invoice data locked against tampering. */
+  zatcaLocked?: boolean;
   /** Optional consumer mobile number linked by merchant portal */
   consumerPhone?: string;
   /** Optional merchant Commercial Registration number */
