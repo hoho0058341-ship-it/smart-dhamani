@@ -23,6 +23,7 @@ import {
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   RecaptchaVerifier,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPhoneNumber,
   getRedirectResult,
@@ -35,6 +36,7 @@ import {
 import { auth } from '../firebase';
 import { saveUserProfile } from '../services/cloudSync';
 import { isSmsRegionNotAllowed, normalizeSaudiPhone } from '../utils/phoneAuth';
+import { normalizeEmail } from '../utils/emailAuth';
 import { getSiteBaseUrl } from '../utils/siteUrl';
 import { GOOGLE_REDIRECT_FLAG, shouldFallbackToRedirect } from '../utils/googleAuth';
 
@@ -171,8 +173,8 @@ export function AuthPortalScreen({
     ) {
       if (mode === 'login') setErrorAction('register');
       return isEn
-        ? 'This account has not been created yet, or the password is incorrect. Create an account first from the Create account tab, choosing a password for this app.'
-        : 'هذا الحساب غير منشأ بعد أو كلمة المرور غير صحيحة. أنشئ حساباً أولاً من تبويب «إنشاء حساب» واختر كلمة مرور خاصة بالتطبيق، وليست كلمة مرور Gmail بالضرورة.';
+        ? 'Wrong password, or your account was created with Google and has no password yet. Tap Create / forgot password below to get a link to set one, then sign in here.'
+        : 'كلمة المرور غير صحيحة، أو حسابك أُنشئ بحساب Google فلا كلمة مرور له بعد. اضغط «إنشاء / نسيت كلمة المرور» بالأسفل ليصلك رابط تعيين كلمة مرور، ثم ادخل بها هنا.';
     }
     if (code.includes('weak-password')) {
       return isEn
@@ -398,6 +400,30 @@ export function AuthPortalScreen({
     }
   };
 
+
+  const handlePasswordReset = async () => {
+    setError('');
+    setErrorAction(null);
+    const email = normalizeEmail(role === 'consumer' ? consumerIdentifier : merchantIdentifier);
+    if (!email.includes('@')) {
+      setError(isEn ? 'Enter your email above first.' : 'أدخل بريدك الإلكتروني بالأعلى أولاً.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setError(
+        isEn
+          ? 'We sent a link to your email to create/reset your app password. Open it, set a password, then sign in here with it. This also works if your account was created with Google.'
+          : 'أرسلنا رابطاً إلى بريدك لإنشاء أو تغيير كلمة مرور التطبيق. افتحه وعيّن كلمة مرور، ثم ادخل بها هنا. هذا يعمل حتى لو أُنشئ حسابك بحساب Google.'
+      );
+    } catch (err) {
+      setError(authErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError('');
@@ -405,7 +431,7 @@ export function AuthPortalScreen({
     setSubmitting(true);
     try {
       if (mode === 'register') {
-        const email = (role === 'consumer' ? consumerEmail : merchantEmail).trim();
+        const email = normalizeEmail(role === 'consumer' ? consumerEmail : merchantEmail);
         if (!email.includes('@')) {
           setError(isEn ? 'Enter a valid email.' : 'أدخل بريداً إلكترونياً صحيحاً.');
           return;
@@ -432,7 +458,7 @@ export function AuthPortalScreen({
         await finishAuth(result.user, { email });
         return;
       }
-      const identifier = (role === 'consumer' ? consumerIdentifier : merchantIdentifier).trim();
+      const identifier = normalizeEmail(role === 'consumer' ? consumerIdentifier : merchantIdentifier);
       if (!identifier.includes('@')) {
         setError(
           isEn
@@ -684,7 +710,7 @@ export function AuthPortalScreen({
                       type="text"
                       dir="ltr"
                       value={consumerIdentifier}
-                      onChange={(e) => setConsumerIdentifier(e.target.value)}
+                      onChange={(e) => { setConsumerIdentifier(e.target.value); setError(''); setErrorAction(null); }}
                       placeholder="name@email.com"
                       className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 ${inputAlign} font-mono text-[14px] text-[#0f2e20] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                     />
@@ -929,7 +955,7 @@ export function AuthPortalScreen({
                     type={showPassword ? 'text' : 'password'}
                     dir="ltr"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => { setPassword(e.target.value); setError(''); setErrorAction(null); }}
                     placeholder="••••••"
                     className={`min-h-[46px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] ps-3.5 pe-11 ${inputAlign} font-mono text-[14px] outline-none transition focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20`}
                   />
@@ -962,6 +988,17 @@ export function AuthPortalScreen({
                   />
                   <span>{t.auth.rememberMe}</span>
                 </label>
+              )}
+
+              {mode === 'login' && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handlePasswordReset()}
+                  className="text-[12.5px] font-bold text-[#198754] underline underline-offset-2 disabled:opacity-60"
+                >
+                  {isEn ? 'Create / forgot password' : 'إنشاء / نسيت كلمة المرور'}
+                </button>
               )}
 
               <button
