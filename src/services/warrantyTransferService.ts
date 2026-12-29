@@ -606,6 +606,28 @@ export function isWarrantyPendingAcceptance(warranty?: Warranty | null): boolean
   );
 }
 
+/**
+ * v83: warranties shown for review/acceptance. These already belong to the
+ * signed-in user's visible list, so never filter by session phone here —
+ * a format mismatch made the review modal open empty. Phone matching is
+ * enforced inside the modal before acceptance.
+ */
+export function selectIncomingPendingWarranties<T extends Warranty>(
+  warranties: T[],
+  initialId?: string | null
+): T[] {
+  const pending = (Array.isArray(warranties) ? warranties : []).filter((w) =>
+    isWarrantyPendingAcceptance(w)
+  );
+  if (initialId && !pending.some((w) => w.id === initialId)) {
+    const clicked = (warranties || []).filter(
+      (w) => w && w.id === initialId && w.consumerAcceptanceStatus === 'pending_acceptance'
+    );
+    return [...clicked, ...pending];
+  }
+  return pending;
+}
+
 export function isWarrantyRejectedByConsumer(warranty?: Warranty | null): boolean {
   if (!warranty || typeof warranty !== 'object') return false;
   return warranty.consumerAcceptanceStatus === 'rejected';

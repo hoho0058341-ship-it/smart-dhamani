@@ -4,8 +4,9 @@ import {
   decodeConsumerQRPayload,
   encodeConsumerQRPayload,
   issueAndSendWarranty,
+  selectIncomingPendingWarranties,
 } from './warrantyTransferService';
-import type { MerchantSettings, PortalSession } from '../types/warranty';
+import type { MerchantSettings, PortalSession, Warranty } from '../types/warranty';
 
 test('personal QR round-trips phone and account id for the cashier', () => {
   const payload = encodeConsumerQRPayload({
@@ -91,4 +92,19 @@ test('merchant issuance with every optional field empty succeeds with defaults',
   });
   assert.equal(second.ok, true);
   assert.notEqual(second.warranty?.id, result.warranty?.id);
+});
+
+test('v83 review list is not filtered by phone format and always contains the clicked card', () => {
+  const base = {
+    product: 'جوال', brand: 'ابل', store: 'منشأتي', invoice: 'INV-1',
+    purchase: '2025-12-29', months: 24, price: '5950', category: 'إلكترونيات',
+    notes: '', createdAt: '2025-12-29', issuedByMerchant: true,
+    consumerAcceptanceStatus: 'pending_acceptance', consumerPhone: '+966512345678',
+  } as unknown as Warranty;
+  const a = { ...base, id: 'w-a' } as Warranty;
+  const b = { ...base, id: 'w-b', consumerPhone: '0512345678' } as Warranty;
+  const accepted = { ...base, id: 'w-c', consumerAcceptanceStatus: 'accepted' } as Warranty;
+  assert.deepEqual(selectIncomingPendingWarranties([a, b, accepted]).map((w) => w.id), ['w-a', 'w-b']);
+  assert.deepEqual(selectIncomingPendingWarranties([a, accepted], 'w-c').map((w) => w.id), ['w-a']);
+  assert.deepEqual(selectIncomingPendingWarranties([], 'missing'), []);
 });

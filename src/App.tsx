@@ -153,6 +153,7 @@ import {
   acceptIncomingWarranty,
   claimIssuedWarrantyByQROrCode,
   isWarrantyPendingAcceptance,
+  selectIncomingPendingWarranties,
   normalizePhoneNumber,
   rejectIncomingWarranty,
   syncPendingWarrantiesForConsumer,
@@ -1193,16 +1194,15 @@ export default function App() {
     [visibleWarranties]
   );
 
-  const incomingPendingWarranties = useMemo(() => {
-    const consumerPhoneNorm = normalizePhoneNumber(portalSession?.phone);
-    return visibleWarranties.filter((w) => {
-      if (!isWarrantyPendingAcceptance(w)) return false;
-      if (consumerPhoneNorm && w.consumerPhone) {
-        return normalizePhoneNumber(w.consumerPhone) === consumerPhoneNorm;
-      }
-      return true;
-    });
-  }, [visibleWarranties, portalSession?.phone]);
+  // v83: do not filter the review list by session phone. These warranties are
+  // already in the signed-in user's own visible list (the card button shows
+  // for them), so filtering here made the review modal open empty/silent when
+  // phone formats differed. The phone-match gate inside the modal still
+  // protects acceptance itself.
+  const incomingPendingWarranties = useMemo(
+    () => selectIncomingPendingWarranties(visibleWarranties),
+    [visibleWarranties]
+  );
 
   const recentItems = useMemo(
     () =>
@@ -3357,7 +3357,11 @@ export default function App() {
       {incomingModalState.open && (
       <IncomingWarrantyModal
         open={incomingModalState.open}
-        warranties={issuedLink ? [issuedLink.warranty] : incomingPendingWarranties}
+        warranties={
+          issuedLink
+            ? [issuedLink.warranty]
+            : selectIncomingPendingWarranties(visibleWarranties, incomingModalState.initialId)
+        }
         initialWarrantyId={incomingModalState.initialId}
         warningThresholdDays={threshold}
         canReturnToMerchant={Boolean(lastMerchantSession)}

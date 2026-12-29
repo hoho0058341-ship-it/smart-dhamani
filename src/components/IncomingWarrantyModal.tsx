@@ -109,7 +109,19 @@ export function IncomingWarrantyModal({
   }, [open, onClose]);
 
   const safeWarranties = Array.isArray(warranties) ? warranties.filter(Boolean) : [];
-  if (!open || safeWarranties.length === 0) return null;
+  if (!open) return null;
+  if (safeWarranties.length === 0) {
+    return (
+      <div dir={dir} role="dialog" aria-modal="true" className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#09291a]/60 p-4">
+        <div className="w-full max-w-[420px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-2xl">
+          <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-[#e8f5ee]"><ShieldCheck className="h-7 w-7 text-[#198754]" /></span>
+          <h2 className="mt-3 text-[16px] font-extrabold text-[#0f5132]">{isEn ? 'No warranty awaiting review' : 'لا يوجد ضمان بانتظار المراجعة'}</h2>
+          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">{isEn ? 'This warranty may already have been accepted or rejected. Refresh and try again.' : 'ربما قُبل هذا الضمان أو رُفض من قبل. حدّث الصفحة وحاول مجدداً.'}</p>
+          <button type="button" onClick={onClose} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
+        </div>
+      </div>
+    );
+  }
 
   const safeIndex = Math.min(Math.max(0, activeIndex), safeWarranties.length - 1);
   const warranty = safeWarranties[safeIndex];
