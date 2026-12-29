@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   group: build-apk
@@ -148,13 +149,6 @@ jobs:
           "${BUILD_TOOLS}/apksigner" verify smart-dhamani.apk
           ls -lh smart-dhamani.apk
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: smart-dhamani-apk
-          path: smart-dhamani.apk
-          if-no-files-found: error
-          retention-days: 30
 
       - name: Publish APK to stable download link (GitHub Release)
         env:
@@ -167,3 +161,12 @@ jobs:
           fi
           gh release upload android-latest smart-dhamani.apk --clobber
           echo "Download: https://github.com/${GITHUB_REPOSITORY}/releases/download/android-latest/smart-dhamani.apk"
+
+      - name: Delete old smart-dhamani-apk artifacts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[] | select(.name == "smart-dhamani-apk") | .id' | while read -r artifact_id; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${artifact_id}"
+          done
+
