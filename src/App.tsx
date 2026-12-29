@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getSiteBaseUrl } from './utils/siteUrl';
+import { validateAcceptPhone, PHONE_MISMATCH_AR, PHONE_MISMATCH_EN } from './utils/acceptPhone';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import type {
   Claim,
@@ -2402,11 +2403,20 @@ export default function App() {
   }, [pendingIssuedClaim, portalSession?.accountId, handleClaimIssuedWarranty]);
 
   const handleAcceptIncomingWarranty = useCallback(
-    async (warranty: Warranty) => {
+    async (warranty: Warranty, enteredPhone?: string) => {
+      const phoneCheck = validateAcceptPhone({
+        entered: enteredPhone,
+        consumerPhone: warranty.consumerPhone,
+        accountPhone: portalSession?.phone || profile.phone,
+      });
+      if (!phoneCheck.ok) {
+        showToast(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR, 'error');
+        return;
+      }
       if (issuedLink && warranty.id === issuedLink.warranty.id) {
         const label = profile.name || (isEn ? 'Consumer' : 'المستهلك');
         try {
-          const record = await claimSharedTransfer(issuedLink.code, label, 'accepted');
+          const record = await claimSharedTransfer(issuedLink.code, label, 'accepted', undefined, phoneCheck.entered);
           const nowIso = new Date().toISOString();
           const copy = buildAcceptedIssuedWarranty(
             record,
@@ -2426,7 +2436,9 @@ export default function App() {
         } catch (error) {
           const errCode = (error as { code?: string })?.code ?? '';
           showToast(
-            errCode === 'transfer/expired'
+            errCode === 'transfer/phone-mismatch'
+              ? isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR
+              : errCode === 'transfer/expired'
               ? isEn
                 ? 'This invoice link has expired (valid 24 hours). Ask the store for a new link.'
                 : 'انتهت صلاحية رابط الفاتورة (صالح 24 ساعة). اطلب من المتجر رابطاً جديداً.'
@@ -2445,8 +2457,14 @@ export default function App() {
       // Banner acceptance must also write the decision to the shared
       // issued-link doc, otherwise the merchant record stays pending.
       if (warranty.claimCode) {
-        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'accepted'); }
-        catch (e) { if ((e as {code?:string})?.code !== 'transfer/claimed' && (e as {code?:string})?.code !== 'transfer/own-code') { /* local decision stands; merchant refresh retries via link */ } }
+        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'accepted', undefined, phoneCheck.entered); }
+        catch (e) {
+          if ((e as {code?:string})?.code === 'transfer/phone-mismatch') {
+            showToast(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR, 'error');
+            return;
+          }
+          if ((e as {code?:string})?.code !== 'transfer/claimed' && (e as {code?:string})?.code !== 'transfer/own-code') { /* local decision stands; merchant refresh retries via link */ }
+        }
       }
       const accepted = acceptIncomingWarranty(warranty);
       setWarranties((prev) => prev.map((w) => (w.id === accepted.id ? accepted : w)));
@@ -3127,6 +3145,7 @@ export default function App() {
         initialWarrantyId={incomingModalState.initialId}
         warningThresholdDays={threshold}
         canReturnToMerchant={Boolean(lastMerchantSession)}
+        accountPhone={portalSession?.phone || profile.phone}
         onAccept={handleAcceptIncomingWarranty}
         onReject={handleRejectIncomingWarranty}
         onReturnToMerchant={handleReturnToMerchant}

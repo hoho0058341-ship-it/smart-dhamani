@@ -20,6 +20,7 @@ import {
   type SharedTransferRecord,
 } from '../utils/transferClaim';
 import type { Claim, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
+import { normalizePhone } from '../utils/acceptPhone';
 
 function cleanRecord<T extends Record<string, unknown>>(
   record: T,
@@ -354,7 +355,8 @@ export async function claimSharedTransfer(
   code: string,
   ownerLabel: string,
   decision: 'accepted' | 'rejected' = 'accepted',
-  rejectionReason?: string
+  rejectionReason?: string,
+  enteredPhone?: string
 ): Promise<SharedTransferRecord> {
   const uid = auth.currentUser?.uid;
   if (!uid) {
@@ -381,6 +383,18 @@ export async function claimSharedTransfer(
       const err = new Error(status) as Error & { code: string };
       err.code = `transfer/${status}`;
       throw err;
+    }
+    // Re-verify inside the transaction: a warranty issued to a specific
+    // mobile may only be accepted with that exact number (normalized).
+    if (decision === 'accepted') {
+      const consumerPhone = normalizePhone(
+        (record.warrantySnapshot as Warranty | undefined)?.consumerPhone
+      );
+      if (consumerPhone && normalizePhone(enteredPhone) !== consumerPhone) {
+        const err = new Error('phone-mismatch') as Error & { code: string };
+        err.code = 'transfer/phone-mismatch';
+        throw err;
+      }
     }
     tx.update(ref, {
       claimed: true,

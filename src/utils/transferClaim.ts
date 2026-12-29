@@ -1,4 +1,5 @@
 import type { PendingTransferRecord, Warranty } from '../types/warranty';
+import { normalizePhone } from './acceptPhone';
 
 /** Millis from an ISO string or a Firestore Timestamp-like value. */
 export function toMillis(value: unknown): number | null {
@@ -100,7 +101,14 @@ export function buildSharedTransferDoc(
   delete snapshot.receipt;
   // Anyone who knows the code can read this doc: never carry phone
   // numbers or pending-code fields the recipient does not need.
-  delete snapshot.consumerPhone;
+  // Store-issued warranties keep the recipient number inside the
+  // snapshot so acceptance can be strictly matched to it (the code
+  // itself is the secret); peer transfers still strip phone numbers.
+  if (snapshot.issuedByMerchant === true && typeof snapshot.consumerPhone === 'string') {
+    snapshot.consumerPhone = normalizePhone(snapshot.consumerPhone) || snapshot.consumerPhone;
+  } else {
+    delete snapshot.consumerPhone;
+  }
   delete snapshot.transferredToPhone;
   delete snapshot.transferredToName;
   delete snapshot.pendingTransferCode;

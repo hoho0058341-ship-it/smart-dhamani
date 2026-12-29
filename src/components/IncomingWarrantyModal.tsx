@@ -21,7 +21,7 @@ import {
 import type { Warranty } from '../types/warranty';
 import { getWarrantyStatus } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
-import { normalizeSaudiPhone } from '../utils/phoneAuth';
+import { normalizePhone, validateAcceptPhone, PHONE_MISMATCH_AR, PHONE_MISMATCH_EN } from '../utils/acceptPhone';
 
 interface IncomingWarrantyModalProps {
   open: boolean;
@@ -29,7 +29,8 @@ interface IncomingWarrantyModalProps {
   initialWarrantyId?: string | null;
   warningThresholdDays?: number;
   canReturnToMerchant?: boolean;
-  onAccept: (warranty: Warranty) => void;
+  accountPhone?: string;
+  onAccept: (warranty: Warranty, enteredPhone: string) => void;
   onReject: (warranty: Warranty, reason: string) => void;
   onReturnToMerchant?: () => void;
   onClose: () => void;
@@ -64,6 +65,7 @@ export function IncomingWarrantyModal({
   initialWarrantyId,
   warningThresholdDays = 30,
   canReturnToMerchant = false,
+  accountPhone,
   onAccept,
   onReject,
   onReturnToMerchant,
@@ -132,12 +134,11 @@ export function IncomingWarrantyModal({
     setCustomReason('');
   };
 
-  const expectedPhone = normalizeSaudiPhone(warranty.consumerPhone || '');
+  const phoneCheck = validateAcceptPhone({ entered: phoneInput, consumerPhone: warranty.consumerPhone, accountPhone });
   const phoneGateOpen = phoneConfirmedFor !== warranty.id;
   const confirmPhone = () => {
-    const entered = normalizeSaudiPhone(phoneInput);
-    if (!entered) { setPhoneError(isEn ? 'Enter a valid mobile (05xxxxxxxx)' : 'أدخل رقم جوال صحيح (05xxxxxxxx)'); return; }
-    if (expectedPhone && entered !== expectedPhone) { setPhoneError(isEn ? 'This number does not match the number the warranty was sent to.' : 'هذا الرقم لا يطابق الرقم المرسل إليه الضمان.'); return; }
+    if (!normalizePhone(phoneInput)) { setPhoneError(isEn ? 'Enter a valid mobile (05xxxxxxxx)' : 'أدخل رقم جوال صحيح (05xxxxxxxx)'); return; }
+    if (!phoneCheck.ok) { setPhoneError(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR); return; }
     setPhoneError(''); setPhoneConfirmedFor(warranty.id);
   };
   if (phoneGateOpen) {
@@ -148,8 +149,8 @@ export function IncomingWarrantyModal({
           <h2 className="mt-3 text-[16px] font-extrabold text-[#0f5132]">{isEn ? 'Confirm your mobile first' : 'أكّد رقم جوالك أولاً'}</h2>
           <p className="mt-1 text-[12.5px] leading-relaxed text-[#5d786a]">{isEn ? 'Invoice details stay hidden until your mobile matches the number this warranty was sent to.' : 'تفاصيل الفاتورة تبقى مخفية حتى يطابق جوالك الرقم المرسل إليه الضمان.'}</p>
           <input value={phoneInput} onChange={(e) => setPhoneInput(e.target.value)} inputMode="tel" dir="ltr" placeholder="05xxxxxxxx" className="mt-4 min-h-[48px] w-full rounded-xl border border-[#cce2d5] px-3 text-center text-[15px] font-bold text-[#0f2e20]" />
-          {phoneError && <p className="mt-2 text-[12px] font-bold text-[#b42318]">{phoneError}</p>}
-          <button type="button" onClick={confirmPhone} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white">{isEn ? 'Confirm and view warranty' : 'تأكيد وعرض الضمان'}</button>
+          {(phoneError || (normalizePhone(phoneInput) && !phoneCheck.ok)) && <p className="mt-2 text-[12px] font-bold text-[#b42318]">{phoneError || (isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR)}</p>}
+          <button type="button" onClick={confirmPhone} disabled={!phoneCheck.ok} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#198754] text-[14px] font-extrabold text-white disabled:opacity-40">{isEn ? 'Confirm and view warranty' : 'تأكيد وعرض الضمان'}</button>
           <button type="button" onClick={onClose} className="mt-2 min-h-[42px] w-full rounded-xl border border-[#dcebe2] text-[12.5px] font-bold text-[#3f5c4d]">{isEn ? 'Close' : 'إغلاق'}</button>
         </div>
       </div>
@@ -456,8 +457,9 @@ export function IncomingWarrantyModal({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => onAccept(warranty)}
-                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#146c43]"
+                onClick={() => { if (phoneCheck.ok) onAccept(warranty, phoneCheck.entered); }}
+                disabled={!phoneCheck.ok}
+                className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#146c43] disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4.5 w-4.5" />
                 <span>{isEn ? 'Accept Warranty' : 'قبول الضمان'}</span>
