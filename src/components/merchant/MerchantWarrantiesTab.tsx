@@ -99,7 +99,8 @@ export function MerchantWarrantiesTab({
     `${settings.invoicePrefix || 'INV-2026-'}${String(101 + warranties.length).padStart(3, '0')}`;
 
   // Delivery method tabs: manual phone vs Scan Customer QR
-  const [deliveryMode, setDeliveryMode] = useState<'phone' | 'qr'>('phone');
+  const [issueStep, setIssueStep] = useState<1 | 2>(1);
+  const [deliveryMode, setDeliveryMode] = useState<'phone' | 'qr'>('qr');
   const [customerScannerOpen, setCustomerScannerOpen] = useState(false);
   const [scannedCustomer, setScannedCustomer] = useState<ConsumerIdentityQRPayload | null>(null);
 
@@ -243,6 +244,7 @@ export function MerchantWarrantiesTab({
     }
 
     onSaveIssuedWarranty(result.warranty);
+    setIssueStep(1);
     setCorrecting(null);
     setBackupModalState({
       open: true,
@@ -418,8 +420,8 @@ export function MerchantWarrantiesTab({
             </h2>
             <p className="text-[12px] text-[#5d786a]">
               {isEn
-                ? 'Send directly to the consumer account by mobile or scan their personal QR.'
-                : 'امسح رمز العميل الشخصي لالتقاط رقمه، ثم أرسل له رابط القبول واتساب أو اعرض QR.'}
+                ? 'Step 1: fill the full invoice. Step 2: send by scanning the customer barcode.'
+                : 'الخطوة 1: عبّئ بيانات الفاتورة كاملة. الخطوة 2: أرسل بتصوير باركود العميل.'}
             </p>
           </div>
         </div>
@@ -438,97 +440,11 @@ export function MerchantWarrantiesTab({
           </div>
         )}
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Quick 2-tab Delivery Method Switcher */}
-          <div className="rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-3">
-            <span className="mb-2 block text-[12px] font-bold text-[#0f5132]">
-              {isEn ? 'Send to Consumer Method' : 'طريقة الإرسال للمستهلك'}
-            </span>
-            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#e8f5ee] p-1">
-              <button
-                type="button"
-                onClick={() => setDeliveryMode('phone')}
-                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
-                  deliveryMode === 'phone'
-                    ? 'bg-white text-[#0f5132] shadow-xs'
-                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
-                }`}
-              >
-                <Phone className="h-3.5 w-3.5 text-[#198754]" />
-                <span>{isEn ? 'Mobile Number' : 'رقم الجوال'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDeliveryMode('qr');
-                  setCustomerScannerOpen(true);
-                }}
-                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
-                  deliveryMode === 'qr'
-                    ? 'bg-[#0f5132] text-white shadow-xs'
-                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
-                }`}
-              >
-                <ScanLine className="h-3.5 w-3.5" />
-                <span>{isEn ? 'Scan Customer QR' : 'مسح QR العميل'}</span>
-              </button>
-            </div>
-
-            {deliveryMode === 'phone' ? (
-              <div className="mt-3">
-                <label
-                  htmlFor="issue-phone"
-                  className="mb-1 block text-[11.5px] font-bold text-[#3f5c4d]"
-                >
-                  {isEn ? 'Consumer Mobile Number (05XXXXXXXX)' : 'رقم جوال المستهلك (05XXXXXXXX)'}
-                </label>
-                <input
-                  id="issue-phone"
-                  type="tel"
-                  dir="ltr"
-                  value={issuePhone}
-                  onChange={(e) => {
-                    setIssuePhone(e.target.value);
-                    setScannedCustomer(null);
-                  }}
-                  placeholder="05XXXXXXXX"
-                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-white px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:ring-2 focus:ring-[#198754]/20"
-                />
-              </div>
-            ) : (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c2dccd] bg-white p-3">
-                {scannedCustomer ? (
-                  <div className="flex items-center gap-2.5">
-                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e8f5ee] text-[#198754]">
-                      <CheckCircle2 className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-[12.5px] font-extrabold text-[#0f5132]">
-                        {scannedCustomer.name || (isEn ? 'Verified Consumer' : 'عميل موثق')}
-                      </p>
-                      <p className="font-mono text-[12px] text-[#3f5c4d]" dir="ltr">
-                        {scannedCustomer.phone}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-[12px] font-medium text-[#5d786a]">
-                    {isEn
-                      ? 'Tap below to open camera and capture customer ID.'
-                      : 'اضغط لفتح الكاميرا والتقاط معرّف المستهلك تلقائياً.'}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setCustomerScannerOpen(true)}
-                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-bold text-white hover:bg-[#146c43]"
-                >
-                  <QrCode className="h-3.5 w-3.5" />
-                  <span>{scannedCustomer ? (isEn ? 'Rescan' : 'إعادة المسح') : isEn ? 'Scan Now' : 'فتح الكاميرا'}</span>
-                </button>
-              </div>
-            )}
+          <div className="grid grid-cols-2 gap-2" aria-label={isEn ? 'Issuance steps' : 'خطوات الإصدار'}>
+            <div className={`rounded-xl border px-3 py-2.5 text-center text-[12.5px] font-extrabold ${issueStep === 1 ? 'border-[#198754] bg-[#0f5132] text-white' : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f5132]'}`}>1 · {isEn ? 'Fill the full invoice' : 'تعبئة الفاتورة كاملة'}</div>
+            <div className={`rounded-xl border px-3 py-2.5 text-center text-[12.5px] font-extrabold ${issueStep === 2 ? 'border-[#198754] bg-[#0f5132] text-white' : 'border-[#cfe6d8] bg-[#f7fbf8] text-[#5d786a]'}`}>2 · {isEn ? 'Send by scanning customer barcode' : 'إرسال بتصوير باركود العميل'}</div>
           </div>
-
+          {issueStep === 1 ? (<>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label htmlFor="issue-product" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
@@ -737,14 +653,117 @@ export function MerchantWarrantiesTab({
             </div>
           </div>
 
+          <button type="button" disabled={Boolean(duplicateSerialMatch)} onClick={() => { if (!issueProduct.trim() || !issueInvoice.trim()) { setError(isEn ? 'Fill the invoice first: product name and invoice number are required.' : 'عبّئ الفاتورة أولاً: اسم المنتج ورقم الفاتورة مطلوبان.'); return; } setError(''); setIssueStep(2); }} className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-extrabold text-white shadow-sm hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55">
+            <ScanLine className="h-5 w-5" />
+            <span>{isEn ? 'Next: send by scanning the customer barcode' : 'التالي: إرسال بتصوير باركود العميل'}</span>
+          </button>
+          </>) : (<>
+          <div className="rounded-2xl border border-[#cfe6d8] bg-[#f7fbf8] p-3.5 text-[13px] text-[#0f2e20]">
+            <p className="font-extrabold text-[#0f5132]">{isEn ? 'Invoice ready to send' : 'الفاتورة جاهزة للإرسال'}</p>
+            <p className="mt-1">{issueProduct}{issueBrand ? ` · ${issueBrand}` : ''} · {isEn ? 'Invoice' : 'فاتورة'} <span dir="ltr" className="font-mono">{issueInvoice}</span>{issuePrice ? ` · ${issuePrice} ${isEn ? 'SAR' : 'ر.س'}` : ''}</p>
+            <p className="mt-1 text-[12px] text-[#5d786a]">{isEn ? 'Options: scan the customer barcode, or after issuing send the accept link by WhatsApp / SMS to the customer number. The invoice reaches them for review with Accept / Reject as in the app.' : 'الخيارات: تصوير باركود العميل، أو بعد الإصدار إرسال رابط القبول واتساب / رسالة جوال SMS برقم العميل. وتصل الفاتورة للعميل للمراجعة مع قبول / رفض بنفس فكرة التطبيق.'}</p>
+          </div>
+          {/* Quick 2-tab Delivery Method Switcher */}
+          <div className="rounded-2xl border border-[#dcebe2] bg-[#f7fbf8] p-3">
+            <span className="mb-2 block text-[12px] font-bold text-[#0f5132]">
+              {isEn ? 'Send by scanning the customer barcode' : 'إرسال بتصوير باركود العميل'}
+            </span>
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-[#e8f5ee] p-1">
+              <button
+                type="button"
+                onClick={() => setDeliveryMode('phone')}
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
+                  deliveryMode === 'phone'
+                    ? 'bg-white text-[#0f5132] shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                }`}
+              >
+                <Phone className="h-3.5 w-3.5 text-[#198754]" />
+                <span>{isEn ? 'Or enter mobile manually' : 'أو إدخال الرقم يدوياً'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDeliveryMode('qr');
+                  setCustomerScannerOpen(true);
+                }}
+                className={`flex min-h-[40px] items-center justify-center gap-1.5 rounded-lg px-2 text-[12.5px] font-bold transition-all ${
+                  deliveryMode === 'qr'
+                    ? 'bg-[#0f5132] text-white shadow-xs'
+                    : 'text-[#3f5c4d] hover:text-[#0f5132]'
+                }`}
+              >
+                <ScanLine className="h-3.5 w-3.5" />
+                <span>{isEn ? 'Scan customer barcode' : 'تصوير باركود العميل'}</span>
+              </button>
+            </div>
+
+            {deliveryMode === 'phone' ? (
+              <div className="mt-3">
+                <label
+                  htmlFor="issue-phone"
+                  className="mb-1 block text-[11.5px] font-bold text-[#3f5c4d]"
+                >
+                  {isEn ? 'Consumer Mobile Number (05XXXXXXXX)' : 'رقم جوال المستهلك (05XXXXXXXX)'}
+                </label>
+                <input
+                  id="issue-phone"
+                  type="tel"
+                  dir="ltr"
+                  value={issuePhone}
+                  onChange={(e) => {
+                    setIssuePhone(e.target.value);
+                    setScannedCustomer(null);
+                  }}
+                  placeholder="05XXXXXXXX"
+                  className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-white px-3.5 text-start font-mono text-[14px] outline-none focus:border-[#198754] focus:ring-2 focus:ring-[#198754]/20"
+                />
+              </div>
+            ) : (
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#c2dccd] bg-white p-3">
+                {scannedCustomer ? (
+                  <div className="flex items-center gap-2.5">
+                    <span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e8f5ee] text-[#198754]">
+                      <CheckCircle2 className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <p className="text-[12.5px] font-extrabold text-[#0f5132]">
+                        {scannedCustomer.name || (isEn ? 'Verified Consumer' : 'عميل موثق')}
+                      </p>
+                      <p className="font-mono text-[12px] text-[#3f5c4d]" dir="ltr">
+                        {scannedCustomer.phone}
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[12px] font-medium text-[#5d786a]">
+                    {isEn
+                      ? 'Tap below to open camera and capture customer ID.'
+                      : 'اضغط لفتح الكاميرا والتقاط معرّف المستهلك تلقائياً.'}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setCustomerScannerOpen(true)}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[#198754] px-3 text-[12px] font-bold text-white hover:bg-[#146c43]"
+                >
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>{scannedCustomer ? (isEn ? 'Rescan' : 'إعادة المسح') : isEn ? 'Scan Now' : 'فتح الكاميرا'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button type="button" onClick={() => setIssueStep(1)} className="flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#b7dcc6] bg-white px-4 text-[13.5px] font-bold text-[#0f5132] hover:bg-[#e8f5ee]">{isEn ? 'Back to edit the invoice' : 'رجوع لتعديل الفاتورة'}</button>
           <button
             type="submit"
             disabled={Boolean(duplicateSerialMatch)}
             className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#198754] px-4 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#146c43] disabled:cursor-not-allowed disabled:opacity-55"
           >
             <PlusCircle className="h-5 w-5" />
-            <span>{correcting ? (isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال') : (isEn ? 'Issue & Send to Consumer' : 'إصدار وإرسال للمستهلك')}</span>
+            <span>{correcting ? (isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال') : (isEn ? 'Send the invoice to the customer' : 'إرسال الفاتورة للعميل')}</span>
           </button>
+          </>)}
         </form>
       </section>
 
@@ -952,7 +971,7 @@ export function MerchantWarrantiesTab({
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
                     {w.consumerAcceptanceStatus === 'rejected' && (
-                      <button type="button" onClick={() => { setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit('months'); setDurationValue(String(w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
+                      <button type="button" onClick={() => { setIssueStep(1); setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit('months'); setDurationValue(String(w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
                         {isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال'}
                       </button>
                     )}
