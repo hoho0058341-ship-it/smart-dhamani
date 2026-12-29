@@ -291,8 +291,47 @@ export function formatRemainingText(status: WarrantyStatusInfo): string {
   return `متبقي ${status.remainDays} يوماً`;
 }
 
-export function formatArabicDate(dateInput: Date | string): string {
-  const date = typeof dateInput === 'string' ? parseISODateUTC(dateInput) : dateInput;
+/**
+ * Coerce any stored date value (ISO string, Date, epoch ms, or a
+ * Firestore Timestamp-like {seconds}/{toDate()}) to a valid Date, or
+ * null when missing/invalid. Legacy cloud/local records may lack a
+ * date field entirely; formatting must never crash the page
+ * (Hassan, 2026-12-29: undefined.toLocaleDateString).
+ */
+export function coerceStoredDate(dateInput: unknown): Date | null {
+  if (dateInput === null || dateInput === undefined || dateInput === '') return null;
+  if (dateInput instanceof Date) {
+    return Number.isNaN(dateInput.getTime()) ? null : dateInput;
+  }
+  if (typeof dateInput === 'number' && Number.isFinite(dateInput)) {
+    const d = new Date(dateInput);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof dateInput === 'string') {
+    const trimmed = dateInput.trim();
+    if (!trimmed) return null;
+    if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) return parseISODateUTC(trimmed);
+    const d = new Date(trimmed);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof dateInput === 'object') {
+    const v = dateInput as { toDate?: unknown; seconds?: unknown; _seconds?: unknown };
+    if (typeof v.toDate === 'function') {
+      try {
+        const d = (v.toDate as () => Date)();
+        return d instanceof Date && !Number.isNaN(d.getTime()) ? d : null;
+      } catch { return null; }
+    }
+    const seconds = typeof v.seconds === 'number' ? v.seconds
+      : typeof v._seconds === 'number' ? v._seconds : null;
+    if (seconds !== null && Number.isFinite(seconds)) return new Date(seconds * 1000);
+  }
+  return null;
+}
+
+export function formatArabicDate(dateInput: unknown): string {
+  const date = coerceStoredDate(dateInput);
+  if (!date) return '—';
   return date.toLocaleDateString('ar-SA-u-ca-gregory-nu-latn', {
     year: 'numeric',
     month: 'short',

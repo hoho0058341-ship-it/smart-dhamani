@@ -12,11 +12,11 @@ import type {
 } from './types/warranty';
 import { loadLanguagePreference, saveLanguagePreference } from './utils/storage';
 import {
+  coerceStoredDate,
   formatArabicDate,
   formatDurationArabic,
   formatRemainingText,
   formatSAR as formatSARAr,
-  parseISODateUTC,
 } from './utils/warrantyLogic';
 
 export type AppLanguage = 'ar' | 'en';
@@ -791,7 +791,7 @@ interface LanguageContextValue {
   setLang: (lang: AppLanguage) => void;
   toggleLang: () => void;
   t: TranslationBundle;
-  formatDate: (dateInput: Date | string) => string;
+  formatDate: (dateInput: unknown) => string;
   formatSAR: (amount: number | string) => string;
   formatDuration: (months: number) => string;
   formatRemaining: (status: WarrantyStatusInfo) => string;
@@ -839,7 +839,8 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       t,
       formatDate: (dateInput) => {
         if (isRTL) return formatArabicDate(dateInput);
-        const date = typeof dateInput === 'string' ? parseISODateUTC(dateInput) : dateInput;
+        const date = coerceStoredDate(dateInput);
+        if (!date) return '—';
         return date.toLocaleDateString('en-US', {
           year: 'numeric',
           month: 'short',

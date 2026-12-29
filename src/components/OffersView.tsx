@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import type { MerchantOffer, OfferRedemption, OfferTypeKey } from '../types/warranty';
-import { getTodayISODate } from '../utils/warrantyLogic';
+import { coerceStoredDate, getTodayISODate } from '../utils/warrantyLogic';
 import { buildOfferRedemptionPayload, isOfferVisibleTo } from '../utils/offers';
 import { fetchOfferRedemption } from '../services/cloudSync';
 import { useLanguage } from '../i18n';
@@ -97,12 +97,15 @@ export function OffersView({
     };
   }, [redeemOffer, consumerId, redemptions, onRedemptionFound, onNotify, isEn]);
 
-  const formatRedeemedAt = (iso: string) =>
-    new Intl.DateTimeFormat(isEn ? 'en-GB' : 'ar-SA-u-nu-latn', {
+  const formatRedeemedAt = (iso: unknown) => {
+    const date = coerceStoredDate(iso);
+    if (!date) return '—';
+    return new Intl.DateTimeFormat(isEn ? 'en-GB' : 'ar-SA-u-nu-latn', {
       timeZone: 'Asia/Riyadh',
       dateStyle: 'medium',
       timeStyle: 'short',
-    }).format(new Date(iso));
+    }).format(date);
+  };
 
   const visibleOffers = useMemo(() => {
     const q = query.trim().toLowerCase();
