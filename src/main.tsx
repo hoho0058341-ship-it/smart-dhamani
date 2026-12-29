@@ -73,9 +73,30 @@ const isNativeApp = Boolean(
   (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()
 );
 if (import.meta.env.PROD && !isNativeApp && 'serviceWorker' in navigator) {
+  // When a newer worker takes over an already-controlled page, reload once
+  // so the user actually sees the new release instead of the old bundle.
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloadingForUpdate = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloadingForUpdate) return;
+    reloadingForUpdate = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
-      /* Offline support is optional; the site still works without it. */
-    });
+    navigator.serviceWorker
+      // updateViaCache 'none': always check the server for a new sw.js,
+      // never the HTTP cache, so releases are detected immediately.
+      .register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' })
+      .then((registration) => {
+        void registration.update().catch(() => {});
+        const checkForUpdate = () => void registration.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') checkForUpdate();
+        });
+        window.addEventListener('focus', checkForUpdate);
+      })
+      .catch(() => {
+        /* Offline support is optional; the site still works without it. */
+      });
   });
 }
