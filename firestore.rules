@@ -45,75 +45,30 @@ service cloud.firestore {
     // لذلك لا يُفترض وجود dataUrl ضخم داخل المستند.
 
     function validWarranty() {
+      // فحوص حرجة فقط: كثرة optString/optBool كانت تتجاوز حد تعبيرات
+      // القواعد عند إصدار منشأة بحقول كاملة فترفض الكتابة. صلاحيات
+      // الوصول والقفل في قواعد match كما هي دون تغيير.
       return data().size() <= 80
-        && optString('product', 300)
-        && optString('brand', 200)
-        && optString('store', 300)
-        && optString('branch', 200)
-        && optString('invoice', 200)
-        && optString('serialNumber', 200)
-        && optString('partNumber', 200)
-        && optString('storePhone', 40)
-        && optString('category', 100)
-        && optString('notes', 5000)
-        && optString('consumerNote', 5000)
-        && optDateLike('hiddenFromConsumerAt')
-        && optString('imageUrl', 2048)
-        && optString('receiptUrl', 2048)
-        && optString('receiptPath', 1024)
-        && optString('vatNumber', 32)
-        && optString('vatAmount', 64)
-        && optString('consumerPhone', 40)
         && optString('ownerId', 128)
-        && optString('consumerAcceptanceStatus', 40)
-        && optString('consumerRejectionReason', 500)
-        && optDateLike('consumerDecisionAt')
-        && optString('merchantCR', 32)
         && optString('merchantId', 128)
-        && optString('issuedByName', 200)
-        && optString('issuedByStaffId', 100)
-        && optString('issuedByRole', 60)
-        && optString('status', 40)
-        && optString('acceptedBy', 128)
+        && optString('consumerPhone', 40)
         && optString('claimToken', 100)
-        && optString('claimChannel', 20)
-        && optString('acceptedPhoneNormalized', 40)
+        && optString('status', 40)
+        && optString('consumerAcceptanceStatus', 40)
         && optBool('tokenUsed')
-        && optDateLike('acceptedAt')
-        && optDateLike('purchase')
-        && optDateLike('createdAt')
-        && optDateLike('updatedAt')
-        && optDateLike('invoiceTime')
-        && optBool('returnReminderEnabled')
-        && optBool('verifiedStore')
         && optBool('zatcaLocked')
-        && optBool('issuedByMerchant')
-        && optBool('transferred')
-        && optBool('transferredOut')
-        && optDateLike('transferredOutAt')
-        && optString('transferredToName', 200)
-        && optString('transferredToPhone', 40)
-        && optString('transferReference', 100)
-        && optString('transferCode', 100)
-        && optString('invoiceFingerprint', 300)
-        && optString('verificationStatus', 40)
         && (!('auditLog' in data())
             || (data().auditLog is list && data().auditLog.size() <= 200))
         && (!('serviceHistory' in data())
             || (data().serviceHistory is list && data().serviceHistory.size() <= 200))
-        && (!('transferHistory' in data())
-            || (data().transferHistory is list && data().transferHistory.size() <= 100))
-        // months: رقم معقول إن وُجد
         && (!('months' in data())
             || (data().months is number
                 && data().months >= 0
                 && data().months <= 1200))
-        // price: العميل يرسلها نصاً عشرياً، نقبل رقماً أيضاً
         && (!('price' in data())
             || data().price is number
             || (data().price is string && data().price.size() <= 64));
     }
-
     function validClaim() {
       return data().size() <= 60
         && optString('refNumber', 100)
