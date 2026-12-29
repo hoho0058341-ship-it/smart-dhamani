@@ -1,12 +1,6 @@
 import { ExternalLink, PhoneCall } from 'lucide-react';
 import { useLanguage } from '../i18n';
-
-function getBalaghTijariHref(): string {
-  if (typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent)) {
-    return 'https://play.google.com/store/apps/details?id=com.mci.balagh';
-  }
-  return 'https://mc.gov.sa';
-}
+import { currentBalaghTijariHref } from '../utils/balaghTijari';
 
 interface MinistryActionButtonsProps {
   compact?: boolean;
@@ -19,7 +13,8 @@ interface MinistryActionButtonsProps {
 export function MinistryActionButtons({ compact = false }: MinistryActionButtonsProps) {
   const { lang } = useLanguage();
   const isEn = lang === 'en';
-  const balaghHref = getBalaghTijariHref();
+  const balaghHref = currentBalaghTijariHref();
+  const opensInstalledApp = balaghHref.startsWith('intent:');
 
   return (
     <div
@@ -39,8 +34,9 @@ export function MinistryActionButtons({ compact = false }: MinistryActionButtons
 
       <a
         href={balaghHref}
-        target="_blank"
-        rel="noopener noreferrer"
+        {...(opensInstalledApp
+          ? {}
+          : { target: '_blank', rel: 'noopener noreferrer' })}
         className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#198754] bg-[#f4faf6] px-2.5 py-2 text-center font-bold leading-tight text-[#0f5132] transition-colors hover:bg-[#e8f5ee] sm:gap-2 sm:px-4 ${
           compact ? 'min-h-[46px] text-[11.5px] sm:text-[12.5px]' : 'min-h-[48px] text-[12px] sm:text-[13.5px]'
         }`}

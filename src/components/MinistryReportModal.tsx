@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, ExternalLink, PhoneCall, ShieldAlert, X } from 'lucide-react';
 import type { MinistryReportContext, MinistryViolationType } from '../types/warranty';
 import { generateMinistryComplaintText } from '../utils/zatcaDecoder';
+import { currentBalaghTijariHref } from '../utils/balaghTijari';
 import { useLanguage } from '../i18n';
 
 interface MinistryReportModalProps {
@@ -67,8 +68,9 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
 
   if (!isOpen) return null;
 
-  const OFFICIAL_REPORT_URL =
-    'https://mc.gov.sa/ar/eservices/Pages/ServiceDetails.aspx?sID=55';
+  // Opens the installed «بلاغ تجاري» app on Android; if it is not installed,
+  // the official ministry page opens instead (see utils/balaghTijari).
+  const balaghHref = currentBalaghTijariHref();
 
   const handleCopy = async () => {
     try {
@@ -209,12 +211,16 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
               type="button"
               onClick={async () => {
                 await handleCopy();
-                window.open(OFFICIAL_REPORT_URL, '_blank', 'noopener,noreferrer');
+                if (balaghHref.startsWith('intent:')) {
+                  window.location.href = balaghHref;
+                } else {
+                  window.open(balaghHref, '_blank', 'noopener,noreferrer');
+                }
               }}
               className="inline-flex min-h-[44px] items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-[#198754] px-3 py-2.5 text-[13px] font-bold text-white transition hover:bg-[#146c43]"
             >
               <ExternalLink className="h-4 w-4 shrink-0" />
-              <span>{lang === 'ar' ? 'فتح قناة البلاغات الرسمية' : 'Open official reports channel'}</span>
+              <span>{lang === 'ar' ? 'فتح تطبيق بلاغ تجاري' : 'Open Balagh Tijari app'}</span>
             </button>
             <a
               href="tel:1900"
@@ -226,8 +232,8 @@ export const MinistryReportModal: React.FC<MinistryReportModalProps> = ({
           </div>
           <p className="mt-2.5 text-center text-[11.5px] leading-relaxed text-[#5d786a]">
             {lang === 'ar'
-              ? 'يُنسخ نص البلاغ تلقائياً عند فتح القناة الرسمية لوزارة التجارة، والتقديم الفعلي عبر تطبيق «بلاغ تجاري» أو الرقم 1900.'
-              : 'The report text is copied automatically; filing is via the Balagh Tijari app or 1900.'}
+              ? 'يُنسخ نص البلاغ تلقائياً ويُفتح تطبيق «بلاغ تجاري» الرسمي على جوالك، وإن لم يكن مثبّتاً تُفتح صفحة الوزارة الرسمية لتحميله. أو اتصل على 1900.'
+              : 'The report text is copied and the official Balagh Tijari app opens on your phone; if it is not installed, the ministry official page opens to download it. Or call 1900.'}
           </p>
           <button
             type="button"
