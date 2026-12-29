@@ -585,3 +585,37 @@ export function WhatsAppIcon({ className = 'h-11 w-11' }: IconProps) {
     </svg>
   );
 }
+
+/** Charter of merchant & customer rights: royal-green scroll with a gold seal. */
+export function CharterIcon({ className = 'h-11 w-11' }: IconProps) {
+  const id = useIds();
+  return (
+    <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
+      <defs>
+        <linearGradient id={id('scroll')} x1="0" y1="0" x2="0.7" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#d9f2e4" />
+        </linearGradient>
+        <linearGradient id={id('royal')} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#1b6b3e" />
+          <stop offset="1" stopColor="#0f4c2c" />
+        </linearGradient>
+        <radialGradient id={id('gold')} cx="0.35" cy="0.3" r="0.95">
+          <stop offset="0" stopColor="#f0cb6c" />
+          <stop offset="1" stopColor="#d4a63a" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="32" cy="58" rx="17" ry="3.4" fill="#0f4c2c" opacity="0.18" />
+      <path d="M17 7h24a6 6 0 0 1 6 6v38a6 6 0 0 1-6 6H17a6 6 0 0 1-6-6V13a6 6 0 0 1 6-6z" fill={`url(#${id('scroll')})`} stroke="#0f4c2c" strokeWidth="1.9" />
+      <path d="M11 13a6 6 0 0 1 6-6h24a6 6 0 0 1 6 6v6H11z" fill={`url(#${id('royal')})`} stroke="#0f4c2c" strokeWidth="1.6" strokeLinejoin="round" />
+      <rect x="24" y="11.2" width="16" height="3.6" rx="1.8" fill="#d4a63a" />
+      <path d="M18 27h20M18 33.5h20M18 40h12" stroke="#9fd8bb" strokeWidth="3" strokeLinecap="round" />
+      <path d="M18 47c3-3 5 2 8-1" fill="none" stroke="#0f4c2c" strokeWidth="1.9" strokeLinecap="round" />
+      <path d="m43 46-2.6 9.4 5.6-3 5.6 3L49 46z" fill={`url(#${id('royal')})`} stroke="#0f4c2c" strokeWidth="1.4" strokeLinejoin="round" />
+      <circle cx="46" cy="42" r="8.6" fill={`url(#${id('gold')})`} stroke="#0f4c2c" strokeWidth="1.6" strokeDasharray="3 2.4" />
+      <circle cx="46" cy="42" r="5.7" fill="#0f4c2c" />
+      <path d="m43.2 42 2 2 3.8-4" fill="none" stroke="#f0cb6c" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <ellipse cx="23" cy="23" rx="7" ry="2.8" fill="#fff" opacity="0.55" transform="rotate(-14 23 23)" />
+    </svg>
+  );
+}

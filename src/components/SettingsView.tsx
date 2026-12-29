@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import type { UserProfile } from '../types/warranty';
 import { useLanguage } from '../i18n';
+import { CharterSettingsEntry, RightsCharterView } from './RightsCharterView';
 
 interface SettingsViewProps {
   profile: UserProfile;
@@ -53,6 +54,7 @@ export function SettingsView({
     typeof Notification !== 'undefined' ? Notification.permission : 'unsupported'
   );
   const importRef = useRef<HTMLInputElement>(null);
+  const [charterOpen, setCharterOpen] = useState(false);
 
   useEffect(() => {
     setName(profile.name);
@@ -181,9 +183,16 @@ export function SettingsView({
             ? 'بانتظار الموافقة'
             : 'Pending';
 
+  if (charterOpen) {
+    return <RightsCharterView onBack={() => setCharterOpen(false)} />;
+  }
+
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {syncCard && <div className="lg:col-span-12">{syncCard}</div>}
+      <div className="lg:col-span-12">
+        <CharterSettingsEntry onOpen={() => setCharterOpen(true)} />
+      </div>
       <div className="space-y-5 lg:col-span-7">
         {/* Language Switcher Card */}
         <section className="rounded-2xl border border-[#dcebe2] bg-white p-5 shadow-xs sm:p-6">
