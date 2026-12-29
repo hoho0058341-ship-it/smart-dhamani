@@ -33,6 +33,7 @@ const STRING_CAPS: Record<string, number> = {
   claimedBy: 200, claimedByUid: 200,
   invoiceStatus: 40, pendingTransferCode: 100,
   merchantCity: 100, merchantAddress: 300, merchantVat: 32, merchantAddressLine: 300,
+  merchantId: 128, merchantReply: 2000, merchantStatus: 40,
 };
 
 const BOOL_FIELDS = new Set([
@@ -54,6 +55,7 @@ const LIST_CAPS: Record<string, number> = {
 const ENUM_FIELDS: Record<string, string[]> = {
   type: ['repair', 'replacement', 'refund'],
   status: ['under_review', 'approved', 'rejected', 'completed'],
+  merchantStatus: ['under_review', 'approved', 'repairing', 'rejected', 'closed'],
 };
 
 /** Recursively strip undefined/null so Firestore never sees them nested. */
@@ -212,7 +214,7 @@ function shapeUnknown(value: unknown, depth = 0): unknown {
 export const LOCKED_CORE_FIELDS = [
   'product','brand','store','branch','invoice','vatNumber','vatAmount',
   'invoiceTime','serialNumber','purchase','months','price','category',
-  'imageUrl','verifiedStore','verificationStatus','transferred','zatcaLocked','warrantyDays',
+  'imageUrl','verifiedStore','verificationStatus','transferred','zatcaLocked','warrantyDays','merchantId',
 ] as const;
 
 const RULE_STRING_CAPS: Record<string, number> = {

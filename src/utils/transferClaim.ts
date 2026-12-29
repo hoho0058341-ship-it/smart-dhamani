@@ -109,6 +109,13 @@ export function buildSharedTransferDoc(
   } else {
     delete snapshot.consumerPhone;
   }
+  // Route the consumer's future claims back to the issuing merchant:
+  // the publisher uid is the merchant account for issued warranties.
+  // An existing merchantId is preserved so a consumer peer-transferring
+  // a merchant-issued warranty does not reroute claims to themselves.
+  if (snapshot.issuedByMerchant === true && !snapshot.merchantId) {
+    snapshot.merchantId = uid;
+  }
   delete snapshot.transferredToPhone;
   delete snapshot.transferredToName;
   delete snapshot.pendingTransferCode;
@@ -156,10 +163,19 @@ export function buildAcceptedIssuedWarranty(
   newId: string
 ): Warranty {
   const snapshot = record.warrantySnapshot;
-  const { receipt, ...rest } = snapshot as Warranty & { receipt?: unknown };
+  // ownerId on the merchant's copy names the merchant, not the consumer:
+  // carrying it over would make the consumer's own cloud copy fail the
+  // ownerId == uid rules check. merchantId keeps the claim route instead.
+  const { receipt, ownerId, ...rest } = snapshot as Warranty & {
+    receipt?: unknown;
+    ownerId?: unknown;
+  };
   void receipt;
+  void ownerId;
+  const merchantId = snapshot.merchantId || record.fromUid;
   return {
     ...rest,
+    ...(merchantId ? { merchantId } : {}),
     id: newId,
     consumerPhone: consumerPhone || rest.consumerPhone,
     issuedByMerchant: true,

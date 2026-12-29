@@ -13,6 +13,14 @@ export type ClaimStatusKey = 'under_review' | 'approved' | 'rejected' | 'complet
 
 export type ClaimTypeKey = 'repair' | 'replacement' | 'refund';
 
+/** Merchant-side claim progress on the shared merchantClaims document. */
+export type MerchantClaimStatusKey =
+  | 'under_review'
+  | 'approved'
+  | 'repairing'
+  | 'rejected'
+  | 'closed';
+
 export type NavView =
   | 'dashboard'
   | 'scan'
@@ -239,6 +247,8 @@ export interface Warranty {
   consumerPhone?: string;
   /** Optional merchant Commercial Registration number */
   merchantCR?: string;
+  /** Issuing merchant account uid; routes consumer claims to that merchant. */
+  merchantId?: string;
   merchantCity?: string;
   merchantAddress?: string;
   /** True when issued digitally from the business portal */
@@ -331,6 +341,12 @@ export interface Claim {
   status: ClaimStatusKey;
   issueDescription: string;
   contactPhone: string;
+  /** Issuing merchant account uid copied from the warranty, when known. */
+  merchantId?: string;
+  /** Merchant's reply from the shared merchantClaims document. */
+  merchantReply?: string;
+  /** Merchant-side progress mirrored from the shared document. */
+  merchantStatus?: MerchantClaimStatusKey;
   createdAt: string; // YYYY-MM-DD
   updatedAt: string;
 }

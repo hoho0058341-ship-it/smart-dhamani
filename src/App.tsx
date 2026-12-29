@@ -103,6 +103,9 @@ import {
   fetchMerchantOffers,
   fetchOffersForConsumer,
   fetchMyOfferRedemptions,
+  publishMerchantClaim,
+  subscribeMerchantClaimsForConsumer,
+  deleteMerchantClaim,
 } from './services/cloudSync';
 import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
@@ -745,6 +748,57 @@ export default function App() {
   // reconnect, or for transfer codes. Sync runs only when he presses
   // «مزامنة الآن» or the header «تحديث» button. Unsynced changes are
   // counted in the sync card as a warning instead.
+
+  // Merchant answers to shared claims (merchantClaims): read-only live
+  // mirror of merchantStatus/merchantReply into the local claim by id.
+  // This uploads nothing; creating/deleting a claim publishes explicitly.
+  useEffect(() => {
+    const uid = portalSession?.accountId;
+    if (!uid) return;
+    // accountId may come from local storage before Firebase auth is
+    // restored; (re)subscribe whenever the live auth user matches it.
+    let unsubscribeClaims: (() => void) | undefined;
+    const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      unsubscribeClaims?.();
+      unsubscribeClaims = undefined;
+      if (!user || user.uid !== uid) return;
+      try {
+        unsubscribeClaims = subscribeMerchantClaimsForConsumer(uid, (updates) => {
+          if (updates.length === 0) return;
+          const byId = new Map(updates.map((u) => [u.id, u]));
+          setClaims((prev) => {
+            let changed = false;
+            const next = prev.map((claim) => {
+              const update = byId.get(claim.id);
+              if (!update) return claim;
+              const merchantStatus = update.merchantStatus ?? claim.merchantStatus;
+              const merchantReply =
+                update.merchantReply !== undefined
+                  ? update.merchantReply
+                  : claim.merchantReply;
+              const merchantId = claim.merchantId ?? update.merchantId;
+              if (
+                merchantStatus === claim.merchantStatus &&
+                merchantReply === claim.merchantReply &&
+                merchantId === claim.merchantId
+              ) {
+                return claim;
+              }
+              changed = true;
+              return { ...claim, merchantStatus, merchantReply, merchantId };
+            });
+            return changed ? next : prev;
+          });
+        });
+      } catch {
+        /* no live Firebase session yet: local claims still show */
+      }
+    });
+    return () => {
+      unsubscribeAuth();
+      unsubscribeClaims?.();
+    };
+  }, [portalSession?.accountId]);
 
   useEffect(() => {
     saveMerchantOffers(offers);
@@ -2005,6 +2059,7 @@ export default function App() {
       status: 'under_review',
       issueDescription: payload.issueDescription,
       contactPhone: payload.contactPhone,
+      merchantId: warranty.merchantId,
       createdAt: today,
       updatedAt: today,
     };
@@ -2017,6 +2072,29 @@ export default function App() {
         ? `Claim ${newClaim.refNumber} created successfully`
         : `تم إنشاء المطالبة رقم ${newClaim.refNumber}`
     );
+    // Warranty issued by a merchant: send the claim to that merchant's
+    // account too. Failure keeps the claim on this device only and is
+    // said plainly instead of pretending the merchant received it.
+    if (newClaim.merchantId) {
+      const consumerUid = portalSession?.accountId;
+      if (!consumerUid) {
+        showToast(
+          isEn
+            ? 'Claim saved on this device. Sign in to send it to the merchant.'
+            : 'حُفظت المطالبة على جهازك. سجّل دخولك لإرسالها إلى التاجر.',
+          'error'
+        );
+      } else {
+        void publishMerchantClaim(newClaim, consumerUid).catch(() => {
+          showToast(
+            isEn
+              ? 'Claim saved on this device, but sending it to the merchant failed. Check your connection.'
+              : 'حُفظت المطالبة على جهازك، لكن تعذّر إرسالها إلى التاجر. تأكد من اتصالك وحاول لاحقاً.',
+            'error'
+          );
+        });
+      }
+    }
   };
 
   const handleUpdateClaimStatus = (claimId: string, status: ClaimStatusKey) => {
@@ -2144,9 +2222,22 @@ export default function App() {
       setSelectedWarrantyId(null);
       showToast(isEn ? 'Warranty deleted' : 'تم حذف الضمان');
     } else if (confirmAction.kind === 'delete_claim') {
+      const target = claimsRef.current.find((c) => c.id === confirmAction.id);
       addTombstones([confirmAction.id]);
       setClaims((prev) => prev.filter((c) => c.id !== confirmAction.id));
       showToast(isEn ? 'Claim deleted' : 'تم حذف ملف المطالبة');
+      // Remove the merchant's shared copy too, when one was published.
+      if (target?.merchantId && portalSession?.accountId) {
+        void deleteMerchantClaim(confirmAction.id).catch(() => {
+          if (!target.merchantStatus) return;
+          showToast(
+            isEn
+              ? 'Claim deleted here, but deleting the merchant copy failed.'
+              : 'حُذفت المطالبة من جهازك، لكن تعذّر حذف نسختها لدى التاجر.',
+            'error'
+          );
+        });
+      }
     } else if (confirmAction.kind === 'clear_all') {
       // Root cause of «deleted invoices come back on refresh»: clearing
       // only wiped this device, so the next sync merged the cloud copy
@@ -2156,6 +2247,11 @@ export default function App() {
         ...warrantiesRef.current.map((w) => w.id),
         ...claimsRef.current.map((c) => c.id),
       ]);
+      if (portalSession?.accountId) {
+        for (const c of claimsRef.current.filter((x) => x.merchantId)) {
+          void deleteMerchantClaim(c.id).catch(() => undefined);
+        }
+      }
       void clearAllReceiptsFromDB();
       clearAllStoredKeys();
       setWarranties([]);

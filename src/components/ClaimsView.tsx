@@ -1,8 +1,16 @@
 import { useState } from 'react';
 import { ChevronDown, Copy, FilePlus2, FileText, Share2, Trash2 } from 'lucide-react';
-import type { Claim, ClaimStatusKey } from '../types/warranty';
+import type { Claim, ClaimStatusKey, MerchantClaimStatusKey } from '../types/warranty';
 import { CLAIM_STATUS_META } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
+
+const MERCHANT_STATUS_LABEL: Record<MerchantClaimStatusKey, { ar: string; en: string }> = {
+  under_review: { ar: 'قيد مراجعة التاجر', en: 'Under merchant review' },
+  approved: { ar: 'قبلها التاجر', en: 'Approved by the merchant' },
+  repairing: { ar: 'قيد الإصلاح لدى التاجر', en: 'Being repaired by the merchant' },
+  rejected: { ar: 'رفضها التاجر', en: 'Rejected by the merchant' },
+  closed: { ar: 'أغلقها التاجر', en: 'Closed by the merchant' },
+};
 
 interface ClaimsViewProps {
   claims: Claim[];
@@ -157,6 +165,24 @@ export function ClaimsView({
                     <p className="mt-2 text-[13px] leading-relaxed text-[#0f2e20]">
                       {claim.issueDescription}
                     </p>
+                    {(claim.merchantStatus || claim.merchantReply) && (
+                      <div className="mt-2 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12.5px] leading-relaxed text-[#0f5132]">
+                        {claim.merchantStatus && (
+                          <p className="font-bold">
+                            {isEn ? 'Merchant status: ' : 'حالة المطالبة عند التاجر: '}
+                            {MERCHANT_STATUS_LABEL[claim.merchantStatus][isEn ? 'en' : 'ar']}
+                          </p>
+                        )}
+                        {claim.merchantReply && (
+                          <p className="mt-0.5">
+                            <span className="font-bold">
+                              {isEn ? 'Merchant reply: ' : 'رد التاجر: '}
+                            </span>
+                            {claim.merchantReply}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
 

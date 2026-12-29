@@ -4,6 +4,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   runTransaction,
   serverTimestamp,
@@ -31,6 +32,13 @@ import {
   type OfferRedemptionPayload,
 } from '../utils/offers';
 import { getTodayISODate } from '../utils/warrantyLogic';
+import {
+  buildMerchantClaimDoc,
+  toMerchantClaimUpdate,
+  type MerchantClaimUpdate,
+} from '../utils/merchantClaim';
+
+export type { MerchantClaimUpdate };
 import { normalizePhone } from '../utils/acceptPhone';
 
 function cleanRecord<T extends Record<string, unknown>>(
@@ -704,6 +712,16 @@ export async function deleteMyCloudData(uid: string): Promise<void> {
       await deleteDoc(d.ref);
     }
   }
+  // Shared claims this consumer sent to merchants carry their phone
+  // and issue text: account deletion removes them too (owner delete).
+  try {
+    const sharedClaims = await getDocs(
+      query(collection(db, 'merchantClaims'), where('consumerUid', '==', uid))
+    );
+    for (const d of sharedClaims.docs) {
+      await deleteDoc(d.ref).catch(() => undefined);
+    }
+  } catch { /* best-effort, like the profile delete below */ }
   await deleteDoc(doc(db, 'users', uid)).catch(() => undefined);
 }
 
@@ -872,4 +890,59 @@ export async function confirmOfferRedemption(
     tx.update(offerRef, { redemptionCount });
     return { redemption, redemptionCount };
   });
+}
+
+/* ---------- Consumer claims to the issuing merchant (shared) ---------- */
+
+/**
+ * Publish one consumer claim to merchantClaims/{claim.id} so the
+ * merchant who issued the warranty (claim.merchantId) can read and
+ * answer it. Only the fields firestore.rules allows on create are
+ * written. No read-back/existence check first: the rules only let the
+ * consumer or the merchant get the doc, so getting a not-yet-created
+ * doc is refused. Writing over an existing claim counts as an update,
+ * which the rules reserve for the merchant, so a re-publish can never
+ * reset the merchant's status/reply. Throws coded errors:
+ * auth/no-session | merchant-claim/no-merchant, plus raw Firestore errors.
+ */
+export async function publishMerchantClaim(
+  claim: Claim,
+  consumerUid: string
+): Promise<void> {
+  assertOwner(consumerUid);
+  if (!claim.merchantId) throw codedError('merchant-claim/no-merchant');
+  await setDoc(doc(db, 'merchantClaims', claim.id), buildMerchantClaimDoc(claim, consumerUid));
+}
+
+/**
+ * Live merchant progress for this consumer's shared claims. The query
+ * is constrained to consumerUid == uid, which is exactly what the
+ * rules allow listing. Returns the unsubscribe function. A refused or
+ * offline listener simply delivers nothing; local claims still show.
+ */
+export function subscribeMerchantClaimsForConsumer(
+  uid: string,
+  cb: (updates: MerchantClaimUpdate[]) => void
+): () => void {
+  assertOwner(uid);
+  return onSnapshot(
+    query(collection(db, 'merchantClaims'), where('consumerUid', '==', uid)),
+    (snap) => {
+      cb(
+        snap.docs.map((d) =>
+          toMerchantClaimUpdate(d.id, d.data() as Record<string, unknown>)
+        )
+      );
+    },
+    () => {
+      /* rules not published yet / offline: keep local claim state */
+    }
+  );
+}
+
+/** Delete the shared copy; rules allow only the consumer who created it. */
+export async function deleteMerchantClaim(id: string): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw codedError('auth/no-session');
+  await deleteDoc(doc(db, 'merchantClaims', id));
 }

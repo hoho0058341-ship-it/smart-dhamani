@@ -69,6 +69,7 @@ service cloud.firestore {
         && optString('consumerRejectionReason', 500)
         && optDateLike('consumerDecisionAt')
         && optString('merchantCR', 32)
+        && optString('merchantId', 128)
         && optDateLike('purchase')
         && optDateLike('createdAt')
         && optDateLike('updatedAt')
@@ -114,12 +115,17 @@ service cloud.firestore {
         && optString('serialNumber', 200)
         && optString('issueDescription', 5000)
         && optString('contactPhone', 40)
+        && optString('merchantId', 128)
+        && optString('merchantReply', 2000)
         && optDateLike('createdAt')
         && optDateLike('updatedAt')
         && (!('type' in data())
             || data().type in ['repair', 'replacement', 'refund'])
         && (!('status' in data())
-            || data().status in ['under_review', 'approved', 'rejected', 'completed']);
+            || data().status in ['under_review', 'approved', 'rejected', 'completed'])
+        && (!('merchantStatus' in data())
+            || data().merchantStatus in ['under_review', 'approved', 'repairing',
+                 'rejected', 'closed']);
     }
 
     function validProfile() {
@@ -204,6 +210,7 @@ service cloud.firestore {
         && coreUnchanged('receiptPath')
         && coreUnchanged('consumerPhone')
         && coreUnchanged('merchantCR')
+        && coreUnchanged('merchantId')
         && coreUnchanged('issuedByMerchant')
         && coreUnchanged('zatcaLocked')
         && coreUnchanged('warrantyDays');
@@ -420,6 +427,55 @@ service cloud.firestore {
       allow create, update: if signedIn() && validOffer()
         && data().targetPhoneNormalized == phone;
       allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+    // ---------- مطالبات المستهلك لدى التاجر المشتركة ----------
+    // merchantClaims/{claimId}: ينشئها المستهلك صاحبها فقط موجهة إلى
+    // حساب التاجر الذي أصدر الضمان (merchantId)، فيقرأها هو والتاجر
+    // المقصود فقط. التاجر يغيّر الحالة ورده ووقت التحديث فقط، ولا
+    // يستطيع تعديل بيانات المطالبة أو حذفها؛ الحذف للمستهلك صاحبها.
+    match /merchantClaims/{claimId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || resource.data.merchantId == request.auth.uid);
+      allow create: if signedIn()
+        && data().consumerUid == request.auth.uid
+        && data().merchantId is string
+        && data().merchantId.size() >= 1
+        && data().merchantId.size() <= 128
+        && data().id == claimId
+        && data().status == 'under_review'
+        && data().type in ['repair', 'replacement', 'refund']
+        && data().size() <= 16
+        && data().keys().hasOnly(['id', 'refNumber', 'consumerUid',
+             'merchantId', 'warrantyId', 'warrantyProduct', 'warrantyBrand',
+             'store', 'invoice', 'serialNumber', 'type', 'status',
+             'issueDescription', 'contactPhone', 'createdAt', 'updatedAt'])
+        && data().keys().hasAll(['id', 'refNumber', 'consumerUid',
+             'merchantId', 'warrantyId', 'warrantyProduct', 'warrantyBrand',
+             'store', 'invoice', 'type', 'status', 'issueDescription',
+             'contactPhone', 'createdAt', 'updatedAt'])
+        && optString('refNumber', 100)
+        && optString('warrantyId', 200)
+        && optString('warrantyProduct', 300)
+        && optString('warrantyBrand', 200)
+        && optString('store', 300)
+        && optString('invoice', 200)
+        && optString('serialNumber', 200)
+        && optString('issueDescription', 5000)
+        && optString('contactPhone', 40)
+        && optDateLike('createdAt')
+        && optDateLike('updatedAt');
+      allow update: if signedIn()
+        && resource.data.merchantId == request.auth.uid
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'merchantReply', 'updatedAt'])
+        && data().status in ['under_review', 'approved', 'repairing',
+             'rejected', 'closed']
+        && optString('merchantReply', 2000)
+        && optDateLike('updatedAt');
+      allow delete: if signedIn()
+        && resource.data.consumerUid == request.auth.uid;
     }
 
     // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).
