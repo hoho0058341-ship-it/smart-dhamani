@@ -332,7 +332,10 @@ service cloud.firestore {
     // الموجه لرقم محدد لا يقرأه من هنا إلا التاجر نفسه، ويصل العميل
     // المستهدف عبر offerInbox أدناه حتى لا تنكشف أرقام العملاء.
     function validOffer() {
-      return data().size() <= 20
+      return data().size() <= 22
+        && (!('validUntilMs' in data()) || data().validUntilMs is number)
+        && (!('redemptionCount' in data())
+            || (data().redemptionCount is int && data().redemptionCount >= 0))
         && data().merchantUid == request.auth.uid
         && data().targetAudience in ['all', 'expiring_soon', 'specific_phone']
         && data().status in ['active', 'paused']
@@ -354,8 +357,50 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && (resource.data.targetAudience != 'specific_phone'
             || resource.data.merchantUid == request.auth.uid);
-      allow create, update: if signedIn() && validOffer();
+      // عدّاد المستفيدين لا يبدأ إلا من صفر ولا يزيد إلا بواحد في كل
+      // تأكيد استبدال (معاملة واحدة مع سجل offer_redemptions).
+      allow create: if signedIn() && validOffer()
+        && data().get('redemptionCount', 0) == 0;
+      allow update: if signedIn() && validOffer()
+        && resource.data.merchantUid == request.auth.uid
+        && (data().get('redemptionCount', 0)
+              == resource.data.get('redemptionCount', 0)
+            || data().get('redemptionCount', 0)
+              == resource.data.get('redemptionCount', 0) + 1);
       allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+    // offer_redemptions/{offerId__consumerId}: استخدام العميل للعرض
+    // مرة واحدة. المعرّف الحتمي يمنع الاستخدام المزدوج، ولا ينشئ
+    // السجل إلا التاجر صاحب العرض بعد مسح باركود العميل، بشرط أن
+    // العرض نشط وغير منتهٍ وكود الخصم مطابق. لا تعديل ولا حذف.
+    // يقرأه العميل صاحب الاستخدام والتاجر صاحب العرض فقط.
+    match /offer_redemptions/{redemptionId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerId == request.auth.uid
+            || resource.data.merchantUid == request.auth.uid);
+      allow create: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().size() <= 10
+        && data().keys().hasOnly(['id', 'offerId', 'merchantUid',
+             'consumerId', 'couponCode', 'discountValue', 'offerTitle',
+             'redeemedAt'])
+        && redemptionId == data().offerId + '__' + data().consumerId
+        && optString('offerId', 100)
+        && optString('consumerId', 128)
+        && optString('couponCode', 100)
+        && optString('discountValue', 100)
+        && optString('offerTitle', 300)
+        && optDateLike('redeemedAt')
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.merchantUid == request.auth.uid
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.status == 'active'
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.promoCode == data().couponCode
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.get('validUntilMs', 4102444800000)
+             >= request.time.toMillis();
     }
 
     // offerInbox/{phone}/offers/{id}: نسخة العرض الموجه لعميل محدد.

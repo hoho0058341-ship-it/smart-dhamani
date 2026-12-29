@@ -57,6 +57,10 @@ interface CustomerQRScannerModalProps {
   /** Raw barcode mode (product serial): any decoded value is returned. */
   onRawValue?: (value: string) => void;
   onClose: () => void;
+  /** Optional heading overrides (e.g. scanning an offer barcode). */
+  title?: string;
+  subtitle?: string;
+  manualPlaceholder?: string;
 }
 
 export function CustomerQRScannerModal({
@@ -64,6 +68,9 @@ export function CustomerQRScannerModal({
   onDetected,
   onClose,
   onRawValue,
+  title,
+  subtitle,
+  manualPlaceholder,
 }: CustomerQRScannerModalProps) {
   const { lang, dir } = useLanguage();
   const isEn = lang === 'en';
@@ -335,12 +342,13 @@ export function CustomerQRScannerModal({
             </span>
             <div>
               <h3 className="text-[15.5px] font-extrabold">
-                {isEn ? 'Scan Customer QR' : 'مسح QR العميل'}
+                {title ?? (isEn ? 'Scan Customer QR' : 'مسح QR العميل')}
               </h3>
               <p className="text-[11px] text-[#bfe3d0]">
-                {isEn
-                  ? 'Point the camera at the customer’s personal ID code'
-                  : 'وجّه الكاميرا نحو رمز العميل الشخصي في تطبيق ضماني الذكي'}
+                {subtitle ??
+                  (isEn
+                    ? 'Point the camera at the customer’s personal ID code'
+                    : 'وجّه الكاميرا نحو رمز العميل الشخصي في تطبيق ضماني الذكي')}
               </p>
             </div>
           </div>
@@ -420,7 +428,7 @@ export function CustomerQRScannerModal({
               dir="ltr"
               value={manualCode}
               onChange={(e) => setManualCode(e.target.value)}
-              placeholder={isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX'}
+              placeholder={manualPlaceholder ?? (isEn ? 'Paste DHM-USER code or 05XXXXXXXX' : 'الصق رمز DHM-USER أو 05XXXXXXXX')}
               className="min-h-[40px] flex-1 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 font-mono text-[12px] outline-none focus:border-[#198754] focus:bg-white"
             />
             <button

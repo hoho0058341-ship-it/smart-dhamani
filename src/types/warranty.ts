@@ -81,6 +81,21 @@ export interface MerchantOffer {
   validUntil: string; // YYYY-MM-DD
   status: 'active' | 'paused';
   createdAt: string;
+  /** Customers who redeemed this offer (cloud counter, merchant stats). */
+  redemptionCount?: number;
+}
+
+/** One customer's one-time use of an offer (offer_redemptions/{id}). */
+export interface OfferRedemption {
+  id: string;
+  offerId: string;
+  merchantUid: string;
+  consumerId: string;
+  couponCode: string;
+  discountValue: string;
+  offerTitle: string;
+  /** ISO instant the merchant confirmed the discount. */
+  redeemedAt: string;
 }
 
 export interface MerchantBranch {

@@ -1,30 +1,123 @@
-import { useMemo, useState } from 'react';
-import { BadgeCheck, Calendar, Copy, Megaphone, Search, Tag } from 'lucide-react';
-import type { MerchantOffer, OfferTypeKey } from '../types/warranty';
+import { useEffect, useMemo, useState } from 'react';
+import QRCode from 'qrcode';
+import {
+  BadgeCheck,
+  Calendar,
+  CheckCircle2,
+  Copy,
+  Megaphone,
+  QrCode,
+  Search,
+  Tag,
+  X,
+} from 'lucide-react';
+import type { MerchantOffer, OfferRedemption, OfferTypeKey } from '../types/warranty';
 import { getTodayISODate } from '../utils/warrantyLogic';
-import { isOfferVisibleTo } from '../utils/offers';
+import { buildOfferRedemptionPayload, isOfferVisibleTo } from '../utils/offers';
+import { fetchOfferRedemption } from '../services/cloudSync';
 import { useLanguage } from '../i18n';
 
 interface OffersViewProps {
   offers: MerchantOffer[];
   consumerPhone?: string;
+  consumerId?: string;
+  /** Redeemed offers keyed by offerId («تم الاستخدام» card state). */
+  redemptions?: Record<string, OfferRedemption>;
+  onRedemptionFound?: (redemption: OfferRedemption) => void;
   onNotify: (msg: string, tone?: 'success' | 'error') => void;
 }
 
 const OFFER_TYPE_KEYS: OfferTypeKey[] = ['discount', 'extended_warranty', 'maintenance', 'bundle'];
 
-export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps) {
+export function OffersView({
+  offers,
+  consumerPhone,
+  consumerId,
+  redemptions = {},
+  onRedemptionFound,
+  onNotify,
+}: OffersViewProps) {
   const { t, lang, formatDate, formatOfferType } = useLanguage();
   const isEn = lang === 'en';
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<OfferTypeKey | 'all'>('all');
+  const [redeemOffer, setRedeemOffer] = useState<MerchantOffer | null>(null);
+  const [qrUrl, setQrUrl] = useState('');
+  const [qrTick, setQrTick] = useState(0);
   const today = getTodayISODate();
+
+  // Dynamic QR: a fresh timestamped payload on open and every minute.
+  useEffect(() => {
+    if (!redeemOffer || !consumerId) {
+      setQrUrl('');
+      return;
+    }
+    let active = true;
+    const payload = buildOfferRedemptionPayload(redeemOffer, consumerId);
+    QRCode.toDataURL(payload, {
+      width: 260,
+      margin: 2,
+      color: { dark: '#0f5132', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (active) setQrUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrUrl('');
+      });
+    const timer = window.setInterval(() => setQrTick((v) => v + 1), 60000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [redeemOffer, consumerId, qrTick]);
+
+  // While the barcode is shown, watch for the merchant's confirmation
+  // so the card flips to «تم الاستخدام» without leaving the screen.
+  useEffect(() => {
+    if (!redeemOffer || !consumerId || redemptions[redeemOffer.id]) return;
+    let active = true;
+    const check = async () => {
+      const found = await fetchOfferRedemption(redeemOffer.id, consumerId).catch(
+        () => null
+      );
+      if (active && found) {
+        onRedemptionFound?.(found);
+        onNotify(
+          isEn
+            ? 'Offer redeemed successfully. Enjoy your discount!'
+            : 'تم استخدام العرض بنجاح، بالعافية عليك الخصم!'
+        );
+      }
+    };
+    const timer = window.setInterval(() => void check(), 4000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [redeemOffer, consumerId, redemptions, onRedemptionFound, onNotify, isEn]);
+
+  const formatRedeemedAt = (iso: string) =>
+    new Intl.DateTimeFormat(isEn ? 'en-GB' : 'ar-SA-u-nu-latn', {
+      timeZone: 'Asia/Riyadh',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(iso));
 
   const visibleOffers = useMemo(() => {
     const q = query.trim().toLowerCase();
     return offers
       .filter((o) => {
-        if (!isOfferVisibleTo(o, consumerPhone, today)) return false;
+        // A redeemed offer stays visible as «تم الاستخدام» even after
+        // it expires or the store pauses it.
+        if (redemptions[o.id]) {
+          if (
+            o.targetAudience === 'specific_phone' &&
+            !isOfferVisibleTo({ ...o, status: 'active', validUntil: '9999-12-31' }, consumerPhone, today)
+          ) {
+            return false;
+          }
+        } else if (!isOfferVisibleTo(o, consumerPhone, today)) return false;
         if (typeFilter !== 'all' && o.offerType !== typeFilter) return false;
         if (!q) return true;
         return (
@@ -35,7 +128,7 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
         );
       })
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  }, [offers, query, typeFilter, today, consumerPhone]);
+  }, [offers, query, typeFilter, today, consumerPhone, redemptions]);
 
   const handleCopy = async (code: string) => {
     try {
@@ -108,10 +201,17 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {visibleOffers.map((offer) => (
+          {visibleOffers.map((offer) => {
+            const redemption = redemptions[offer.id];
+            const used = Boolean(redemption);
+            return (
             <article
               key={offer.id}
-              className="dhamani-card flex flex-col justify-between overflow-hidden border border-[#dcebe2] bg-white p-5 transition-all hover:border-[#b5d6c3]"
+              className={`dhamani-card flex flex-col justify-between overflow-hidden border p-5 transition-all ${
+                used
+                  ? 'border-[#d8d8d8] bg-[#f4f4f4] opacity-80'
+                  : 'border-[#dcebe2] bg-white hover:border-[#b5d6c3]'
+              }`}
             >
               <div>
                 <div className="flex items-start justify-between gap-2">
@@ -152,20 +252,146 @@ export function OffersView({ offers, consumerPhone, onNotify }: OffersViewProps)
                   </span>
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => void handleCopy(offer.promoCode)}
-                  className="flex min-h-[44px] w-full items-center justify-between rounded-xl border border-dashed border-[#198754] bg-[#eef8f2] px-3.5 text-[#0f5132] transition-colors hover:bg-[#e1f3e8]"
-                >
-                  <span className="text-[12px] font-bold">{t.offers.copyCode}</span>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-[13.5px] font-extrabold tracking-wider">
-                    <span>{offer.promoCode}</span>
-                    <Copy className="h-3.5 w-3.5 text-[#198754]" />
-                  </span>
-                </button>
+                {used && redemption && (
+                  <p className="flex items-center gap-1.5 rounded-xl bg-[#e8f5ee] px-3 py-2 text-[12px] font-bold text-[#146c43]">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    <span>
+                      {isEn ? 'Redeemed' : 'تم الاستخدام'} ·{' '}
+                      {formatRedeemedAt(redemption.redeemedAt)}
+                    </span>
+                  </p>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(offer.promoCode)}
+                    className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-[#198754] bg-[#eef8f2] px-2 text-[#0f5132] transition-colors hover:bg-[#e1f3e8]"
+                  >
+                    <span className="inline-flex items-center gap-1 text-[11.5px] font-bold">
+                      <Copy className="h-3.5 w-3.5 text-[#198754]" />
+                      {t.offers.copyCode}
+                    </span>
+                    <span className="font-mono text-[13px] font-extrabold tracking-wider">
+                      {offer.promoCode}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={used}
+                    onClick={() => {
+                      if (!offer.merchantUid) {
+                        onNotify(
+                          isEn
+                            ? 'This offer is not published by a store yet.'
+                            : 'هذا العرض غير منشور من متجر بعد.',
+                          'error'
+                        );
+                        return;
+                      }
+                      if (!consumerId) {
+                        onNotify(
+                          isEn
+                            ? 'Sign in with your account to redeem this offer.'
+                            : 'سجّل دخولك بحسابك لاستخدام هذا العرض.',
+                          'error'
+                        );
+                        return;
+                      }
+                      setRedeemOffer(offer);
+                    }}
+                    className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 text-[12px] font-extrabold transition-colors ${
+                      used
+                        ? 'cursor-not-allowed bg-[#d8d8d8] text-[#777]'
+                        : 'bg-[#0f5132] text-white hover:bg-[#0b3d26]'
+                    }`}
+                  >
+                    <QrCode className="h-4.5 w-4.5" />
+                    <span>
+                      {used
+                        ? isEn
+                          ? 'Redeemed'
+                          : 'تم الاستخدام'
+                        : isEn
+                          ? 'Redeem / Show Barcode'
+                          : 'استخدام العرض / عرض الباركود'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </article>
-          ))}
+            );
+          })}
+        </div>
+      )}
+
+      {redeemOffer && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEn ? 'Redeem offer barcode' : 'باركود استخدام العرض'}
+          onClick={() => setRedeemOffer(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062215]/75 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-in max-h-[92dvh] w-full max-w-[400px] overflow-y-auto rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+              <div className="min-w-0">
+                <h3 className="truncate text-[15.5px] font-extrabold">{redeemOffer.title}</h3>
+                <p className="text-[11.5px] text-[#bfe3d0]">
+                  {redeemOffer.merchantName} · {redeemOffer.discountValue}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRedeemOffer(null)}
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5 text-center">
+              {redemptions[redeemOffer.id] ? (
+                <div className="space-y-2 py-4">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#198754]" />
+                  <p className="text-[16px] font-extrabold text-[#0f5132]">
+                    {isEn ? 'Redeemed successfully' : 'تم الاستخدام بنجاح'}
+                  </p>
+                  <p className="text-[12.5px] text-[#5d786a]">
+                    {formatRedeemedAt(redemptions[redeemOffer.id].redeemedAt)}
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {qrUrl ? (
+                    <img
+                      src={qrUrl}
+                      alt={isEn ? 'Offer redemption barcode' : 'باركود استخدام العرض'}
+                      className="mx-auto h-[240px] w-[240px] rounded-2xl border border-[#dcebe2]"
+                    />
+                  ) : (
+                    <div className="mx-auto grid h-[240px] w-[240px] place-items-center rounded-2xl border border-[#dcebe2] bg-[#f7fbf8]">
+                      <QrCode className="h-10 w-10 animate-pulse text-[#198754]" />
+                    </div>
+                  )}
+                  <p className="font-mono text-[20px] font-extrabold tracking-widest text-[#0f5132]">
+                    {redeemOffer.promoCode}
+                  </p>
+                  <p className="text-[12.5px] text-[#5d786a]">
+                    {t.offers.validUntil} {formatDate(redeemOffer.validUntil)}
+                  </p>
+                  <p className="rounded-xl bg-[#e8f5ee] px-3 py-2.5 text-[13px] font-bold text-[#0f5132]">
+                    {isEn
+                      ? 'Show this barcode to the cashier to apply the discount once.'
+                      : 'أظهر هذا الباركود للكاشير لتطبيق الخصم لمرة واحدة'}
+                  </p>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

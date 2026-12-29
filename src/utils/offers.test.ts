@@ -55,3 +55,64 @@ test('merge: cloud copy wins, local-only kept, newest first', () => {
   assert.equal(merged[0].id, 'offer-1');
   assert.equal(merged[0].status, 'paused');
 });
+
+import {
+  buildOfferRedemptionDoc,
+  buildOfferRedemptionPayload,
+  checkOfferRedemption,
+  offerRedemptionDocId,
+  parseOfferRedemptionPayload,
+} from './offers';
+
+test('redemption QR payload round-trips offer, consumer, coupon, timestamp', () => {
+  const raw = buildOfferRedemptionPayload(base, 'consumer-1', 1767000000000);
+  assert.ok(raw.startsWith('DHM-OFFER:'));
+  const parsed = parseOfferRedemptionPayload(raw);
+  assert.deepEqual(parsed, {
+    offerId: 'offer-1',
+    consumerId: 'consumer-1',
+    couponCode: 'DHM-ABCD',
+    timestamp: 1767000000000,
+  });
+  assert.equal(parseOfferRedemptionPayload('DHM-USER:xyz'), null);
+  assert.equal(parseOfferRedemptionPayload('DHM-OFFER:not-json'), null);
+  assert.equal(parseOfferRedemptionPayload('DHM-OFFER:{"offerId":"x"}'), null);
+});
+
+test('redemption doc id is deterministic per offer and customer', () => {
+  assert.equal(offerRedemptionDocId('offer-1', 'consumer-1'), 'offer-1__consumer-1');
+  const doc = buildOfferRedemptionDoc(
+    { ...base, merchantUid: 'uid-merchant' },
+    { offerId: 'offer-1', consumerId: 'consumer-1', couponCode: 'DHM-ABCD', timestamp: 1 },
+    '2026-12-29T07:30:00.000Z'
+  );
+  assert.equal(doc.id, 'offer-1__consumer-1');
+  assert.equal(doc.merchantUid, 'uid-merchant');
+  assert.equal(doc.discountValue, '35%');
+});
+
+test('merchant verification: own active offer passes, others refused', () => {
+  const mine = { ...base, merchantUid: 'uid-merchant' };
+  const payload = {
+    offerId: 'offer-1',
+    consumerId: 'consumer-1',
+    couponCode: 'DHM-ABCD',
+    timestamp: 1,
+  };
+  assert.deepEqual(checkOfferRedemption(mine, payload, 'uid-merchant', false, '2026-12-29'), { ok: true });
+  // Another store's offer.
+  assert.deepEqual(checkOfferRedemption(mine, payload, 'uid-other', false, '2026-12-29'), { ok: false, reason: 'not-mine' });
+  // Already redeemed by this customer.
+  assert.deepEqual(checkOfferRedemption(mine, payload, 'uid-merchant', true, '2026-12-29'), { ok: false, reason: 'expired-or-used' });
+  // Expired and paused.
+  assert.deepEqual(checkOfferRedemption(mine, payload, 'uid-merchant', false, '2027-02-01'), { ok: false, reason: 'expired-or-used' });
+  assert.deepEqual(checkOfferRedemption({ ...mine, status: 'paused' }, payload, 'uid-merchant', false, '2026-12-29'), { ok: false, reason: 'expired-or-used' });
+  // Coupon mismatch.
+  assert.deepEqual(checkOfferRedemption(mine, { ...payload, couponCode: 'DHM-XXXX' }, 'uid-merchant', false, '2026-12-29'), { ok: false, reason: 'coupon-mismatch' });
+});
+
+test('shared doc carries expiry epoch for rules-side redemption checks', () => {
+  const doc = buildSharedOfferDoc(base, 'uid-merchant');
+  assert.equal(doc.validUntilMs, Date.parse('2027-01-28T23:59:59+03:00'));
+  assert.equal('redemptionCount' in doc, false);
+});

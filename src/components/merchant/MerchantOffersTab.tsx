@@ -2,15 +2,17 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   BadgeCheck,
   Calendar,
+  CheckCircle2,
   Copy,
-  Megaphone,
+  Loader2,
   PauseCircle,
   PlayCircle,
+  QrCode,
   RefreshCw,
   Send,
-  Tag,
   Trash2,
   Users,
+  X,
 } from 'lucide-react';
 import type {
   MerchantOffer,
@@ -21,11 +23,22 @@ import type {
 import { getTodayISODate, toISODateUTC } from '../../utils/warrantyLogic';
 import { useLanguage } from '../../i18n';
 import { OffersIcon } from '../AppIcons';
+import { CustomerQRScannerModal } from '../CustomerQRScannerModal';
+import {
+  parseOfferRedemptionPayload,
+  type OfferRedemptionPayload,
+} from '../../utils/offers';
+import {
+  confirmOfferRedemption,
+  previewOfferRedemption,
+} from '../../services/cloudSync';
 
 interface MerchantOffersTabProps {
   merchantName: string;
   merchantCR: string;
+  merchantUid?: string;
   offers: MerchantOffer[];
+  onOfferRedeemed?: (offerId: string, redemptionCount: number) => void;
   prefillPhone?: string;
   onClearPrefillPhone?: () => void;
   onCreateOffer: (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => void;
@@ -60,7 +73,9 @@ function generatePromoCode(): string {
 export function MerchantOffersTab({
   merchantName,
   merchantCR,
+  merchantUid,
   offers,
+  onOfferRedeemed,
   prefillPhone,
   onClearPrefillPhone,
   onCreateOffer,
@@ -106,6 +121,94 @@ export function MerchantOffersTab({
 
   const activeOffersCount = offers.filter((o) => o.status === 'active').length;
   const pausedOffersCount = offers.filter((o) => o.status === 'paused').length;
+  const beneficiariesCount = offers.reduce(
+    (sum, o) => sum + (o.redemptionCount ?? 0),
+    0
+  );
+
+  // Offer redemption: scan the customer's offer barcode, verify it
+  // against Firebase, then confirm the discount once.
+  const [scanOpen, setScanOpen] = useState(false);
+  const [redeemPayload, setRedeemPayload] = useState<OfferRedemptionPayload | null>(null);
+  const [redeemOffer, setRedeemOffer] = useState<MerchantOffer | null>(null);
+  const [redeemError, setRedeemError] = useState('');
+  const [redeemBusy, setRedeemBusy] = useState(false);
+  const [redeemDone, setRedeemDone] = useState(false);
+
+  const redemptionErrorMessage = (code: string) => {
+    if (code === 'offer/not-mine') {
+      return isEn
+        ? 'This offer does not belong to your store.'
+        : 'هذا العرض لا يتبع منشأتك.';
+    }
+    if (code === 'offer/not-found' || code === 'offer/coupon-mismatch') {
+      return isEn
+        ? 'This barcode is not a valid offer from your store.'
+        : 'هذا الباركود ليس عرضاً صالحاً من متجرك.';
+    }
+    return isEn
+      ? 'Sorry, this offer has expired or has already been redeemed.'
+      : 'عذراً، هذا العرض منتهي الصلاحية أو تم استخدامه مسبقاً';
+  };
+
+  const handleScannedOffer = async (raw: string) => {
+    setRedeemError('');
+    setRedeemDone(false);
+    const payload = parseOfferRedemptionPayload(raw);
+    if (!payload) {
+      setRedeemError(
+        isEn
+          ? 'This is not a Damani Smart offer barcode.'
+          : 'هذا ليس باركود عرض من ضماني الذكي.'
+      );
+      return;
+    }
+    if (!merchantUid) {
+      setRedeemError(
+        isEn ? 'Sign in with the store account first.' : 'سجّل دخولك بحساب المنشأة أولاً.'
+      );
+      return;
+    }
+    setRedeemBusy(true);
+    try {
+      const offer = await previewOfferRedemption(merchantUid, payload);
+      setRedeemPayload(payload);
+      setRedeemOffer(offer);
+    } catch (error) {
+      setRedeemError(
+        redemptionErrorMessage((error as { code?: string })?.code ?? '')
+      );
+    } finally {
+      setRedeemBusy(false);
+    }
+  };
+
+  const handleConfirmRedemption = async () => {
+    if (!merchantUid || !redeemPayload || !redeemOffer) return;
+    setRedeemBusy(true);
+    setRedeemError('');
+    try {
+      const { redemptionCount } = await confirmOfferRedemption(
+        merchantUid,
+        redeemPayload
+      );
+      onOfferRedeemed?.(redeemOffer.id, redemptionCount);
+      setRedeemDone(true);
+      onNotify(
+        isEn
+          ? `Discount applied: ${redeemOffer.discountValue} — ${redeemOffer.title}`
+          : `تم تطبيق الخصم: ${redeemOffer.discountValue} — ${redeemOffer.title}`
+      );
+    } catch (error) {
+      setRedeemError(
+        redemptionErrorMessage((error as { code?: string })?.code ?? '')
+      );
+      setRedeemOffer(null);
+      setRedeemPayload(null);
+    } finally {
+      setRedeemBusy(false);
+    }
+  };
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -158,7 +261,7 @@ export function MerchantOffersTab({
   return (
     <div className="space-y-5">
       {/* Mini KPIs */}
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="dhamani-card border border-[#dcebe2] bg-white p-4 text-center">
           <p className="text-[12px] font-medium text-[#5d786a]">
             {isEn ? 'Total Offers' : 'إجمالي العروض'}
@@ -183,7 +286,59 @@ export function MerchantOffersTab({
             {pausedOffersCount}
           </p>
         </div>
+        <div className="dhamani-card border border-[#dcebe2] bg-white p-4 text-center">
+          <p className="text-[12px] font-medium text-[#5d786a]">
+            {isEn ? 'Beneficiaries' : 'المستفيدون من العروض'}
+          </p>
+          <p className="mt-1 font-mono text-[24px] font-extrabold text-[#198754] tabular-nums">
+            {beneficiariesCount}
+          </p>
+        </div>
       </div>
+
+      {/* Scan a customer's offer barcode to apply the discount */}
+      <section className="dhamani-card border border-[#dcebe2] bg-white p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[16px] font-extrabold text-[#0f5132]">
+              {isEn ? 'Redeem a Customer Offer' : 'استبدال عرض العميل'}
+            </h2>
+            <p className="mt-0.5 text-[12px] text-[#5d786a]">
+              {isEn
+                ? 'Scan the barcode the customer shows from Store Offers; each offer works once per customer.'
+                : 'امسح الباركود الذي يعرضه العميل من «عروض المتاجر»؛ كل عرض يعمل مرة واحدة لكل عميل.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={redeemBusy}
+            onClick={() => {
+              setRedeemError('');
+              setRedeemDone(false);
+              setScanOpen(true);
+            }}
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[14px] font-extrabold text-white hover:bg-[#0b3d26] disabled:opacity-60"
+          >
+            {redeemBusy ? (
+              <Loader2 className="h-5 w-5 animate-spin" />
+            ) : (
+              <QrCode className="h-5 w-5" />
+            )}
+            <span>{isEn ? 'Scan Offer Barcode' : 'مسح باركود العرض'}</span>
+          </button>
+        </div>
+        {redeemError && (
+          <p className="mt-3 rounded-xl border border-[#f5c2c2] bg-[#fceeee] px-3.5 py-2.5 text-[13.5px] font-bold text-[#b42318]">
+            {redeemError}
+          </p>
+        )}
+        {redeemDone && (
+          <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-[#e8f5ee] px-3.5 py-2.5 text-[13.5px] font-bold text-[#146c43]">
+            <CheckCircle2 className="h-4.5 w-4.5" />
+            {isEn ? 'Discount applied and recorded.' : 'تم تطبيق الخصم وتسجيل الاستخدام.'}
+          </p>
+        )}
+      </section>
 
       <div className="grid gap-5 xl:grid-cols-[1.08fr_0.92fr]">
         {/* Compose & Send Offer */}
@@ -519,6 +674,12 @@ export function MerchantOffersTab({
                         {isEn ? 'Until' : 'حتى'} {formatDate(offer.validUntil)}
                       </span>
                     </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-[#146c43]">
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[#198754]" />
+                      <span>
+                        {isEn ? 'Beneficiaries' : 'المستفيدون'}: {offer.redemptionCount ?? 0}
+                      </span>
+                    </span>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-[#e8f2ec] pt-2.5">
@@ -554,6 +715,98 @@ export function MerchantOffersTab({
           )}
         </section>
       </div>
+
+      <CustomerQRScannerModal
+        isOpen={scanOpen}
+        onDetected={() => undefined}
+        onRawValue={(raw) => void handleScannedOffer(raw)}
+        onClose={() => setScanOpen(false)}
+        title={isEn ? 'Scan Offer Barcode' : 'مسح باركود العرض'}
+        subtitle={
+          isEn
+            ? 'Point the camera at the offer barcode on the customer phone'
+            : 'وجّه الكاميرا نحو باركود العرض في جوال العميل'
+        }
+        manualPlaceholder={isEn ? 'Paste DHM-OFFER code' : 'الصق رمز DHM-OFFER'}
+      />
+
+      {redeemOffer && redeemPayload && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={isEn ? 'Confirm discount' : 'تأكيد تطبيق الخصم'}
+          onClick={() => {
+            if (!redeemBusy) {
+              setRedeemOffer(null);
+              setRedeemPayload(null);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#062215]/75 p-4 backdrop-blur-[2px]"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-modal-in w-full max-w-[400px] overflow-hidden rounded-[24px] border border-[#dcebe2] bg-white shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-3 bg-[#0f5132] px-5 py-4 text-white">
+              <h3 className="text-[15.5px] font-extrabold">
+                {isEn ? 'Confirm Discount' : 'تأكيد الخصم'}
+              </h3>
+              <button
+                type="button"
+                disabled={redeemBusy}
+                onClick={() => {
+                  setRedeemOffer(null);
+                  setRedeemPayload(null);
+                }}
+                aria-label={isEn ? 'Close' : 'إغلاق'}
+                className="grid h-8 w-8 place-items-center rounded-lg bg-white/10 hover:bg-white/20"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-5 text-center">
+              {redeemDone ? (
+                <div className="space-y-2 py-3">
+                  <CheckCircle2 className="mx-auto h-14 w-14 text-[#198754]" />
+                  <p className="text-[16px] font-extrabold text-[#0f5132]">
+                    {isEn ? 'Discount applied' : 'تم تطبيق الخصم'}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRedeemOffer(null);
+                      setRedeemPayload(null);
+                      setRedeemDone(false);
+                    }}
+                    className="min-h-[44px] w-full rounded-xl bg-[#0f5132] px-4 text-[14px] font-extrabold text-white hover:bg-[#0b3d26]"
+                  >
+                    {isEn ? 'Done' : 'تم'}
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-[28px] font-extrabold text-[#0f5132]">
+                    {redeemOffer.discountValue}
+                  </p>
+                  <p className="text-[15px] font-bold text-[#0f2e20]">{redeemOffer.title}</p>
+                  <p className="font-mono text-[13px] font-bold tracking-wider text-[#5d786a]">
+                    {redeemOffer.promoCode}
+                  </p>
+                  <button
+                    type="button"
+                    disabled={redeemBusy}
+                    onClick={() => void handleConfirmRedemption()}
+                    className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#0f5132] px-4 text-[15px] font-extrabold text-white hover:bg-[#0b3d26] disabled:opacity-60"
+                  >
+                    {redeemBusy && <Loader2 className="h-5 w-5 animate-spin" />}
+                    <span>{isEn ? 'Confirm Apply Discount' : 'تأكيد تطبيق الخصم'}</span>
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

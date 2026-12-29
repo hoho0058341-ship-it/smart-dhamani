@@ -21,8 +21,16 @@ import {
   transferClaimStatus,
   type SharedTransferRecord,
 } from '../utils/transferClaim';
-import type { Claim, MerchantOffer, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
-import { buildSharedOfferDoc, offerInboxPhone } from '../utils/offers';
+import type { Claim, MerchantOffer, OfferRedemption, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
+import {
+  buildOfferRedemptionDoc,
+  buildSharedOfferDoc,
+  checkOfferRedemption,
+  offerInboxPhone,
+  offerRedemptionDocId,
+  type OfferRedemptionPayload,
+} from '../utils/offers';
+import { getTodayISODate } from '../utils/warrantyLogic';
 import { normalizePhone } from '../utils/acceptPhone';
 
 function cleanRecord<T extends Record<string, unknown>>(
@@ -743,4 +751,108 @@ export async function fetchOffersForConsumer(
     } catch { /* profile phone not saved yet: targeted offers retry next open */ }
   }
   return [...byId.values()];
+}
+
+/* ---------- Offer redemption (استخدام / استبدال العروض) ---------- */
+
+/** This customer's redeemed offers, keyed by offerId (card state). */
+export async function fetchMyOfferRedemptions(
+  consumerId: string
+): Promise<Record<string, OfferRedemption>> {
+  assertOwner(consumerId);
+  const snap = await getDocs(
+    query(collection(db, 'offer_redemptions'), where('consumerId', '==', consumerId))
+  );
+  const byOffer: Record<string, OfferRedemption> = {};
+  for (const d of snap.docs) {
+    const redemption = { ...(d.data() as OfferRedemption), id: d.id };
+    byOffer[redemption.offerId] = redemption;
+  }
+  return byOffer;
+}
+
+/** Single redemption check (consumer card flips to «تم الاستخدام»). */
+export async function fetchOfferRedemption(
+  offerId: string,
+  consumerId: string
+): Promise<OfferRedemption | null> {
+  assertOwner(consumerId);
+  const snap = await getDoc(
+    doc(db, 'offer_redemptions', offerRedemptionDocId(offerId, consumerId))
+  );
+  return snap.exists() ? { ...(snap.data() as OfferRedemption), id: snap.id } : null;
+}
+
+async function loadOfferForRedemption(
+  merchantUid: string,
+  payload: OfferRedemptionPayload
+): Promise<{ offer: MerchantOffer; alreadyRedeemed: boolean }> {
+  const offerSnap = await getDoc(doc(db, 'offers', payload.offerId));
+  if (!offerSnap.exists()) throw codedError('offer/not-found');
+  const offer = { ...(offerSnap.data() as MerchantOffer), id: offerSnap.id };
+  const redemptionSnap = await getDoc(
+    doc(db, 'offer_redemptions', offerRedemptionDocId(payload.offerId, payload.consumerId))
+  );
+  const check = checkOfferRedemption(
+    offer,
+    payload,
+    merchantUid,
+    redemptionSnap.exists(),
+    getTodayISODate()
+  );
+  if (!check.ok) throw codedError(`offer/${check.reason}`);
+  return { offer, alreadyRedeemed: redemptionSnap.exists() };
+}
+
+/**
+ * Merchant scanned the customer's offer QR: verify ownership, expiry
+ * and prior use, then return the offer for the quick confirm screen.
+ * Throws coded errors: offer/not-found, offer/not-mine,
+ * offer/coupon-mismatch, offer/expired-or-used.
+ */
+export async function previewOfferRedemption(
+  merchantUid: string,
+  payload: OfferRedemptionPayload
+): Promise<MerchantOffer> {
+  assertOwner(merchantUid);
+  const { offer } = await loadOfferForRedemption(merchantUid, payload);
+  return offer;
+}
+
+/**
+ * Confirm the discount: one transaction re-verifies everything, writes
+ * offer_redemptions/{offerId__consumerId} (deterministic id, so a
+ * second use can never be recorded) and increments the offer's
+ * beneficiary counter in merchant stats.
+ */
+export async function confirmOfferRedemption(
+  merchantUid: string,
+  payload: OfferRedemptionPayload
+): Promise<{ redemption: OfferRedemption; redemptionCount: number }> {
+  assertOwner(merchantUid);
+  const offerRef = doc(db, 'offers', payload.offerId);
+  const redemptionRef = doc(
+    db,
+    'offer_redemptions',
+    offerRedemptionDocId(payload.offerId, payload.consumerId)
+  );
+  return runTransaction(db, async (tx) => {
+    const offerSnap = await tx.get(offerRef);
+    if (!offerSnap.exists()) throw codedError('offer/not-found');
+    const offer = { ...(offerSnap.data() as MerchantOffer), id: offerSnap.id };
+    const redemptionSnap = await tx.get(redemptionRef);
+    const check = checkOfferRedemption(
+      offer,
+      payload,
+      merchantUid,
+      redemptionSnap.exists(),
+      getTodayISODate()
+    );
+    if (!check.ok) throw codedError(`offer/${check.reason}`);
+    const redemption = buildOfferRedemptionDoc(offer, payload, new Date().toISOString());
+    const redemptionCount = (offer.redemptionCount ?? 0) + 1;
+    tx.set(redemptionRef, { ...redemption });
+    tx.update(offerRef, { redemptionCount });
+    return { redemption, redemptionCount };
+  });
 }

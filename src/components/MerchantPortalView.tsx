@@ -68,6 +68,7 @@ interface MerchantPortalViewProps {
   onCreateOffer: (offer: Omit<MerchantOffer, 'id' | 'createdAt' | 'status'>) => void;
   onToggleOfferStatus: (offerId: string) => void;
   onDeleteOffer: (offerId: string) => void;
+  onOfferRedeemed?: (offerId: string, redemptionCount: number) => void;
   onAddBranch: (branch: Omit<MerchantBranch, 'id' | 'merchantName'>) => void;
   onDeleteBranch: (branchId: string) => void;
   onSetMainBranch: (branchId: string) => void;
@@ -113,6 +114,7 @@ export function MerchantPortalView({
   onCreateOffer,
   onToggleOfferStatus,
   onDeleteOffer,
+  onOfferRedeemed,
   onAddBranch,
   onDeleteBranch,
   onSetMainBranch,
@@ -766,7 +768,9 @@ export function MerchantPortalView({
             <MerchantOffersTab
               merchantName={merchantName}
               merchantCR={merchantCR}
+              merchantUid={session.accountId}
               offers={merchantOffers}
+              onOfferRedeemed={onOfferRedeemed}
               prefillPhone={offerPrefillPhone}
               onClearPrefillPhone={() => setOfferPrefillPhone('')}
               onCreateOffer={onCreateOffer}

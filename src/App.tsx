@@ -101,6 +101,7 @@ import {
   deleteOfferCloud,
   fetchMerchantOffers,
   fetchOffersForConsumer,
+  fetchMyOfferRedemptions,
 } from './services/cloudSync';
 import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
@@ -308,6 +309,9 @@ export default function App() {
   // Offers published by other stores, fetched from the shared cloud
   // collection for the consumer view. Never persisted as own offers.
   const [remoteOffers, setRemoteOffers] = useState<MerchantOffer[]>([]);
+  const [offerRedemptions, setOfferRedemptions] = useState<
+    Record<string, import('./types/warranty').OfferRedemption>
+  >({});
   const consumerOffers = useMemo(() => mergeOffers(offers, remoteOffers), [offers, remoteOffers]);
   const offersRef = useRef<MerchantOffer[]>([]);
   offersRef.current = offers;
@@ -2316,6 +2320,10 @@ export default function App() {
           () => [] as MerchantOffer[]
         );
         if (fetched.length) setRemoteOffers(fetched);
+        const redeemed = await fetchMyOfferRedemptions(uid).catch(
+          () => ({}) as Record<string, import('./types/warranty').OfferRedemption>
+        );
+        setOfferRedemptions(redeemed);
       })();
     }
   }, [portalSession]);
@@ -2735,6 +2743,14 @@ export default function App() {
             onCreateOffer={handleCreateOffer}
             onToggleOfferStatus={handleToggleOfferStatus}
             onDeleteOffer={handleDeleteOffer}
+            onOfferRedeemed={(offerId, redemptionCount) => {
+              setOffers((prev) =>
+                prev.map((o) => (o.id === offerId ? { ...o, redemptionCount } : o))
+              );
+              setRemoteOffers((prev) =>
+                prev.map((o) => (o.id === offerId ? { ...o, redemptionCount } : o))
+              );
+            }}
             onAddBranch={handleAddBranch}
             onDeleteBranch={handleDeleteBranch}
             onSetMainBranch={handleSetMainBranch}
@@ -3013,6 +3029,14 @@ export default function App() {
             <OffersView
               offers={consumerOffers}
               consumerPhone={portalSession.phone}
+              consumerId={portalSession.accountId}
+              redemptions={offerRedemptions}
+              onRedemptionFound={(redemption) =>
+                setOfferRedemptions((prev) => ({
+                  ...prev,
+                  [redemption.offerId]: redemption,
+                }))
+              }
               onNotify={showToast}
             />
           )}
