@@ -131,8 +131,8 @@ export function DashboardView({
       label: lang === 'ar' ? 'كل الضمانات' : 'All warranties',
       value: stats.total,
       onClick: onViewAllWarranties,
-      cardClass: 'border-[#cfe6d8] bg-gradient-to-b from-[#eef8f2] to-[#e2f2e9]',
-      valueClass: 'text-[#0f4c2c]',
+      cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
+      valueClass: 'text-[#0a7a55]',
       spanClass: 'col-span-2',
       icon: (
         <AllWarrantiesIcon className="h-12 w-12" />
@@ -142,7 +142,7 @@ export function DashboardView({
       label: lang === 'ar' ? 'سارية' : 'Active',
       value: stats.active,
       onClick: () => onFilterByStatus('active'),
-      cardClass: 'border-[#bfe9d8] bg-gradient-to-b from-[#e9fbf3] to-[#d9f5e8]',
+      cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
       valueClass: 'text-[#0a7a55]',
       spanClass: 'col-span-2',
       icon: (
@@ -153,8 +153,8 @@ export function DashboardView({
       label: lang === 'ar' ? 'ينتهي قريباً' : 'Expiring soon',
       value: stats.warning,
       onClick: () => onFilterByStatus('warning'),
-      cardClass: 'border-[#f3ddba] bg-gradient-to-b from-[#fff8ec] to-[#fdf0d7]',
-      valueClass: 'text-[#d97706]',
+      cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
+      valueClass: 'text-[#d4a63a]',
       spanClass: 'col-span-2',
       icon: (
         <ExpiringSoonIcon className="h-12 w-12" />
@@ -164,8 +164,8 @@ export function DashboardView({
       label: lang === 'ar' ? 'منقولة' : 'Transferred',
       value: stats.transferred,
       onClick: () => onFilterByStatus('transferred'),
-      cardClass: 'border-[#cbd5e1] bg-gradient-to-b from-[#f1f5f9] to-[#e2e8f0]',
-      valueClass: 'text-[#475569]',
+      cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
+      valueClass: 'text-[#0a7a55]',
       spanClass: 'col-span-3',
       icon: (
         <TransferIcon className="h-12 w-12" />
@@ -175,8 +175,8 @@ export function DashboardView({
       label: lang === 'ar' ? 'منتهية' : 'Expired',
       value: stats.expired,
       onClick: () => onFilterByStatus('expired'),
-      cardClass: 'border-[#fecaca] bg-gradient-to-b from-[#fef2f2] to-[#fee2e2]',
-      valueClass: 'text-[#b91c1c]',
+      cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
+      valueClass: 'text-[#c84b4b]',
       spanClass: 'col-span-3',
       icon: (
         <ExpiredIcon className="h-12 w-12" />
@@ -224,7 +224,7 @@ export function DashboardView({
   return (
     <div className="space-y-5">
       {/* Header + greeting (approved design) */}
-      <section className="px-0.5 pt-1">
+      <section className="px-0.5 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl border border-[#dcebe2] bg-white p-1 shadow-sm">

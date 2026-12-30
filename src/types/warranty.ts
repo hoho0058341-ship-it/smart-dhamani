@@ -365,6 +365,13 @@ export interface Claim {
   contactPhone: string;
   /** Issuing merchant account uid copied from the warranty, when known. */
   merchantId?: string;
+  vatNumber?: string;
+  invoiceNumber?: string;
+  productName?: string;
+  purchaseDate?: string;
+  expiryDate?: string;
+  transferId?: string;
+  attachmentName?: string;
   /** Merchant's reply from the shared merchantClaims document. */
   merchantReply?: string;
   /** Technician's reply (technicalReply) from the shared document. */

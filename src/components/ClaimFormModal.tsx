@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ChevronDown, MessageCircle, Send, Wrench, X } from 'lucide-react';
+import { ChevronDown, MessageCircle, Paperclip, Send, Wrench, X } from 'lucide-react';
 import type { ClaimTypeKey, Warranty } from '../types/warranty';
-import { CLAIM_TYPE_LABELS } from '../utils/warrantyLogic';
+import { CLAIM_TYPE_LABELS, getWarrantyStatus } from '../utils/warrantyLogic';
 import { MinistryActionButtons } from './MinistryActionButtons';
 import { useLanguage } from '../i18n';
 
@@ -17,6 +17,7 @@ interface ClaimFormModalProps {
     type: ClaimTypeKey;
     contactPhone: string;
     issueDescription: string;
+    attachmentName?: string;
   }) => void;
 }
 
@@ -35,6 +36,7 @@ export function ClaimFormModal({
   const [contactPhone, setContactPhone] = useState(defaultPhone);
   const [issueDescription, setIssueDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [attachmentName, setAttachmentName] = useState('');
 
   useEffect(() => {
     if (open) {
@@ -43,6 +45,7 @@ export function ClaimFormModal({
       setContactPhone(defaultPhone);
       setIssueDescription('');
       setError(null);
+      setAttachmentName('');
     }
   }, [open, initialWarrantyId, warranties, defaultPhone]);
 
@@ -78,6 +81,7 @@ export function ClaimFormModal({
       type,
       contactPhone: contactPhone.trim() || defaultPhone,
       issueDescription: issueDescription.trim(),
+      attachmentName: attachmentName || undefined,
     });
   };
 
@@ -140,6 +144,32 @@ export function ClaimFormModal({
                 </div>
               </div>
 
+
+              {selected && (() => {
+                const st = getWarrantyStatus(selected);
+                const expired = st.key === 'expired';
+                const rows: Array<[string, string]> = [
+                  [isEn ? 'Store' : 'اسم المتجر', selected.store || '—'],
+                  [isEn ? 'Invoice number' : 'رقم الفاتورة', selected.invoice || '—'],
+                  [isEn ? 'Serial / IMEI' : 'الرقم التسلسلي / IMEI', selected.serialNumber || '—'],
+                  [isEn ? 'Purchase date' : 'تاريخ الشراء', selected.purchase || '—'],
+                  [isEn ? 'Expiry date' : 'تاريخ الانتهاء', st.endDateIso || '—'],
+                  [isEn ? 'Warranty status' : 'حالة الضمان', expired ? (isEn ? 'Expired' : 'منتهي') : (isEn ? 'Active' : 'ساري')],
+                ];
+                return (
+                  <div className="rounded-2xl border border-[#cfe6d8] bg-[#eef8f2] p-3.5" aria-readonly="true">
+                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
+                      {rows.map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-[11px] font-semibold text-[#5d786a]">{label}</dt>
+                          <dd className={`truncate text-[13px] font-bold ${label.includes('حالة') || label.includes('status') ? (expired ? 'text-[#c84b4b]' : 'text-[#0a7a55]') : 'text-[#0f2e20]'}`}>{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                );
+              })()}
+
               <div>
                 <span className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Claim Type' : 'نوع المطالبة'}
@@ -196,6 +226,16 @@ export function ClaimFormModal({
                   }
                   className="w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 py-2.5 text-[14px] text-[#0f2e20] placeholder:text-[#5d786a] focus:border-[#1b6b3e] focus:bg-white"
                 />
+              </div>
+
+
+              <div>
+                <label htmlFor="claimAttachment" className="flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-[#1b6b3e]/50 bg-[#f7fbf8] px-4 text-[13px] font-bold text-[#0f4c2c]">
+                  <Paperclip className="h-4 w-4" />
+                  {attachmentName || (isEn ? '+ Attach a photo or video of the fault (optional)' : '+ إرفاق صورة أو فيديو للعطل (اختياري)')}
+                </label>
+                <input id="claimAttachment" type="file" accept="image/*,video/*" className="hidden"
+                  onChange={(e) => setAttachmentName(e.target.files?.[0]?.name ?? '')} />
               </div>
 
               {error && <p className="text-[12px] font-medium text-[#c84b4b]">{error}</p>}

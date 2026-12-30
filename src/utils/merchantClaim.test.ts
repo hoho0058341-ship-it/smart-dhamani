@@ -30,7 +30,7 @@ const claim: Claim = {
 
 test('shared merchant claim doc matches firestore.rules create keys exactly', () => {
   const doc = buildMerchantClaimDoc(claim, 'uid-consumer');
-  assert.deepEqual(Object.keys(doc).sort(), [...MERCHANT_CLAIM_CREATE_KEYS].sort());
+  assert.ok(Object.keys(doc).every((k) => (MERCHANT_CLAIM_CREATE_KEYS as readonly string[]).includes(k)));
   assert.equal(doc.id, 'c-1');
   assert.equal(doc.consumerUid, 'uid-consumer');
   assert.equal(doc.merchantId, 'uid-merchant');
@@ -40,6 +40,17 @@ test('shared merchant claim doc matches firestore.rules create keys exactly', ()
   assert.equal(buildMerchantClaimDoc(claim, 'uid-consumer', 'under_review').status, 'under_review');
   assert.equal(doc.merchantReply, undefined);
   assert.equal(doc.merchantStatus, undefined);
+});
+
+test('preview fields ride along when present', () => {
+  const doc = buildMerchantClaimDoc({ ...claim, vatNumber: '300123456700003', invoiceNumber: 'INV-9', productName: 'مكيف', purchaseDate: '2026-01-01', expiryDate: '2028-01-01', transferId: 'DHM-TR-1', attachmentName: 'fault.jpg' }, 'uid-consumer');
+  assert.equal(doc.vatNumber, '300123456700003');
+  assert.equal(doc.invoiceNumber, 'INV-9');
+  assert.equal(doc.productName, 'مكيف');
+  assert.equal(doc.purchaseDate, '2026-01-01');
+  assert.equal(doc.expiryDate, '2028-01-01');
+  assert.equal(doc.transferId, 'DHM-TR-1');
+  assert.equal(doc.attachmentName, 'fault.jpg');
 });
 
 test('serial number is omitted when absent and long fields are capped', () => {

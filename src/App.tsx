@@ -2082,6 +2082,7 @@ export default function App() {
     type: ClaimTypeKey;
     contactPhone: string;
     issueDescription: string;
+    attachmentName?: string;
   }) => {
     const warranty = warranties.find((w) => w.id === payload.warrantyId);
     if (!warranty) return;
@@ -2101,6 +2102,13 @@ export default function App() {
       issueDescription: payload.issueDescription,
       contactPhone: payload.contactPhone,
       merchantId: warranty.merchantId,
+      vatNumber: warranty.vatNumber,
+      invoiceNumber: warranty.invoice,
+      productName: warranty.product,
+      purchaseDate: warranty.purchase,
+      expiryDate: getWarrantyStatus(warranty).endDateIso,
+      transferId: warranty.transferReference || warranty.pendingTransferCode || undefined,
+      attachmentName: payload.attachmentName,
       createdAt: today,
       updatedAt: today,
     };

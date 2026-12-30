@@ -16,6 +16,8 @@ export const MERCHANT_CLAIM_CREATE_KEYS = [
   'id','refNumber','consumerUid','merchantId','warrantyId','warrantyProduct',
   'warrantyBrand','store','invoice','serialNumber','type','status',
   'issueDescription','contactPhone','createdAt','updatedAt',
+  'vatNumber','invoiceNumber','productName','purchaseDate','expiryDate',
+  'transferId','attachmentName',
 ] as const;
 
 /** Canonical phase-3 statuses plus the legacy values already stored. */
@@ -80,6 +82,19 @@ export function buildMerchantClaimDoc(
   };
   const serialNumber = capped(claim.serialNumber, 200);
   if (serialNumber) doc.serialNumber = serialNumber;
+  const extra: Array<[string, unknown, number]> = [
+    ['vatNumber', claim.vatNumber, 32],
+    ['invoiceNumber', claim.invoiceNumber, 200],
+    ['productName', claim.productName, 300],
+    ['purchaseDate', claim.purchaseDate, 64],
+    ['expiryDate', claim.expiryDate, 64],
+    ['transferId', claim.transferId, 200],
+    ['attachmentName', claim.attachmentName, 300],
+  ];
+  for (const [key, value, max] of extra) {
+    const v = capped(value, max);
+    if (v) doc[key] = v;
+  }
   return doc;
 }
 
