@@ -218,9 +218,9 @@ service cloud.firestore {
         && claimTransfer(data().claimToken).expiresAt is timestamp
         && request.time < claimTransfer(data().claimToken).expiresAt
         && claimTransfer(data().claimToken).warrantySnapshot.issuedByMerchant == true
-        && (!('consumerPhone' in claimTransfer(data().claimToken).warrantySnapshot)
-            || data().acceptedPhoneNormalized
-                 == claimTransfer(data().claimToken).warrantySnapshot.consumerPhone)
+        && 'consumerPhone' in claimTransfer(data().claimToken).warrantySnapshot
+        && data().acceptedPhoneNormalized
+             == claimTransfer(data().claimToken).warrantySnapshot.consumerPhone
         && data().diff(resource.data).affectedKeys().hasOnly([
              'status', 'consumerAcceptanceStatus', 'acceptedBy',
              'acceptedAt', 'consumerDecisionAt', 'deliveryStatus',
@@ -317,6 +317,8 @@ service cloud.firestore {
       allow create: if signedIn()
         && data().fromUid == request.auth.uid
         && data().code == code
+        // الكود هو السر الوحيد؛ 4 خانات قابلة للتخمين وتكشف جوال العميل.
+        && code.size() >= 12
         && data().claimed == false
         && data().size() <= 15
         && data().keys().hasOnly(['code', 'id', 'warrantyId', 'warrantySnapshot',
@@ -347,14 +349,19 @@ service cloud.firestore {
         && data().diff(resource.data).affectedKeys()
              .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid',
                   'claimedAt', 'tokenUsed', 'claimChannel', 'acceptedBy',
-                  'acceptedAt'])
+                  'acceptedAt', 'acceptedPhoneNormalized'])
         && optString('claimedBy', 200)
         && optDateLike('claimedAt')
         && (!('tokenUsed' in data()) || data().tokenUsed == true)
         && (!('claimChannel' in data())
             || data().claimChannel in ['link', 'qr', 'manual', 'banner', 'in_app'])
         && (!('acceptedBy' in data()) || data().acceptedBy == request.auth.uid)
-        && (!('acceptedAt' in data()) || data().acceptedAt == request.time);
+        && (!('acceptedAt' in data()) || data().acceptedAt == request.time)
+        // قبول ضمان موجه لجوال محدد: المطابقة في القواعد لا في الواجهة فقط.
+        && (!('acceptedBy' in data())
+            || !('consumerPhone' in resource.data.warrantySnapshot)
+            || data().get('acceptedPhoneNormalized', '')
+                 == resource.data.warrantySnapshot.consumerPhone);
       allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
     }
 
@@ -392,6 +399,13 @@ service cloud.firestore {
     // المستهدف عبر offerInbox أدناه حتى لا تنكشف أرقام العملاء.
     function validOffer() {
       return data().size() <= 22
+        // أرقام من استخدموا الخصم مكانها مستند خاص بالتاجر، لا مستند
+        // عروض يقرأه كل مسجل.
+        && !('usedBy' in data())
+        && !('usedAt' in data())
+        && (data().targetAudience == 'specific_phone'
+            || (!('targetPhone' in data())
+                && !('targetPhoneNormalized' in data())))
         && (!('validUntilMs' in data()) || data().validUntilMs is number)
         && (!('redemptionCount' in data())
             || (data().redemptionCount is int && data().redemptionCount >= 0))
@@ -470,7 +484,12 @@ service cloud.firestore {
       allow get, list: if signedIn()
         && request.auth.token.get('phone_number', '') == phone;
       allow create, update: if signedIn() && validOffer()
-        && data().targetPhoneNormalized == phone;
+        && data().targetPhoneNormalized == phone
+        && exists(/databases/$(database)/documents/offers/$(offerId))
+        && get(/databases/$(database)/documents/offers/$(offerId))
+             .data.merchantUid == request.auth.uid
+        && get(/databases/$(database)/documents/offers/$(offerId))
+             .data.targetPhoneNormalized == phone;
       allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
     }
 

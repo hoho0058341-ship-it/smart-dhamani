@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -488,7 +489,7 @@ export async function claimSharedTransfer(
         tokenUsed: true,
         claimChannel: channel,
         ...(decision === 'accepted'
-          ? { acceptedBy: uid, acceptedAt: serverTimestamp() }
+          ? { acceptedBy: uid, acceptedAt: serverTimestamp(), acceptedPhoneNormalized: enteredNormalized }
           : {}),
       });
       // Merchant original, same transaction, acceptance only. The
@@ -840,10 +841,12 @@ export async function deleteMyCloudData(uid: string): Promise<void> {
 export async function publishOffer(uid: string, offer: MerchantOffer): Promise<void> {
   assertOwner(uid);
   const shared = buildSharedOfferDoc(offer, uid);
-  await setDoc(doc(db, 'offers', offer.id), shared, { merge: true });
+  // usedBy/usedAt held customer phones in a doc every signed-in user
+  // can read; strip any legacy copy on every publish.
+  await setDoc(doc(db, 'offers', offer.id), { ...shared, usedBy: deleteField(), usedAt: deleteField() }, { merge: true });
   const inboxPhone = offerInboxPhone(offer);
   if (inboxPhone) {
-    await setDoc(doc(db, 'offerInbox', inboxPhone, 'offers', offer.id), shared, { merge: true });
+    await setDoc(doc(db, 'offerInbox', inboxPhone, 'offers', offer.id), { ...shared, usedBy: deleteField(), usedAt: deleteField() }, { merge: true });
   }
   const confirmed = await getDoc(doc(db, 'offers', offer.id));
   if (!confirmed.exists() || confirmed.data()?.merchantUid !== uid) {
