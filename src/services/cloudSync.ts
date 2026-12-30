@@ -54,12 +54,13 @@ export type { SharedMaintenanceEntry };
 
 export type { MerchantClaimUpdate };
 import { normalizePhone } from '../utils/acceptPhone';
+import { adaptClaim, adaptTransfer, adaptWarranty, SCHEMA_VERSION, toCloudRecord } from '../utils/schemaAdapter';
 
 function cleanRecord<T extends Record<string, unknown>>(
   record: T,
   collection?: string
 ): Record<string, unknown> {
-  return cleanRecordForCloud(record, collection);
+  return cleanRecordForCloud(toCloudRecord(record, collection), collection);
 }
 
 /** Fields a locked (verified/transferred) warranty may still change. */
@@ -542,7 +543,7 @@ export async function claimSharedTransfer(
 export async function loadTransfers(uid: string): Promise<PendingTransferRecord[]> {
   assertOwner(uid);
   const snap = await getDocs(collection(db, 'users', uid, 'transfers'));
-  const records = snap.docs.map((d) => ({ ...(d.data() as PendingTransferRecord), code: d.id }));
+  const records = snap.docs.map((d) => adaptTransfer(d.data(), d.id));
   // The shared doc is the claim source of truth: a code the recipient
   // claimed must read as claimed here too, so sender-side recovery can
   // never resurrect a warranty whose ownership really moved.
@@ -578,8 +579,8 @@ export async function loadUserData(
   ]);
   const tomb = tombSnap.exists() ? (tombSnap.data().deletedIds as unknown) : [];
   return {
-    warranties: wSnap.docs.map((d) => ({ ...(d.data() as Warranty), id: d.id })),
-    claims: cSnap.docs.map((d) => ({ ...(d.data() as Claim), id: d.id })),
+    warranties: wSnap.docs.map((d) => adaptWarranty(d.data(), d.id)),
+    claims: cSnap.docs.map((d) => adaptClaim(d.data(), d.id)),
     deletedIds: Array.isArray(tomb) ? tomb.filter((x) => typeof x === 'string') : [],
   };
 }
@@ -1088,3 +1089,55 @@ export function subscribeMaintenanceRecordsForConsumer(
     }
   );
 }
+
+/**
+ * Live mirror of this consumer's own warranties/claims/transfers and
+ * tombstones (Hassan, 2026-12-30: merchant updates must appear
+ * instantly). Read-only: subscribing uploads nothing. Refused/offline
+ * listeners deliver nothing; local state still shows.
+ */
+export function subscribeUserDataLive(
+  uid: string,
+  cb: (data: {
+    warranties?: Warranty[];
+    claims?: Claim[];
+    transfers?: PendingTransferRecord[];
+    deletedIds?: string[];
+  }) => void
+): () => void {
+  assertOwner(uid);
+  const noop = () => { /* rules/offline: keep local state */ };
+  const unsubs = [
+    onSnapshot(collection(db, 'users', uid, 'warranties'),
+      (snap) => cb({ warranties: snap.docs.map((d) => adaptWarranty(d.data(), d.id)) }), noop),
+    onSnapshot(collection(db, 'users', uid, 'claims'),
+      (snap) => cb({ claims: snap.docs.map((d) => adaptClaim(d.data(), d.id)) }), noop),
+    onSnapshot(collection(db, 'users', uid, 'transfers'),
+      (snap) => cb({ transfers: snap.docs.map((d) => adaptTransfer(d.data(), d.id)) }), noop),
+    onSnapshot(doc(db, 'users', uid, 'meta', 'tombstones'),
+      (snap) => {
+        const ids = snap.exists() ? (snap.data().deletedIds as unknown) : [];
+        cb({ deletedIds: Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [] });
+      }, noop),
+  ];
+  return () => unsubs.forEach((u) => u());
+}
+
+/**
+ * Schema version check: reads config/appMeta once. Returns the stored
+ * schemaVersion, or null when missing/refused (rules do not open it
+ * yet) — callers stay silent then. Only a version newer than this
+ * build's SCHEMA_VERSION warrants an update notice.
+ */
+export async function fetchSchemaVersion(): Promise<number | null> {
+  try {
+    const snap = await getDoc(doc(db, 'config', 'appMeta'));
+    if (!snap.exists()) return null;
+    const v = snap.data()?.schemaVersion;
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+export { SCHEMA_VERSION };

@@ -106,6 +106,9 @@ import {
   publishMerchantClaim,
   subscribeMerchantClaimsForConsumer,
   subscribeMaintenanceRecordsForConsumer,
+  subscribeUserDataLive,
+  fetchSchemaVersion,
+  SCHEMA_VERSION,
   deleteMerchantClaim,
   type SharedMaintenanceEntry,
 } from './services/cloudSync';
@@ -800,12 +803,75 @@ export default function App() {
     // restored; (re)subscribe whenever the live auth user matches it.
     let unsubscribeClaims: (() => void) | undefined;
     let unsubscribeMaintenance: (() => void) | undefined;
+    let unsubscribeLive: (() => void) | undefined;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       unsubscribeClaims?.();
       unsubscribeClaims = undefined;
       unsubscribeMaintenance?.();
       unsubscribeMaintenance = undefined;
+      unsubscribeLive?.();
+      unsubscribeLive = undefined;
       if (!user || user.uid !== uid) return;
+      // Live mirror (Hassan, 2026-12-30): merchant-side updates to this
+      // account's warranties/claims/transfers appear instantly. Merge
+      // is union-only with tombstones, so nothing local is wiped and
+      // subscribing uploads nothing.
+      try {
+        unsubscribeLive = subscribeUserDataLive(uid, (data) => {
+          const deleted = [...new Set([...deletedIdsRef.current, ...(data.deletedIds ?? [])])];
+          if (data.deletedIds) setDeletedIds(deleted);
+          if (data.warranties) {
+            const cloudById = new Map(data.warranties.map((w) => [w.id, w]));
+            const merged = mergeWithTombstones(warrantiesRef.current, data.warranties, deleted)
+              .map((w) => {
+                const cloud = cloudById.get(w.id);
+                if (!cloud) return w;
+                // Merchant-controlled states always win from the cloud.
+                return {
+                  ...w,
+                  status: cloud.status ?? w.status,
+                  consumerAcceptanceStatus: cloud.consumerAcceptanceStatus ?? w.consumerAcceptanceStatus,
+                  consumerDecisionAt: cloud.consumerDecisionAt ?? w.consumerDecisionAt,
+                  deliveryStatus: cloud.deliveryStatus ?? w.deliveryStatus,
+                  serviceHistory: cloud.serviceHistory ?? w.serviceHistory,
+                  auditLog: cloud.auditLog ?? w.auditLog,
+                };
+              });
+            if (JSON.stringify(merged) !== JSON.stringify(warrantiesRef.current)) setWarranties(merged);
+          }
+          if (data.claims) {
+            const merged = mergeWithTombstones(claimsRef.current, data.claims, deleted);
+            if (JSON.stringify(merged) !== JSON.stringify(claimsRef.current)) setClaims(merged);
+          }
+          if (data.transfers) {
+            const byCode = new Map(pendingTransfersRef.current.map((r) => [r.code, r]));
+            for (const r of data.transfers) {
+              const prev = byCode.get(r.code);
+              if (!prev) byCode.set(r.code, r);
+              else if (r.claimed && !prev.claimed) byCode.set(r.code, { ...prev, ...r });
+            }
+            const next = [...byCode.values()];
+            if (JSON.stringify(next) !== JSON.stringify(pendingTransfersRef.current)) {
+              setPendingTransfers(next);
+              const marked = markTransferredOut(warrantiesRef.current, next, uid);
+              if (marked !== warrantiesRef.current) setWarranties(marked);
+            }
+          }
+        });
+      } catch {
+        /* rules not published yet: local state still shows */
+      }
+      // Schema compatibility check, silent unless a newer schema exists.
+      void fetchSchemaVersion().then((v) => {
+        if (v !== null && v > SCHEMA_VERSION) {
+          showToast(
+            isEn
+              ? 'A newer app version is available. Please update ضماني الذكي.'
+              : 'يتوفر إصدار أحدث من التطبيق، يرجى تحديث ضماني الذكي.',
+            'error'
+          );
+        }
+      });
       try {
         unsubscribeMaintenance = subscribeMaintenanceRecordsForConsumer(uid, (entries) => {
           setMerchantMaintenance((prev) => {
@@ -876,6 +942,7 @@ export default function App() {
       unsubscribeAuth();
       unsubscribeClaims?.();
       unsubscribeMaintenance?.();
+      unsubscribeLive?.();
     };
   }, [portalSession?.accountId]);
 

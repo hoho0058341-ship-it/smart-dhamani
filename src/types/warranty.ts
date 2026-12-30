@@ -329,6 +329,15 @@ export interface Warranty {
   hiddenFromConsumerAt?: string;
   /** Append-only audit trail (notes/service edits on locked warranties) */
   auditLog?: WarrantyAuditEntry[];
+  /** Canonical schema fields mirrored by the safe adapter. */
+  invoiceNumber?: string;
+  productName?: string;
+  purchaseDate?: string;
+  expiryDate?: string;
+  transferId?: string;
+  schemaVersion?: number;
+  /** Future/unknown fields preserved untouched by the adapter. */
+  extra?: Record<string, unknown>;
   createdAt: string;
 }
 
@@ -372,6 +381,9 @@ export interface Claim {
   expiryDate?: string;
   transferId?: string;
   attachmentName?: string;
+  claimMediaUrl?: string;
+  schemaVersion?: number;
+  extra?: Record<string, unknown>;
   /** Merchant's reply from the shared merchantClaims document. */
   merchantReply?: string;
   /** Technician's reply (technicalReply) from the shared document. */
