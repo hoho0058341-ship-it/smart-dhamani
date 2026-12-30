@@ -14,6 +14,41 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      // App icon only (approved «ضمانك بجيبك» logo): the PNG is stored as
+      // base64 text so it can be pushed through the text-only connector.
+      // Decode it over every icon slot in dist (favicon, apple-touch,
+      // manifest 512/maskable) and over public/icon-512.png +
+      // icon-maskable-512.png so the APK workflow's sharp step, which runs
+      // after `npm run build`, generates launcher icons from the new logo.
+      // In-app logos (logo-shield.png / logo-full-trimmed.png) are untouched.
+      {
+        name: 'app-icon-from-base64',
+        apply: 'build',
+        closeBundle(error?: Error): void {
+          if (error) {
+            return;
+          }
+          const b64 = fs.readFileSync(
+            path.resolve(configDir, 'assets/app-icon-512.png.b64'),
+            'utf8'
+          );
+          const png = Buffer.from(b64.replace(/\s/g, ''), 'base64');
+          const distDir = path.resolve(configDir, 'dist');
+          for (const name of [
+            'icon-512.png',
+            'icon-maskable-512.png',
+            'icon-192.png',
+            'apple-touch-icon.png',
+            'favicon-64.png',
+            'favicon-32.png',
+          ]) {
+            fs.writeFileSync(path.join(distDir, name), png);
+          }
+          for (const name of ['icon-512.png', 'icon-maskable-512.png']) {
+            fs.writeFileSync(path.resolve(configDir, 'public', name), png);
+          }
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
