@@ -21,6 +21,9 @@ export default defineConfig(() => {
       // icon-maskable-512.png so the APK workflow's sharp step, which runs
       // after `npm run build`, generates launcher icons from the new logo.
       // v101: same approved logo also inside app (topbar/sidebar/login/splash).
+      // v102: black background removed — in-app logo slots get the truly
+      // transparent PNG (clean alpha, no black halo); icon slots get the
+      // same logo composited on white.
       {
         name: 'app-icon-from-base64',
         apply: 'build',
@@ -33,6 +36,11 @@ export default defineConfig(() => {
             'utf8'
           );
           const png = Buffer.from(b64.replace(/\s/g, ''), 'base64');
+          const logoB64 = fs.readFileSync(
+            path.resolve(configDir, 'assets/logo-transparent-512.png.b64'),
+            'utf8'
+          );
+          const logoPng = Buffer.from(logoB64.replace(/\s/g, ''), 'base64');
           const distDir = path.resolve(configDir, 'dist');
           for (const name of [
             'icon-512.png',
@@ -41,13 +49,17 @@ export default defineConfig(() => {
             'apple-touch-icon.png',
             'favicon-64.png',
             'favicon-32.png',
-            'logo-shield.png',
-            'logo-full-trimmed.png',
           ]) {
             fs.writeFileSync(path.join(distDir, name), png);
           }
-          for (const name of ['icon-512.png', 'icon-maskable-512.png', 'logo-shield.png', 'logo-full-trimmed.png']) {
+          for (const name of ['logo-shield.png', 'logo-full-trimmed.png']) {
+            fs.writeFileSync(path.join(distDir, name), logoPng);
+          }
+          for (const name of ['icon-512.png', 'icon-maskable-512.png']) {
             fs.writeFileSync(path.resolve(configDir, 'public', name), png);
+          }
+          for (const name of ['logo-shield.png', 'logo-full-trimmed.png']) {
+            fs.writeFileSync(path.resolve(configDir, 'public', name), logoPng);
           }
         },
       },
