@@ -45,7 +45,7 @@ import { IssuedWarrantyQRModal } from '../IssuedWarrantyQRModal';
 import { useLanguage } from '../../i18n';
 import { AddWarrantyIcon, MyWarrantiesIcon, WhatsAppIcon } from '../AppIcons';
 import { buildMerchantWarrantyWhatsAppUrl } from '../../utils/merchantWhatsApp';
-import { QuickChips } from '../QuickChips';
+import { SuggestionField } from '../QuickChips';
 import { OPTIONAL_PLACEHOLDER_AR, OPTIONAL_PLACEHOLDER_EN } from '../../utils/quickChips';
 
 interface MerchantWarrantiesTabProps {
@@ -123,8 +123,6 @@ export function MerchantWarrantiesTab({
   const [issueNotes, setIssueNotes] = useState('');
   const [issuePartNumber, setIssuePartNumber] = useState('');
   const [issueStorePhone, setIssueStorePhone] = useState(settings.supportPhone || '');
-  const productInputRef = useRef<HTMLInputElement | null>(null);
-  const brandInputRef = useRef<HTMLInputElement | null>(null);
   const [issuePurchase, setIssuePurchase] = useState(() => new Date().toISOString().slice(0, 10));
   const [serialScannerOpen, setSerialScannerOpen] = useState(false);
   const [correcting, setCorrecting] = useState<Warranty | null>(null);
@@ -463,16 +461,7 @@ export function MerchantWarrantiesTab({
               <label htmlFor="issue-product" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
                 {isEn ? 'Product / Device Name' : 'اسم المنتج / الجهاز'}
               </label>
-              <input
-                ref={productInputRef}
-                id="issue-product"
-                type="text"
-                value={issueProduct}
-                onChange={(e) => setIssueProduct(e.target.value)}
-                placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
-                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3.5 text-[14px] outline-none focus:border-[#198754] focus:bg-white focus:ring-2 focus:ring-[#198754]/20"
-              />
-              <QuickChips storeName={merchantName} field="product" value={issueProduct} isEn={isEn} inputRef={productInputRef} onPick={setIssueProduct} />
+              <SuggestionField id="issue-product" storeName={merchantName} field="product" value={issueProduct} isEn={isEn} placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR} onChange={setIssueProduct} />
             </div>
 
             <div>
@@ -669,16 +658,7 @@ export function MerchantWarrantiesTab({
               <label htmlFor="issue-brand" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">
                 {t.scanner.brandField}
               </label>
-              <input
-                ref={brandInputRef}
-                id="issue-brand"
-                type="text"
-                value={issueBrand}
-                onChange={(e) => setIssueBrand(e.target.value)}
-                placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR}
-                className="min-h-[42px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[13px] outline-none focus:border-[#198754] focus:bg-white"
-              />
-              <QuickChips storeName={merchantName} field="brand" value={issueBrand} isEn={isEn} inputRef={brandInputRef} onPick={setIssueBrand} />
+              <SuggestionField id="issue-brand" storeName={merchantName} field="brand" value={issueBrand} isEn={isEn} placeholder={isEn ? OPTIONAL_PLACEHOLDER_EN : OPTIONAL_PLACEHOLDER_AR} onChange={setIssueBrand} />
             </div>
             <div>
               <label htmlFor="issue-notes" className="mb-1.5 block text-[12px] font-bold text-[#3f5c4d]">

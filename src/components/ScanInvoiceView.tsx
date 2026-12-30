@@ -58,7 +58,7 @@ import { runOnDeviceOcr } from '../services/onDeviceOcr';
 import { isBlacklistedOcrLine } from '../utils/ocrLineItems';
 import { findExactDuplicateInvoice, hasWarrantiesFromVat } from '../utils/storeGrouping';
 import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
-import { QuickChips } from './QuickChips';
+import { SuggestionField } from './QuickChips';
 import { CustomerQRScannerModal } from './CustomerQRScannerModal';
 import {
   applyOptionalDefaults,
@@ -216,8 +216,6 @@ export function ScanInvoiceView({
   const previewRef = useRef<HTMLElement | null>(null);
   const productInputRef = useRef<HTMLInputElement | null>(null);
   const brandInputRef = useRef<HTMLInputElement | null>(null);
-  const extraProductRefs = useRef<Array<HTMLInputElement | null>>([]);
-  const extraBrandRefs = useRef<Array<HTMLInputElement | null>>([]);
   const monthsInputRef = useRef<HTMLInputElement | null>(null);
   const [ocrState, setOcrState] = useState<'idle' | 'preparing' | 'reading' | 'done' | 'empty' | 'failed'>('idle');
   const [ocrFilledCount, setOcrFilledCount] = useState(0);
@@ -1626,32 +1624,14 @@ export function ScanInvoiceView({
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.productField}
               </label>
-              <input
-                ref={productInputRef}
-                type="text"
-                value={draft.product}
-                readOnly={fieldLocked('product')}
-                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
-                onChange={(e) => setDraft({ ...draft, product: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
-              />
-              {!fieldLocked('product') && <QuickChips storeName={draft.store} field="product" value={draft.product} isEn={lang === 'en'} inputRef={productInputRef} onPick={(v) => setDraft({ ...draft, product: v })} />}
+              <SuggestionField storeName={draft.store} field="product" value={draft.product} isEn={lang === 'en'} readOnly={fieldLocked('product')} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(v) => setDraft({ ...draft, product: v })} />
             </div>
 
             <div>
               <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">
                 {t.scanner.brandField}
               </label>
-              <input
-                ref={brandInputRef}
-                type="text"
-                value={draft.brand}
-                readOnly={fieldLocked('brand')}
-                placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN}
-                onChange={(e) => setDraft({ ...draft, brand: e.target.value })}
-                className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
-              />
-              {!fieldLocked('brand') && <QuickChips storeName={draft.store} field="brand" value={draft.brand} isEn={lang === 'en'} inputRef={brandInputRef} onPick={(v) => setDraft({ ...draft, brand: v })} />}
+              <SuggestionField storeName={draft.store} field="brand" value={draft.brand} isEn={lang === 'en'} readOnly={fieldLocked('brand')} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(v) => setDraft({ ...draft, brand: v })} />
             </div>
 
             <div>
@@ -1823,41 +1803,29 @@ export function ScanInvoiceView({
                 onChange={(e) => setDraft({ ...draft, months: e.target.value, warrantyDays: undefined })}
                 className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] tabular-nums text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
               />
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {[
-                  { label: lang === 'ar' ? 'يوم واحد' : '1 day', days: 1, months: '' },
-                  { label: lang === 'ar' ? '7 أيام' : '7 days', days: 7, months: '' },
-                  { label: lang === 'ar' ? '30 يوم' : '30 days', days: 30, months: '' },
-                  { label: lang === 'ar' ? '6 أشهر' : '6 months', days: 0, months: '6' },
-                  { label: lang === 'ar' ? 'سنة' : '1 year', days: 0, months: '12' },
-                  { label: lang === 'ar' ? 'سنتان' : '2 years', days: 0, months: '24' },
-                  { label: lang === 'ar' ? 'مخصص' : 'Custom', days: 0, months: draft.months },
-                ].map((opt) => {
-                  const active = opt.days > 0
-                    ? draft.warrantyDays === opt.days
-                    : !draft.warrantyDays && opt.months !== '' && draft.months === opt.months;
-                  return (
-                    <button
-                      key={opt.label}
-                      type="button"
-                      onClick={() => {
-                        if (opt.label === (lang === 'ar' ? 'مخصص' : 'Custom')) {
-                          setDraft({ ...draft, warrantyDays: undefined });
-                          monthsInputRef.current?.focus();
-                        } else {
-                          setDraft({ ...draft, warrantyDays: opt.days > 0 ? opt.days : undefined, months: opt.months });
-                        }
-                      }}
-                      className={`min-h-[36px] rounded-full border px-3 text-[12px] font-bold transition-colors ${
-                        active
-                          ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white'
-                          : 'border-[#dcebe2] bg-white text-[#0f4c2c] hover:bg-[#e8f5ee]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+              <div className="relative mt-2">
+                <select
+                  aria-label={lang === 'ar' ? 'اختيار سريع لمدة الضمان' : 'Quick warranty duration'}
+                  value={draft.warrantyDays ? `d${draft.warrantyDays}` : ['6','12','24'].includes(draft.months) ? `m${draft.months}` : ''}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (!v) return;
+                    if (v === 'custom') { setDraft({ ...draft, warrantyDays: undefined }); monthsInputRef.current?.focus(); }
+                    else if (v.startsWith('d')) setDraft({ ...draft, warrantyDays: Number(v.slice(1)), months: '' });
+                    else setDraft({ ...draft, warrantyDays: undefined, months: v.slice(1) });
+                  }}
+                  className="min-h-[44px] w-full appearance-none rounded-xl border border-[#dcebe2] bg-[#f7fbf8] ps-3 pe-9 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white"
+                >
+                  <option value="">{lang === 'ar' ? 'اختيار سريع للمدة…' : 'Quick duration…'}</option>
+                  <option value="d1">{lang === 'ar' ? 'يوم واحد' : '1 day'}</option>
+                  <option value="d7">{lang === 'ar' ? '7 أيام' : '7 days'}</option>
+                  <option value="d30">{lang === 'ar' ? '30 يوم' : '30 days'}</option>
+                  <option value="m6">{lang === 'ar' ? '6 أشهر' : '6 months'}</option>
+                  <option value="m12">{lang === 'ar' ? 'سنة' : '1 year'}</option>
+                  <option value="m24">{lang === 'ar' ? 'سنتان' : '2 years'}</option>
+                  <option value="custom">{lang === 'ar' ? 'أخرى (إدخال يدوي)' : 'Other (type manually)'}</option>
+                </select>
+                <ChevronDown className="pointer-events-none absolute top-1/2 end-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
               </div>
               <div className="mt-2 flex items-center gap-2">
                 <label className="text-[11.5px] font-semibold text-[#0f4c2c]">{lang === 'ar' ? 'أو أيام مخصصة:' : 'Or custom days:'}</label>
@@ -1923,15 +1891,11 @@ export function ScanInvoiceView({
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.productField}</label>
-                  <input ref={(el) => { extraProductRefs.current[idx] = el; }} type="text" value={extra.product}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#d4a63a]" />
-                  {!extra.extracted && <QuickChips storeName={draft.store} field="product" value={extra.product} isEn={lang === 'en'} inputRef={{ current: extraProductRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: v } : x))} />}
+                  <SuggestionField storeName={draft.store} field="product" value={extra.product} isEn={lang === 'en'} readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, product: v } : x))} />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.brandField}</label>
-                  <input ref={(el) => { extraBrandRefs.current[idx] = el; }} type="text" value={extra.brand}
- readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(e) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: e.target.value } : x))} className="min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-white px-3 text-[14px] text-[#0f2e20] focus:border-[#d4a63a]" />
-                  {!extra.extracted && <QuickChips storeName={draft.store} field="brand" value={extra.brand} isEn={lang === 'en'} inputRef={{ current: extraBrandRefs.current[idx] ?? null }} onPick={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: v } : x))} />}
+                  <SuggestionField storeName={draft.store} field="brand" value={extra.brand} isEn={lang === 'en'} readOnly={Boolean(extra.extracted)} placeholder={lang === 'ar' ? OPTIONAL_PLACEHOLDER_AR : OPTIONAL_PLACEHOLDER_EN} onChange={(v) => setExtraProducts(extraProducts.map((x, i) => i === idx ? { ...x, brand: v } : x))} />
                 </div>
                 <div>
                   <label className="mb-1.5 block text-[12px] font-semibold text-[#0f4c2c]">{t.scanner.serialField}</label>

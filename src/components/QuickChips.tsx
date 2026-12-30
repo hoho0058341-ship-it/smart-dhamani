@@ -1,59 +1,86 @@
+import { useRef, useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { quickChipsFor } from '../utils/quickChips';
 
+const MANUAL = '__manual__';
+const fieldCls =
+  'min-h-[44px] w-full rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3 text-[14px] text-[#0f2e20] focus:border-[#1b6b3e] focus:bg-white';
+
 /**
- * Horizontally scrollable quick-choice chips under the product/brand
- * fields. The list follows the store sector detected from the QR store
- * name; the last chip clears the field and focuses it for manual entry.
+ * Suggestion field as a clean dropdown (same style as «المنتج المرتبط»
+ * in the claim form): options only appear when the field is pressed.
+ * The last option «أخرى (إدخال يدوي)» reveals a free-text input.
+ * The chosen/typed value is written to the exact same state variable
+ * the old text input + chips used, so saving is unchanged.
  */
-export function QuickChips({
+export function SuggestionField({
   storeName,
   field,
   value,
   isEn,
-  inputRef,
-  onPick,
+  onChange,
+  placeholder,
+  readOnly,
+  id,
 }: {
   storeName?: string | null;
   field: 'product' | 'brand';
   value: string;
   isEn: boolean;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
-  onPick: (value: string) => void;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  readOnly?: boolean;
+  id?: string;
 }) {
-  const chips = quickChipsFor(storeName, field);
+  const options = quickChipsFor(storeName, field);
+  const [manualChosen, setManualChosen] = useState(false);
+  const manualRef = useRef<HTMLInputElement | null>(null);
+  const isCustom = value.trim() !== '' && !options.includes(value);
+  const manual = manualChosen || isCustom;
+
+  if (readOnly) {
+    return <input id={id} type="text" value={value} readOnly placeholder={placeholder} className={fieldCls} />;
+  }
+
   return (
-    <div
-      className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      aria-label={isEn ? 'Quick suggestions' : 'اقتراحات سريعة'}
-    >
-      {chips.map((chip) => {
-        const active = value.trim() === chip;
-        return (
-          <button
-            key={chip}
-            type="button"
-            onClick={() => onPick(chip)}
-            className={`min-h-[36px] shrink-0 whitespace-nowrap rounded-full border px-3 text-[12px] font-bold transition-colors ${
-              active
-                ? 'border-[#1b6b3e] bg-[#1b6b3e] text-white'
-                : 'border-[#cfe6d8] bg-[#e8f5ee] text-[#0f4c2c] hover:bg-[#d8efe1]'
-            }`}
-          >
-            {chip}
-          </button>
-        );
-      })}
-      <button
-        type="button"
-        onClick={() => {
-          onPick('');
-          // Focus after the clear renders so the keyboard opens on the field.
-          window.setTimeout(() => inputRef?.current?.focus(), 30);
-        }}
-        className="min-h-[36px] shrink-0 whitespace-nowrap rounded-full border border-dashed border-[#1b6b3e]/60 bg-white px-3 text-[12px] font-bold text-[#0f4c2c] hover:bg-[#e8f5ee]"
-      >
-        {isEn ? '+ Other (type manually)' : '+ أخرى (إدخال يدوي)'}
-      </button>
-    </div>
+    <>
+      <div className="relative">
+        <select
+          id={id}
+          value={manual ? MANUAL : options.includes(value) ? value : ''}
+          onChange={(e) => {
+            const v = e.target.value;
+            if (v === MANUAL) {
+              setManualChosen(true);
+              if (!isCustom) onChange('');
+              window.setTimeout(() => manualRef.current?.focus(), 30);
+            } else {
+              setManualChosen(false);
+              onChange(v);
+            }
+          }}
+          className={`${fieldCls} appearance-none ps-3 pe-9`}
+        >
+          <option value="">{placeholder || (isEn ? 'Select…' : 'اختر…')}</option>
+          {options.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+          <option value={MANUAL}>{isEn ? 'Other (type manually)' : 'أخرى (إدخال يدوي)'}</option>
+        </select>
+        <ChevronDown className="pointer-events-none absolute top-1/2 end-3 h-4 w-4 -translate-y-1/2 text-[#5d786a]" />
+      </div>
+      {manual && (
+        <input
+          ref={manualRef}
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          onChange={(e) => onChange(e.target.value)}
+          className={`${fieldCls} mt-2`}
+        />
+      )}
+    </>
   );
 }

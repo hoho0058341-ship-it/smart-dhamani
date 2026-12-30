@@ -92,7 +92,7 @@ export function Topbar({
           <span className="whitespace-nowrap text-[14px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
-          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0a3820]">v95</span>
+          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0a3820]">v96</span>
         </button>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
