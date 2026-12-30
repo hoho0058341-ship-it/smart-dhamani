@@ -75,3 +75,27 @@ test('no confident items means no invented devices', () => {
   assert.deepEqual(extractOcrLineItems('متجر النور\nشكراً لزيارتكم\nالإجمالي شامل الضريبة 3220.00'), []);
   assert.deepEqual(extractOcrLineItems(''), []);
 });
+
+test('footer lines never become products (blacklist)', () => {
+  const items = extractOcrLineItems([
+    'متجر النور للإلكترونيات',
+    'الرقم الضريبي 300123456700003',
+    'جوال سامسونج جالاكسي 2600.00',
+    'Total 3220.00',
+    'الإجمالي شامل الضريبة 3220.00',
+    'المجموع 2800.00',
+    'الضريبة 420.00',
+    'VAT 420.00',
+    'Tax 420.00',
+    'Payment 3220.00',
+    'Payments 3220.00',
+    'دفع شبكة 3220.00',
+    'نقدي 3220.00',
+    'شكاوي والمقترحات 920012345',
+    'للتواصل جوال 0551234567',
+    'هاتف 0112345678',
+    'شكرا لزيارتكم',
+  ].join('\n'), { totalAmount: '3220.00' });
+  assert.equal(items.length, 1);
+  assert.match(items[0].product, /جوال سامسونج/);
+});

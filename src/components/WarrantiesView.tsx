@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   ChevronDown,
@@ -7,6 +8,8 @@ import {
   List,
   Search,
   ShieldCheck,
+  Store,
+  Wrench,
   X,
   XCircle,
 } from 'lucide-react';
@@ -22,6 +25,7 @@ import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
 import { WarrantyTable } from './WarrantyTable';
 import { useLanguage } from '../i18n';
+import { groupWarrantiesByStore } from '../utils/storeGrouping';
 
 interface WarrantiesViewProps {
   items: Array<{ warranty: Warranty; status: WarrantyStatusInfo }>;
@@ -42,6 +46,7 @@ interface WarrantiesViewProps {
   onOpenDetails: (warranty: Warranty) => void;
   onEdit: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
+  onStartTransfer?: (warranty: Warranty) => void;
   onAddNew: () => void;
   pendingAcceptanceCount?: number;
   rejectedCount?: number;
@@ -69,6 +74,7 @@ export function WarrantiesView({
   onOpenDetails,
   onEdit,
   onStartClaim,
+  onStartTransfer,
   onAddNew,
   pendingAcceptanceCount = 0,
   rejectedCount = 0,
@@ -88,9 +94,52 @@ export function WarrantiesView({
 
   const hasFilters = query.trim() !== '' || statusFilter !== 'all' || categoryFilter !== 'all';
 
+  // Safe store grouping (default): same VAT number = one store folder,
+  // invoices stay separate inside it, products keep independent cards.
+  const [groupMode, setGroupMode] = useState<'store' | 'cards'>('store');
+  const [collapsedStores, setCollapsedStores] = useState<Set<string>>(new Set());
+  const storeGroups = useMemo(() => groupWarrantiesByStore(items), [items]);
+  const toggleStore = (key: string) =>
+    setCollapsedStores((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+
   return (
     <section className="glass-card overflow-hidden">
       <div className="space-y-3 border-b border-[#dcebe2] p-3 min-[431px]:space-y-4 sm:p-5">
+        <div
+          role="tablist"
+          aria-label={lang === 'ar' ? 'طريقة عرض الضمانات' : 'Warranty display mode'}
+          className="inline-flex w-full rounded-full border border-[#dcebe2] bg-[#eef4f0] p-1 sm:w-auto"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={groupMode === 'store'}
+            onClick={() => setGroupMode('store')}
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-extrabold transition-colors sm:flex-initial ${
+              groupMode === 'store' ? 'bg-[#0f4c2c] text-white shadow-sm' : 'text-[#3f5c4d] hover:text-[#0f4c2c]'
+            }`}
+          >
+            <Store className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'عرض حسب المتجر' : 'By store'}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={groupMode === 'cards'}
+            onClick={() => setGroupMode('cards')}
+            className={`flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 text-[12.5px] font-extrabold transition-colors sm:flex-initial ${
+              groupMode === 'cards' ? 'bg-[#0f4c2c] text-white shadow-sm' : 'text-[#3f5c4d] hover:text-[#0f4c2c]'
+            }`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+            <span>{lang === 'ar' ? 'بطاقات منفردة' : 'Individual cards'}</span>
+          </button>
+        </div>
         <div className="flex flex-col justify-between gap-3 xl:flex-row xl:items-center">
           <div
             role="tablist"
@@ -293,6 +342,105 @@ export function WarrantiesView({
               {t.nav.add}
             </button>
           </div>
+        </div>
+      ) : groupMode === 'store' ? (
+        <div className="space-y-4 p-3 sm:p-5">
+          {storeGroups.map((group) => {
+            const expanded = !collapsedStores.has(group.key);
+            return (
+              <section key={group.key} className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => toggleStore(group.key)}
+                  aria-expanded={expanded}
+                  className="grid min-h-[56px] w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 bg-gradient-to-l from-[#0f4c2c] to-[#1b6b3e] px-4 py-3 text-start text-white"
+                >
+                  <span className="icon-3d grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/15 text-[#f0cb6c]">
+                    <Store className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-[14px] font-extrabold">{group.store || (lang === 'ar' ? 'متجر غير محدد' : 'Unspecified store')}</span>
+                    {group.vatNumber && (
+                      <span className="block text-[11px] text-white/80 tabular-nums" dir="ltr">
+                        {lang === 'ar' ? 'الرقم الضريبي: ' : 'VAT: '}{group.vatNumber}
+                      </span>
+                    )}
+                  </span>
+                  <span className="col-span-3 w-fit shrink-0 rounded-full bg-[#d4a63a] px-2.5 py-1 text-[11px] font-extrabold text-[#0f2e20] tabular-nums">
+                    {lang === 'ar'
+                      ? `${group.invoices.length} فواتير • ${group.productCount} منتجات`
+                      : `${group.invoices.length} invoices • ${group.productCount} products`}
+                  </span>
+                  <ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                </button>
+                {expanded && (
+                  <div className="space-y-3 p-3 sm:p-4">
+                    {group.invoices.map((invoice) => (
+                      <div key={invoice.key} className="rounded-2xl border border-[#e3efe8] bg-[#f7fbf8] p-3">
+                        <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] font-extrabold text-[#0f4c2c]">
+                          <span>
+                            {lang === 'ar' ? 'فاتورة' : 'Invoice'}
+                            {invoice.invoice ? ` #${invoice.invoice}` : ''}
+                          </span>
+                          {invoice.purchase && (
+                            <span className="font-semibold text-[#5d786a] tabular-nums" dir="ltr">
+                              {invoice.purchase.split('-').reverse().join('/')}
+                              {invoice.invoiceTime ? ` ${invoice.invoiceTime}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        <div className="space-y-2">
+                          {invoice.items.map(({ warranty, status }) => (
+                            <article key={warranty.id} className="rounded-xl border border-[#e3efe8] bg-white p-3">
+                              <button type="button" onClick={() => onOpenDetails(warranty)} className="block w-full text-start">
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="min-w-0 flex-1 truncate text-[13.5px] font-extrabold text-[#0f2e20]">{warranty.product}</span>
+                                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
+                                    status.key === 'active'
+                                      ? 'bg-[#e8f5ee] text-[#155a34]'
+                                      : status.key === 'warning'
+                                        ? 'bg-[#fff4e6] text-[#a5560e]'
+                                        : 'bg-[#fceeee] text-[#c84b4b]'
+                                  }`}>
+                                    {status.label}
+                                  </span>
+                                </span>
+                                {warranty.serialNumber && (
+                                  <span className="mt-1 block truncate text-[11.5px] text-[#5d786a] tabular-nums" dir="ltr">
+                                    {warranty.serialNumber}
+                                  </span>
+                                )}
+                              </button>
+                              <div className="mt-2.5 flex flex-wrap gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => onStartClaim(warranty)}
+                                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f4c2c] px-3 text-[12px] font-extrabold text-white hover:bg-[#0b3e26] sm:flex-initial"
+                                >
+                                  <Wrench className="h-4 w-4 text-[#f0cb6c]" />
+                                  <span>{lang === 'ar' ? 'طلب صيانة' : 'Maintenance'}</span>
+                                </button>
+                                {onStartTransfer && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onStartTransfer(warranty)}
+                                    className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#1b6b3e]/40 bg-[#e8f5ee] px-3 text-[12px] font-extrabold text-[#0f4c2c] hover:bg-[#d6eddf] sm:flex-initial"
+                                  >
+                                    <ArrowLeftRight className="h-4 w-4 text-[#1b6b3e]" />
+                                    <span>{lang === 'ar' ? 'نقل الضمان' : 'Transfer'}</span>
+                                  </button>
+                                )}
+                              </div>
+                            </article>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </div>
       ) : viewMode === 'grid' ? (
         <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">

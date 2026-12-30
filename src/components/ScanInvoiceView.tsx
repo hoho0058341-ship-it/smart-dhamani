@@ -55,7 +55,8 @@ import { selectInvoiceAndSerials } from '../utils/multiBarcode';
 import { CropRegionEditor } from './CropRegionEditor';
 import { formatAmountEn } from '../utils/ocrFields';
 import { runOnDeviceOcr } from '../services/onDeviceOcr';
-import { expandLineItems } from '../utils/ocrLineItems';
+import { isBlacklistedOcrLine } from '../utils/ocrLineItems';
+import { findExactDuplicateInvoice, hasWarrantiesFromVat } from '../utils/storeGrouping';
 import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
 import { QuickChips } from './QuickChips';
 import { CustomerQRScannerModal } from './CustomerQRScannerModal';
@@ -143,6 +144,8 @@ interface ScanInvoiceViewProps {
   onSwitchToManual: () => void;
   /** Manual claim-code entry (camera denied fallback). */
   onOpenManualCode?: () => void;
+  /** Open an already-saved warranty (exact duplicate invoice guard). */
+  onOpenExistingWarranty?: (warranty: Warranty) => void;
   onNotify: (message: string, tone?: 'success' | 'error') => void;
 }
 
@@ -166,6 +169,7 @@ export function ScanInvoiceView({
   onLogSecurityAlert,
   onSwitchToManual,
   onOpenManualCode,
+  onOpenExistingWarranty,
   onNotify,
 }: ScanInvoiceViewProps) {
   const { t, lang, formatCategory } = useLanguage();
@@ -255,6 +259,27 @@ export function ScanInvoiceView({
     return findDuplicateSerial(existingWarranties, draft.serialNumber);
   }, [draft?.serialNumber, existingWarranties]);
 
+  // Exact duplicate guard: same VAT + QR date/time + total. It blocks
+  // only when the main product is the same one (or still empty); typing
+  // a different device from the same invoice still adds it to the
+  // store folder instead of merging or duplicating the invoice.
+  const exactDuplicateMatch = useMemo(() => {
+    if (!draft || draft.source !== 'zatca_qr') return undefined;
+    const match = findExactDuplicateInvoice(existingWarranties, {
+      vatNumber: draft.vatNumber,
+      purchase: draft.purchase,
+      invoiceTime: draft.invoiceTime,
+      price: draft.price,
+    });
+    if (!match) return undefined;
+    return !draft.product.trim() || isSameInvoiceDuplicate(match, draft) ? match : undefined;
+  }, [draft, existingWarranties]);
+
+  const hasPreviousFromStore = useMemo(
+    () => Boolean(draft && !exactDuplicateMatch && hasWarrantiesFromVat(existingWarranties, draft.vatNumber)),
+    [draft, exactDuplicateMatch, existingWarranties]
+  );
+
   // On-device OCR (free, no Blaze): runs automatically on the captured
   // invoice photo right after scanning/uploading, and again from the
   // manual button. Fills empty fields only, never replaces verified
@@ -286,8 +311,16 @@ export function ScanInvoiceView({
           }
         };
         fill('store', fields.store);
-        fill('product', fields.product);
-        fill('brand', fields.brand);
+        // Product/brand from OCR are a suggestion the user confirms or
+        // corrects — never locked, and never a footer/blacklist line.
+        if (!next.product && fields.product && !isBlacklistedOcrLine(fields.product)) {
+          next.product = fields.product;
+          filled += 1;
+        }
+        if (!next.brand && fields.brand && !isBlacklistedOcrLine(fields.brand)) {
+          next.brand = fields.brand;
+          filled += 1;
+        }
         fill('serialNumber', fields.serialNumber);
         fill('invoice', fields.invoice);
         fill('months', fields.months);
@@ -302,57 +335,32 @@ export function ScanInvoiceView({
         next.extractedFields = [...extracted];
         return next;
       });
-      // Devices come from the printed invoice lines (the ZATCA QR holds
-      // only seller/VAT/date/total/VAT). Each device line becomes its
-      // own card on the same invoice; serials already read from linear
-      // barcodes are kept in order, and user-typed cards are not touched.
-      const cards = expandLineItems(items);
+      // No random extra products from OCR: footer/totals/payment lines
+      // are blacklisted in the parser, and even clear device lines do
+      // not auto-create extra cards. At most the first clear device
+      // line fills the main product name for the user to confirm;
+      // other devices are added manually or by scanning their serial
+      // barcode with «+ إضافة منتج آخر لنفس الفاتورة».
+      const cards = items;
       const currentDraft = draftRef.current;
       if (cards.length && currentDraft && currentDraft.source !== 'smart_qr') {
-        const existingExtras = extraProductsRef.current;
-        const userTypedExtras = existingExtras.some((x) => x.product.trim());
-        const serialPool = [
-          currentDraft.serialNumber,
-          ...existingExtras.map((x) => x.serialNumber),
-        ].filter((s) => s.trim());
-        if (!currentDraft.product.trim() || !userTypedExtras) {
-          const [first, ...rest] = cards;
-          setDraft((prev) => {
-            if (!prev) return prev;
-            const next = { ...prev };
-            const ex = new Set(next.extractedFields ?? []);
-            if (!next.product.trim()) {
-              next.product = first.product;
-              ex.add('product');
-              filled += 1;
-            }
-            if (!next.brand.trim() && first.brand) { next.brand = first.brand; ex.add('brand'); }
-            next.extractedFields = [...ex];
-            if (!next.serialNumber.trim() && serialPool[0]) {
-              next.serialNumber = serialPool[0];
-            }
-            return next;
-          });
-          const restSerials = serialPool.slice(
-            currentDraft.serialNumber.trim() || serialPool[0] ? 1 : 0
-          );
-          setExtraProducts(
-            rest.map((item, i) => ({
-              product: item.product,
-              brand: item.brand || '',
-              serialNumber: restSerials[i] || '',
-              partNumber: '',
-              price: item.unitPrice || '',
-              extracted: true,
-            }))
-          );
-          if (cards.length > 1) {
-            onNotify(
-              lang === 'ar'
-                ? `وجدنا ${cards.length} أجهزة في الفاتورة — أنشأنا بطاقة لكل جهاز على نفس الفاتورة، راجعها قبل الحفظ.`
-                : `Found ${cards.length} devices on the invoice — one card per device on the same invoice; review before saving.`
-            );
+        const [first] = cards;
+        setDraft((prev) => {
+          if (!prev) return prev;
+          const next = { ...prev };
+          if (!next.product.trim() && !isBlacklistedOcrLine(first.product)) {
+            next.product = first.product;
+            filled += 1;
           }
+          if (!next.brand.trim() && first.brand) next.brand = first.brand;
+          return next;
+        });
+        if (cards.length > 1) {
+          onNotify(
+            lang === 'ar'
+              ? `قرأنا ${cards.length} أسطر أجهزة محتملة — عبّينا أول منتج فقط حتى لا تتولد منتجات وهمية. أضف باقي الأجهزة يدوياً أو بمسح باركودها.`
+              : `Read ${cards.length} possible device lines — filled only the first product so no phantom products are created. Add the rest manually or by scanning their barcodes.`
+          );
         }
       }
       setOcrFilledCount(filled);
@@ -900,6 +908,10 @@ export function ScanInvoiceView({
       });
       return;
     }
+    if (exactDuplicateMatch) {
+      setValidationError(lang === 'ar' ? 'هذه الفاتورة محفوظة مسبقاً' : 'This invoice is already saved');
+      return;
+    }
     if (duplicateInvoiceMatch) {
       setValidationError(t.antiFraud.duplicateInvoiceAlert);
       onLogSecurityAlert({
@@ -1330,8 +1342,43 @@ export function ScanInvoiceView({
             )}
           </div>
 
+          {exactDuplicateMatch && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3.5 text-[#c84b4b]">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-[13px] font-extrabold">{lang === 'ar' ? 'هذه الفاتورة محفوظة مسبقاً' : 'This invoice is already saved'}</p>
+                  <p className="text-[11.5px] text-[#7c2d2d]">
+                    {exactDuplicateMatch.store} — {exactDuplicateMatch.product}
+                    {exactDuplicateMatch.invoice ? ` (${exactDuplicateMatch.invoice})` : ''}
+                  </p>
+                </div>
+              </div>
+              {onOpenExistingWarranty && (
+                <button
+                  type="button"
+                  onClick={() => onOpenExistingWarranty(exactDuplicateMatch)}
+                  className="min-h-[40px] rounded-lg bg-[#0f4c2c] px-3.5 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
+                >
+                  {lang === 'ar' ? 'فتح الفاتورة المحفوظة' : 'Open saved invoice'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {hasPreviousFromStore && (
+            <div className="mb-4 flex items-start gap-2 rounded-xl border border-[#b7dcc6] bg-[#eef7f1] p-3.5 text-[#0f4c2c]">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#1b6b3e]" />
+              <p className="text-[12.5px] font-bold leading-relaxed">
+                {lang === 'ar'
+                  ? 'لديك ضمانات سابقة من هذا المتجر، ستُضاف هذه الفاتورة تلقائياً داخل ملف المتجر'
+                  : 'You already have warranties from this store; this invoice will be added to the store folder automatically'}
+              </p>
+            </div>
+          )}
+
           {/* Duplicate Invoice Alert */}
-          {duplicateInvoiceMatch && (
+          {duplicateInvoiceMatch && !exactDuplicateMatch && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#f5c2c7] bg-[#fceeee] p-3.5 text-[#c84b4b]">
               <div className="flex items-start gap-2">
                 <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -1849,6 +1896,19 @@ export function ScanInvoiceView({
             </div>
           </div>
 
+          {extraProducts.length > 0 && (
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setExtraProducts([])}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[#f2c6c6] bg-white px-3.5 text-[12.5px] font-extrabold text-[#c84b4b] hover:bg-[#fceeee]"
+              >
+                <Trash2 className="h-4 w-4" />
+                <span>{lang === 'ar' ? 'مسح / حذف المنتجات الإضافية' : 'Clear extra products'}</span>
+              </button>
+            </div>
+          )}
+
           {extraProducts.map((extra, idx) => (
             <div key={idx} className="mt-4 rounded-2xl border border-[#cfe6d8] bg-[#f7fbf8] p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
@@ -1954,7 +2014,7 @@ export function ScanInvoiceView({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={Boolean(duplicateInvoiceMatch || duplicateSerialMatch)}
+            disabled={Boolean(exactDuplicateMatch || duplicateInvoiceMatch || duplicateSerialMatch)}
             className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCircle2 className="h-5 w-5" />

@@ -3282,6 +3282,7 @@ export default function App() {
               onOpenMinistryReport={handleOpenMinistryReport}
               onLogSecurityAlert={handleLogSecurityAlert}
               onSwitchToManual={handleOpenAddForm}
+              onOpenExistingWarranty={(w) => { setActiveView('warranties'); setSelectedWarrantyId(w.id); }}
               onNotify={showToast}
             />
           )}
@@ -3319,6 +3320,7 @@ export default function App() {
               onOpenDetails={(w) => setSelectedWarrantyId(w.id)}
               onEdit={handleEditWarranty}
               onStartClaim={handleStartClaim}
+              onStartTransfer={handleOpenTransferModal}
               onAddNew={handleOpenAddForm}
               pendingAcceptanceCount={incomingPendingWarranties.length}
               rejectedCount={rejectedWarrantiesCount}

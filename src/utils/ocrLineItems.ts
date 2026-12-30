@@ -22,17 +22,29 @@ export interface OcrLineItem {
 
 const MAX_ITEMS = 10;
 
+// Footer / totals / payment / contact lines are never products. This
+// blacklist is checked before any priced-line logic, so a footer line
+// carrying an amount (Total, Payment, شكاوي والمقترحات…) can never
+// become a random extra product card. Contact words (جوال/هاتف) only
+// blacklist in a contact context, so «جوال سامسونج» stays a product.
 const SKIP_LINE =
-  /الإجمالي|إجمالي|المجموع|قبل\s*الضريبة|شامل\s*الضريبة|ضريبة\s*القيمة|قيمة\s*الضريبة|الخصم|خصم|نقداً|نقدا|كاش|مدى|بطاقة|تحويل|الباقي|المتبقي|المدفوع|الدفع|sub\s*total|grand\s*total|total\s*(?:incl|due|amount)|vat\s*(?:amount|total)?\s*[:：]?\s*\d|discount|cash|change|paid|balance|payment/i;
+  /الإجمالي|إجمالي|المجموع|الضريبة|قبل\s*الضريبة|شامل\s*الضريبة|ضريبة\s*القيمة|قيمة\s*الضريبة|الخصم|خصم|نقداً|نقدا|نقدي|كاش|مدى|شبكة|بطاقة|تحويل|الباقي|المتبقي|المدفوع|الدفع|دفع|شكاوي|شكاوى|مقترحات|تواصل|شكراً|شكرا|\btotal\b|sub\s*total|grand\s*total|\bpayments?\b|\bvat\b|\btax\b|discount|cash|change|paid|balance/i;
 
 const HEADER_LINE =
   /^(?:الصنف|المنتج|اسم\s*المنتج|الوصف|البيان|الكمية|العدد|سعر\s*الوحدة|السعر|المبلغ|item|description|qty|quantity|unit\s*price|price|amount|total)[\s:：|/-]*$/i;
 
 const META_LINE =
-  /فاتورة\s*ضريبية|رقم\s*الفاتورة|invoice\s*(?:no|number|#)|الرقم\s*الضريبي|vat\s*(?:no|number|reg)|السجل\s*التجاري|التاريخ|الوقت|date|time|الهاتف\s*[:：]|الجوال\s*[:：]|(?:phone|tel)\s*[:：]|العنوان|address|شكراً|شكرا|thank|الرقم\s*التسلسلي|serial|imei|ضمان\s*(?:سنة|سنتين|\d)|warranty\s*\d/i;
+  /فاتورة\s*ضريبية|رقم\s*الفاتورة|invoice\s*(?:no|number|#)|الرقم\s*الضريبي|vat\s*(?:no|number|reg)|السجل\s*التجاري|التاريخ|الوقت|date|time|(?:الهاتف|الجوال|هاتف|جوال)\s*[:：]\s*\+?\d|(?:الهاتف|الجوال|هاتف|جوال)\s+(?:\+?9665\d{8}|05\d{8}|0\d{9,10})\b|(?:phone|tel|mobile)\s*[:：]\s*\+?\d|(?:phone|tel|mobile)\s+(?:\+?9665\d{8}|05\d{8}|0\d{9,10})\b|العنوان|address|thank|الرقم\s*التسلسلي|serial|imei|ضمان\s*(?:سنة|سنتين|\d)|warranty\s*\d/i;
+
+/** True when an OCR line is footer/totals/payment/contact, not a product. */
+export function isBlacklistedOcrLine(line: string): boolean {
+  const text = normalizeDigits(line || '').trim();
+  if (!text) return true;
+  return SKIP_LINE.test(text) || HEADER_LINE.test(text) || META_LINE.test(text);
+}
 
 const DEVICE_WORD =
-  /جوال|هاتف|شاشة|تلفزيون|سماعة|سماعات|ثلاجة|فريزر|مكيف|غسالة|نشافة|فرن|ميكرويف|مكنسة|لابتوب|كمبيوتر|تابلت|ساعة\s*ذكية|راوتر|بطارية|دينمو|سلف|كمبروسر|رديتر|فحمات|مساعد|مقص|عكس|phone|mobile|iphone|galaxy|tv|television|screen|headphone|earbuds|airpods|fridge|refrigerator|washer|dryer|oven|microwave|laptop|tablet|watch|router|battery|speaker|camera|console|playstation|xbox/i;
+  /جوال|هاتف|شاشة|تلفزيون|سماعة|سماعات|ثلاجة|فريزر|مكيف|غسالة|نشافة|فرن|ميكرويف|مكنسة|لابتوب|كمبيوتر|تابلت|ساعة\s*ذكية|راوتر|بطارية|شاحن|كابل|كفر|غطاء|فلتر|زيت|إطار|كفرات|مصباح|دينمو|سلف|كمبروسر|رديتر|فحمات|مساعد|مقص|عكس|phone|mobile|iphone|galaxy|tv|television|screen|headphone|earbuds|airpods|fridge|refrigerator|washer|dryer|oven|microwave|laptop|tablet|watch|router|battery|charger|cable|speaker|camera|console|playstation|xbox/i;
 
 const BRANDS: Array<[RegExp, string]> = [
   [/samsung|سامسونج/i, 'Samsung'], [/apple|آبل|ابل|iphone|ايفون|آيفون/i, 'Apple'],
