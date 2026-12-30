@@ -891,6 +891,47 @@ export async function fetchOffersForConsumer(
   return [...byId.values()];
 }
 
+/**
+ * Live offers for a signed-in customer (Hassan, 2026-12-30): a merchant
+ * pressing «نشر العرض» must reach individuals instantly, with no manual
+ * refresh and no app restart. Public offers and the customer's targeted
+ * inbox are both watched with onSnapshot; either snapshot re-emits the
+ * merged list. Returns the unsubscribe function.
+ */
+export function subscribeOffersForConsumer(
+  consumerPhone: string | undefined,
+  onOffers: (offers: MerchantOffer[]) => void
+): () => void {
+  let publicOffers: MerchantOffer[] = [];
+  let inboxOffers: MerchantOffer[] = [];
+  const emit = () => {
+    const byId = new Map<string, MerchantOffer>();
+    for (const o of publicOffers) byId.set(o.id, o);
+    for (const o of inboxOffers) byId.set(o.id, o);
+    onOffers([...byId.values()]);
+  };
+  const unsubPublic = onSnapshot(
+    query(collection(db, 'offers'), where('targetAudience', 'in', ['all', 'expiring_soon'])),
+    (snap) => {
+      publicOffers = snap.docs.map((d) => ({ ...(d.data() as MerchantOffer), id: d.id }));
+      emit();
+    },
+    () => { /* transient/rules error: next auth change resubscribes */ }
+  );
+  const inboxPhone = normalizePhone(consumerPhone);
+  const unsubInbox = inboxPhone
+    ? onSnapshot(
+        collection(db, 'offerInbox', inboxPhone, 'offers'),
+        (snap) => {
+          inboxOffers = snap.docs.map((d) => ({ ...(d.data() as MerchantOffer), id: d.id }));
+          emit();
+        },
+        () => { /* targeted offers need a verified phone; public ones still flow */ }
+      )
+    : () => undefined;
+  return () => { unsubPublic(); unsubInbox(); };
+}
+
 /* ---------- Offer redemption (استخدام / استبدال العروض) ---------- */
 
 /** This customer's redeemed offers, keyed by offerId (card state). */

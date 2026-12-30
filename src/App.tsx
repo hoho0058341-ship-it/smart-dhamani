@@ -102,6 +102,7 @@ import {
   deleteOfferCloud,
   fetchMerchantOffers,
   fetchOffersForConsumer,
+  subscribeOffersForConsumer,
   fetchMyOfferRedemptions,
   publishMerchantClaim,
   subscribeMerchantClaimsForConsumer,
@@ -2655,18 +2656,28 @@ export default function App() {
         if (cloudOffers.length) setOffers((prev) => mergeOffers(prev, cloudOffers));
       })();
     } else {
-      void (async () => {
-        // Profile phoneNormalized gates the targeted-offer inbox rules.
-        await saveUserProfile(portalSession).catch(() => undefined);
-        const fetched = await fetchOffersForConsumer(portalSession.phone).catch(
-          () => [] as MerchantOffer[]
-        );
-        if (fetched.length) setRemoteOffers(fetched);
-        const redeemed = await fetchMyOfferRedemptions(uid).catch(
-          () => ({}) as Record<string, import('./types/warranty').OfferRedemption>
-        );
-        setOfferRedemptions(redeemed);
-      })();
+      // Live offers (Hassan, 2026-12-30): subscribe once Firebase auth
+      // matches the saved session, so a merchant publishing an offer
+      // reaches this customer instantly — no refresh, no restart. The
+      // previous one-time fetch also ran before auth was restored on
+      // app open, failed silently, and was never retried.
+      let unsubscribeOffers: (() => void) | undefined;
+      const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+        unsubscribeOffers?.();
+        unsubscribeOffers = undefined;
+        if (!user || user.uid !== uid) return;
+        void saveUserProfile(portalSession).catch(() => undefined);
+        unsubscribeOffers = subscribeOffersForConsumer(portalSession.phone, (fetched) => {
+          setRemoteOffers(fetched);
+        });
+        void fetchMyOfferRedemptions(uid)
+          .then(setOfferRedemptions)
+          .catch(() => undefined);
+      });
+      return () => {
+        unsubscribeAuth();
+        unsubscribeOffers?.();
+      };
     }
   }, [portalSession]);
 
