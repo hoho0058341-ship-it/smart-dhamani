@@ -82,7 +82,7 @@ export function Topbar({
           aria-label={t.brandName}
           className="flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-0.5 py-1 transition-opacity hover:opacity-90 lg:hidden"
         >
-          <span className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 min-[431px]:h-8 min-[431px]:w-8 shadow-sm">
+          <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-0.5 min-[431px]:h-8 min-[431px]:w-8 shadow-sm">
             <img
               src={`${import.meta.env.BASE_URL}logo-shield.png`}
               alt={t.brandName}
@@ -92,7 +92,7 @@ export function Topbar({
           <span className="whitespace-nowrap text-[14px] font-extrabold min-[431px]:text-[14px] leading-none tracking-tight text-white min-[400px]:text-[15px] sm:text-[16px]">
             {t.brandName}
           </span>
-          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0a3820]">v100</span>
+          <span className="shrink-0 rounded-full bg-gradient-to-b from-[#f0cb6c] to-[#d4a63a] px-1.5 py-0.5 text-[9px] font-extrabold leading-none text-[#0a3820]">v101</span>
         </button>
 
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">

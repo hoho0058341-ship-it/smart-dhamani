@@ -469,7 +469,7 @@ export function AuthPortalScreen({
     return (
       <div dir={dir} className="grid min-h-screen place-items-center bg-[#f4f7f5] px-4 text-[#0f2e20]">
         <div className="w-full max-w-[440px] rounded-[24px] border border-[#dcebe2] bg-white p-6 text-center shadow-[0_14px_40px_rgba(15,76,44,0.08)]">
-          <img src={`${import.meta.env.BASE_URL}logo-shield.png`} alt={t.brandName} className="mx-auto h-14 w-14 object-contain" />
+          <img src={`${import.meta.env.BASE_URL}logo-shield.png`} alt={t.brandName} className="mx-auto h-20 w-20 object-contain" />
           <p className="mt-4 text-[15px] font-bold leading-relaxed text-[#0f4c2c]">
             هذا التطبيق مخصص لحسابات الأفراد (المستهلكين) فقط. للدخول إلى حساب منشأتك، يرجى استخدام بوابة ضماني الذكي للمنشآت
           </p>
@@ -506,7 +506,7 @@ export function AuthPortalScreen({
                 <img
                   src={`${import.meta.env.BASE_URL}logo-shield.png`}
                   alt={t.brandName}
-                  className="h-10 w-10 object-contain"
+                  className="h-14 w-14 object-contain"
                 />
                 <div className="text-start leading-tight">
                   <p className="text-[17px] font-extrabold text-[#0f4c2c]">{t.brandName}</p>

@@ -20,7 +20,7 @@ export default defineConfig(() => {
       // manifest 512/maskable) and over public/icon-512.png +
       // icon-maskable-512.png so the APK workflow's sharp step, which runs
       // after `npm run build`, generates launcher icons from the new logo.
-      // In-app logos (logo-shield.png / logo-full-trimmed.png) are untouched.
+      // v101: same approved logo also inside app (topbar/sidebar/login/splash).
       {
         name: 'app-icon-from-base64',
         apply: 'build',
@@ -41,10 +41,12 @@ export default defineConfig(() => {
             'apple-touch-icon.png',
             'favicon-64.png',
             'favicon-32.png',
+            'logo-shield.png',
+            'logo-full-trimmed.png',
           ]) {
             fs.writeFileSync(path.join(distDir, name), png);
           }
-          for (const name of ['icon-512.png', 'icon-maskable-512.png']) {
+          for (const name of ['icon-512.png', 'icon-maskable-512.png', 'logo-shield.png', 'logo-full-trimmed.png']) {
             fs.writeFileSync(path.resolve(configDir, 'public', name), png);
           }
         },
