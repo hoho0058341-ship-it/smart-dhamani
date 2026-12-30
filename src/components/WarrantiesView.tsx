@@ -97,10 +97,12 @@ export function WarrantiesView({
   // Safe store grouping (default): same VAT number = one store folder,
   // invoices stay separate inside it, products keep independent cards.
   const [groupMode, setGroupMode] = useState<'store' | 'cards'>('store');
-  const [collapsedStores, setCollapsedStores] = useState<Set<string>>(new Set());
+  // All store folders start collapsed (also on every return to this tab,
+  // since the view remounts); a store opens only when the user taps it.
+  const [expandedStores, setExpandedStores] = useState<Set<string>>(new Set());
   const storeGroups = useMemo(() => groupWarrantiesByStore(items), [items]);
   const toggleStore = (key: string) =>
-    setCollapsedStores((prev) => {
+    setExpandedStores((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
@@ -346,7 +348,7 @@ export function WarrantiesView({
       ) : groupMode === 'store' ? (
         <div className="space-y-4 p-3 sm:p-5">
           {storeGroups.map((group) => {
-            const expanded = !collapsedStores.has(group.key);
+            const expanded = expandedStores.has(group.key);
             return (
               <section key={group.key} className="overflow-hidden rounded-2xl border border-[#dcebe2] bg-white shadow-xs">
                 <button
