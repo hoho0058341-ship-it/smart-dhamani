@@ -91,6 +91,7 @@ import {
   cancelTransferCode,
   checkIssuedLinkStatuses,
   fetchSharedTransfer,
+  inspectSharedTransfer,
   loadTransfers,
   publishTransferCode,
   saveUserProfile,
@@ -121,6 +122,12 @@ import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot
 import { formatTransferDateTime } from './utils/transferTime';
 import { buildCustomerDeclarationFields, buildSenderDeclarationFields } from './utils/declaration';
 import { sameInvoiceSiblings } from './utils/transferSelection';
+import {
+  classifyPendingInbox,
+  countPendingAcceptance,
+  isCountableInboxStatus,
+  type InboxCheck,
+} from './utils/pendingAcceptance';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
@@ -194,6 +201,7 @@ const NotificationsModal = lazy(() => import('./components/NotificationsModal').
 const MinistryReportModal = lazy(() => import('./components/MinistryReportModal').then((m) => ({ default: m.MinistryReportModal })));
 const ConsumerQRModal = lazy(() => import('./components/ConsumerQRModal').then((m) => ({ default: m.ConsumerQRModal })));
 const IncomingWarrantyModal = lazy(() => import('./components/IncomingWarrantyModal').then((m) => ({ default: m.IncomingWarrantyModal })));
+const PendingAcceptanceModal = lazy(() => import('./components/PendingAcceptanceModal').then((m) => ({ default: m.PendingAcceptanceModal })));
 const PortalAuthModal = lazy(() => import('./components/PortalAuthModal').then((m) => ({ default: m.PortalAuthModal })));
 const GenerateTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.GenerateTransferModal })));
 const RedeemTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.RedeemTransferModal })));
@@ -451,6 +459,19 @@ export default function App() {
     open: boolean;
     initialId: string | null;
   }>({ open: false, initialId: null });
+  // v113: «بانتظار القبول» list + per-code inbox classification, so a
+  // used/expired/self code never blocks or inflates the pending count.
+  const [pendingListOpen, setPendingListOpen] = useState(false);
+  const [inboxChecks, setInboxChecks] = useState<Record<string, InboxCheck>>({});
+  const inboxCheckInFlightRef = useRef<Set<string>>(new Set());
+  const [dismissedInboxKeys, setDismissedInboxKeys] = useState<string[]>(() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('dhamani-dismissed-inbox-v1') || '[]');
+      return Array.isArray(raw) ? raw.filter((k) => typeof k === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [lastMerchantSession, setLastMerchantSession] = useState<PortalSession | null>(null);
   // Merchant maintenance archive (maintenanceRecords + entries embedded
   // on merchantClaims): read-only live mirror for display, never uploaded.
@@ -1431,39 +1452,159 @@ export default function App() {
     [visibleWarranties, portalSession?.accountId]
   );
 
-  // Inbox items not already in the visible list (by warranty id/code).
-  const pendingInboxItems = useMemo(
-    () => warrantyInboxItems.filter((i) =>
-      !visibleWarranties.some((w) => w.id === i.warrantyId || w.claimCode === i.code)
-    ),
-    [warrantyInboxItems, visibleWarranties]
+  // v113: classify phone-inbox items before counting or opening
+  // anything. Used/expired/self-issued codes and items already in the
+  // visible warranties never inflate «بانتظار القبول», and the tile
+  // opens the list of actual pending invoices instead of redeeming the
+  // first code blindly (which surfaced «الكود استُخدم مسبقاً» and made
+  // the tile look dead, Hassan 2027-01-01).
+  const currentAccountUid = portalSession?.accountId || auth.currentUser?.uid || null;
+  const dismissedInboxCodes = useMemo(() => {
+    const prefix = `${currentAccountUid ?? ''}:`;
+    return new Set(
+      dismissedInboxKeys
+        .filter((k) => k.startsWith(prefix))
+        .map((k) => k.slice(prefix.length))
+    );
+  }, [dismissedInboxKeys, currentAccountUid]);
+  const pendingInboxEntries = useMemo(
+    () =>
+      classifyPendingInbox(
+        warrantyInboxItems,
+        visibleWarranties,
+        currentAccountUid,
+        inboxChecks,
+        dismissedInboxCodes
+      ),
+    [warrantyInboxItems, visibleWarranties, currentAccountUid, inboxChecks, dismissedInboxCodes]
   );
-  const pendingAcceptanceTotal = incomingPendingWarranties.length + pendingInboxItems.length;
+  const countableInboxEntries = useMemo(
+    () => pendingInboxEntries.filter((e) => isCountableInboxStatus(e.status)),
+    [pendingInboxEntries]
+  );
+  const pendingAcceptanceTotal = countPendingAcceptance(
+    incomingPendingWarranties.length,
+    pendingInboxEntries
+  );
+
+  // Inspect each unchecked inbox code once (read-only, never consumes
+  // it) so dead codes drop out of the count with a clear reason.
+  useEffect(() => {
+    for (const entry of pendingInboxEntries) {
+      const code = entry.item.code;
+      if (entry.status !== 'checking' || inboxCheckInFlightRef.current.has(code)) continue;
+      inboxCheckInFlightRef.current.add(code);
+      void inspectSharedTransfer(code)
+        .then(({ status, record }) => {
+          const snapshot = record?.warrantySnapshot;
+          setInboxChecks((prev) => ({
+            ...prev,
+            [code]: {
+              status: status === 'ok' ? 'ready' : status,
+              store: snapshot?.store,
+              product: snapshot?.product,
+              invoice: snapshot?.invoice,
+              purchase: snapshot?.purchase,
+            },
+          }));
+        })
+        .finally(() => {
+          inboxCheckInFlightRef.current.delete(code);
+        });
+    }
+  }, [pendingInboxEntries]);
+
   const handleReviewIncoming = useCallback((w?: Warranty) => {
-    // v112: never fail silently. When the pending warranty only exists in
-    // the phone inbox, redeeming its code can fail (expired / own code /
-    // already claimed); the old code swallowed that error, so the
-    // «مراجعة وقبول» button looked dead. Surface the reason as a toast.
-    if (!w && incomingPendingWarranties.length === 0 && pendingInboxItems[0]) {
-      void handleRedeemTransfer(pendingInboxItems[0].code, undefined, 'in_app').then((r) => {
-        if (!r.ok && r.error) showToast(r.error, 'error');
+    // A specific warranty card still opens its acceptance flow directly;
+    // the tile/banner opens the pending list to choose from.
+    if (w) {
+      setIncomingModalState({ open: true, initialId: w.id });
+      return;
+    }
+    // Retry previously unreachable checks when the list opens.
+    setInboxChecks((prev) =>
+      Object.fromEntries(Object.entries(prev).filter(([, c]) => c.status !== 'unavailable'))
+    );
+    setPendingListOpen(true);
+  }, []);
+
+  const handleReviewPendingEntry = useCallback(
+    (key: string) => {
+      if (key.startsWith('warranty:')) {
+        setPendingListOpen(false);
+        setIncomingModalState({ open: true, initialId: key.slice('warranty:'.length) });
+        return;
+      }
+      const code = key.slice('inbox:'.length);
+      // Re-inspect at tap time: a code claimed since the list opened is
+      // reclassified in place instead of failing with a bare error.
+      void inspectSharedTransfer(code).then(({ status, record }) => {
+        if (status !== 'ok') {
+          setInboxChecks((prev) => ({
+            ...prev,
+            [code]: { status, store: prev[code]?.store, product: prev[code]?.product },
+          }));
+          if (status === 'unavailable') {
+            showToast(
+              lang === 'ar'
+                ? 'تعذّر التحقق من هذا الضمان. تحقق من الاتصال وحاول مجدداً.'
+                : 'Could not verify this warranty. Check your connection and try again.',
+              'error'
+            );
+          }
+          return;
+        }
+        void record;
+        void handleRedeemTransfer(code, undefined, 'in_app').then((r) => {
+          if (r.ok) {
+            setPendingListOpen(false);
+          } else if (r.error) {
+            // v112 behaviour kept: never fail silently.
+            showToast(r.error, 'error');
+          }
+        });
       });
-      return;
-    }
-    if (!w && incomingPendingWarranties.length === 0) {
-      showToast(
-        lang === 'ar'
-          ? 'لا يوجد ضمان وارد بانتظار القبول حالياً. إذا أصدرته من حسابك كتاجر فلن يظهر لقبول نفسك، اطلب من التاجر إعادة الإرسال لرقم العميل.'
-          : 'No incoming warranty is pending acceptance right now. A warranty you issued yourself cannot be self-accepted; ask the merchant to resend it to the customer number.',
-        'error'
-      );
-      return;
-    }
-    setIncomingModalState({
-      open: true,
-      initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
-    });
-  }, [incomingPendingWarranties, pendingInboxItems, handleRedeemTransfer, showToast, lang]);
+    },
+    [handleRedeemTransfer, showToast, lang]
+  );
+
+  const handleDismissPendingEntry = useCallback(
+    (key: string) => {
+      if (!key.startsWith('inbox:')) return;
+      // Local hide only: no warranty, code or cloud data is deleted.
+      const dismissKey = `${currentAccountUid ?? ''}:${key.slice('inbox:'.length)}`;
+      setDismissedInboxKeys((prev) => {
+        const next = prev.includes(dismissKey) ? prev : [...prev, dismissKey];
+        try {
+          localStorage.setItem('dhamani-dismissed-inbox-v1', JSON.stringify(next));
+        } catch { /* hide still applies for this session */ }
+        return next;
+      });
+    },
+    [currentAccountUid]
+  );
+
+  const pendingListEntries = useMemo(
+    () => [
+      ...incomingPendingWarranties.map((w) => ({
+        key: `warranty:${w.id}`,
+        store: w.store,
+        product: w.product,
+        invoice: w.invoice,
+        purchase: w.purchase,
+        status: 'ready' as const,
+      })),
+      ...pendingInboxEntries.map((entry) => ({
+        key: `inbox:${entry.item.code}`,
+        store: entry.check?.store ?? entry.item.store,
+        product: entry.check?.product ?? entry.item.product,
+        invoice: entry.check?.invoice,
+        purchase: entry.check?.purchase,
+        status: entry.status,
+      })),
+    ],
+    [incomingPendingWarranties, pendingInboxEntries]
+  );
 
   const recentItems = useMemo(
     () =>
@@ -3550,7 +3691,7 @@ export default function App() {
               portalSession={portalSession}
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
               pendingAcceptanceCount={pendingAcceptanceTotal}
-              pendingStoreName={incomingPendingWarranties[0]?.store ?? pendingInboxItems[0]?.store}
+              pendingStoreName={incomingPendingWarranties[0]?.store ?? countableInboxEntries[0]?.check?.store ?? countableInboxEntries[0]?.item.store}
               activeOffersCount={activeOffersForConsumerCount}
               canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}
@@ -3625,7 +3766,7 @@ export default function App() {
               onStartClaim={handleStartClaim}
               onStartTransfer={handleOpenTransferModal}
               onAddNew={handleOpenAddForm}
-              pendingAcceptanceCount={incomingPendingWarranties.length}
+              pendingAcceptanceCount={pendingAcceptanceTotal}
               rejectedCount={rejectedWarrantiesCount}
               showRejected={showRejectedWarranties}
               onToggleRejected={() => setShowRejectedWarranties((v) => !v)}
@@ -3915,6 +4056,16 @@ export default function App() {
           showToast(lang === 'ar' ? 'لم يُقبل الضمان، وبقي الكود صالحاً عند المرسل.' : 'Warranty not accepted; the code stays valid with the sender.');
         }}
         onClose={() => setTransferPreview(null)}
+      />
+      )}
+
+      {pendingListOpen && (
+      <PendingAcceptanceModal
+        open
+        entries={pendingListEntries}
+        onReview={handleReviewPendingEntry}
+        onDismiss={handleDismissPendingEntry}
+        onClose={() => setPendingListOpen(false)}
       />
       )}
 

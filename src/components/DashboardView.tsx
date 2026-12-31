@@ -404,7 +404,7 @@ export function DashboardView({
         </section>
       )}
 
-      {onOpenPortal && portalSession && !portalSession.isGuest && linkedMerchantWarrantiesCount > 0 && (
+      {onOpenPortal && portalSession && !portalSession.isGuest && (linkedMerchantWarrantiesCount > 0 || pendingAcceptanceCount > 0) && (
         <section
           className={`dhamani-card flex flex-wrap items-center justify-between gap-3 border px-4 py-3.5 sm:px-5 ${
             pendingAcceptanceCount > 0

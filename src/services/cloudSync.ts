@@ -25,6 +25,7 @@ import {
   transferClaimStatus,
   type ClaimChannel,
   type SharedTransferRecord,
+  type TransferClaimStatus,
 } from '../utils/transferClaim';
 import type { Claim, MerchantOffer, OfferRedemption, PendingTransferRecord, PortalSession, Warranty } from '../types/warranty';
 import {
@@ -484,6 +485,38 @@ export async function fetchSharedTransfer(code: string): Promise<SharedTransferR
   const status = transferClaimStatus(record, uid);
   if (status !== 'ok' || !record) throw codedError(`transfer/${status}`);
   return record;
+}
+
+/**
+ * v113: inspect a shared code WITHOUT consuming it and without throwing
+ * for the ordinary dead-code states, so the «بانتظار القبول» list can
+ * classify each inbox item (ready / already used / expired / own code)
+ * before the customer taps anything. Network/rules failures report
+ * 'unavailable' so a real pending warranty is never hidden by a hiccup.
+ */
+export async function inspectSharedTransfer(
+  code: string
+): Promise<{ status: TransferClaimStatus | 'unavailable'; record?: SharedTransferRecord }> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) return { status: 'unavailable' };
+  try {
+    const snap = await getDoc(doc(db, 'transfers', code));
+    const raw = snap.exists() ? snap.data() : null;
+    const record = raw
+      ? {
+          ...(raw as SharedTransferRecord),
+          code: snap.id,
+          expiresAt:
+            raw.expiresAt && typeof raw.expiresAt.toDate === 'function'
+              ? raw.expiresAt.toDate().toISOString()
+              : raw.expiresAt,
+        }
+      : null;
+    const status = transferClaimStatus(record, uid);
+    return status === 'ok' && record ? { status, record } : { status };
+  } catch {
+    return { status: 'unavailable' };
+  }
 }
 
 /**
@@ -1069,6 +1102,7 @@ export interface WarrantyInboxItem {
   consumerPhone?: string;
   merchantUid?: string;
   status?: string;
+  createdAt?: unknown;
   expiresAt?: unknown;
 }
 
