@@ -619,14 +619,26 @@ export function isWarrantyPendingAcceptance(warranty?: Warranty | null): boolean
  */
 export function selectIncomingPendingWarranties<T extends Warranty>(
   warranties: T[],
-  initialId?: string | null
+  initialId?: string | null,
+  currentUid?: string | null
 ): T[] {
-  const pending = (Array.isArray(warranties) ? warranties : []).filter((w) =>
-    isWarrantyPendingAcceptance(w)
+  // Same Firebase account in both apps: the merchant's own issued records
+  // live under users/{uid}/warranties, so this app reads them back. They are
+  // NOT incoming customer warranties and must never show for self-acceptance.
+  const isSelfIssued = (w: T) =>
+    !!currentUid &&
+    ((w as { merchantId?: string }).merchantId === currentUid ||
+      (w as { ownerId?: string }).ownerId === currentUid);
+  const pending = (Array.isArray(warranties) ? warranties : []).filter(
+    (w) => isWarrantyPendingAcceptance(w) && !isSelfIssued(w)
   );
   if (initialId && !pending.some((w) => w.id === initialId)) {
     const clicked = (warranties || []).filter(
-      (w) => w && w.id === initialId && w.consumerAcceptanceStatus === 'pending_acceptance'
+      (w) =>
+        w &&
+        w.id === initialId &&
+        w.consumerAcceptanceStatus === 'pending_acceptance' &&
+        !isSelfIssued(w)
     );
     return [...clicked, ...pending];
   }

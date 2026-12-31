@@ -1419,8 +1419,13 @@ export default function App() {
   // phone formats differed. The phone-match gate inside the modal still
   // protects acceptance itself.
   const incomingPendingWarranties = useMemo(
-    () => selectIncomingPendingWarranties(visibleWarranties),
-    [visibleWarranties]
+    () =>
+      selectIncomingPendingWarranties(
+        visibleWarranties,
+        null,
+        portalSession?.accountId || auth.currentUser?.uid || null
+      ),
+    [visibleWarranties, portalSession?.accountId]
   );
 
   const recentItems = useMemo(

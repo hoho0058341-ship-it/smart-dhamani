@@ -107,4 +107,11 @@ test('v83 review list is not filtered by phone format and always contains the cl
   assert.deepEqual(selectIncomingPendingWarranties([a, b, accepted]).map((w) => w.id), ['w-a', 'w-b']);
   assert.deepEqual(selectIncomingPendingWarranties([a, accepted], 'w-c').map((w) => w.id), ['w-a']);
   assert.deepEqual(selectIncomingPendingWarranties([], 'missing'), []);
+  // Same account in both apps: own merchant-issued record is not incoming.
+  const own = { ...base, id: 'w-own', merchantId: 'uid-me' } as unknown as Warranty;
+  const other = { ...base, id: 'w-other', merchantId: 'uid-store' } as unknown as Warranty;
+  assert.deepEqual(
+    selectIncomingPendingWarranties([own, other], null, 'uid-me').map((w) => w.id),
+    ['w-other']
+  );
 });
