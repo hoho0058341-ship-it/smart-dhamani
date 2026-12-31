@@ -124,6 +124,8 @@ import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { PublicVerifyView } from './components/PublicVerifyView';
 import { OfflineBanner } from './components/OfflineBanner';
 import { withMerchantMaintenance } from './utils/maintenanceRecord';
+import { createManualConfirmRequest, merchantConfirmUrl, subscribeMyConfirmRequests } from './services/manualConfirm';
+import { applyConfirmDecision, verificationLevel, VERIFICATION_LABELS } from './utils/verificationLevel';
 import { appendAudit, applyLockedEdit, hideWarrantyFromConsumer, isArchiveOnly, isHiddenFromConsumer, isWarrantyLocked } from './utils/warrantyLock';
 import {
   computeInvoiceFingerprint,
@@ -805,6 +807,7 @@ export default function App() {
     let unsubscribeClaims: (() => void) | undefined;
     let unsubscribeMaintenance: (() => void) | undefined;
     let unsubscribeLive: (() => void) | undefined;
+    let unsubscribeConfirm: (() => void) | undefined;
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       unsubscribeClaims?.();
       unsubscribeClaims = undefined;
@@ -812,7 +815,35 @@ export default function App() {
       unsubscribeMaintenance = undefined;
       unsubscribeLive?.();
       unsubscribeLive = undefined;
+      unsubscribeConfirm?.();
+      unsubscribeConfirm = undefined;
       if (!user || user.uid !== uid) return;
+      // Store decisions on manual-warranty confirmation requests arrive
+      // live; acceptance upgrades the badge to «موثق من المنشأة».
+      try {
+        unsubscribeConfirm = subscribeMyConfirmRequests(uid, (requests) => {
+          if (requests.length === 0) return;
+          const byWarranty = new Map<string, (typeof requests)[number]>();
+          for (const r of requests) {
+            const prev = byWarranty.get(r.warrantyId);
+            if (!prev || r.createdAt > prev.createdAt) byWarranty.set(r.warrantyId, r);
+          }
+          setWarranties((prev) => {
+            let changed = false;
+            const next = prev.map((w) => {
+              const req = byWarranty.get(w.id);
+              if (!req) return w;
+              if (w.storeConfirmed && req.status !== 'accepted') return w;
+              const applied = applyConfirmDecision(w, req);
+              if (JSON.stringify(applied) !== JSON.stringify(w)) changed = true;
+              return applied;
+            });
+            return changed ? next : prev;
+          });
+        });
+      } catch {
+        /* rules not published yet: local state still shows */
+      }
       // Live mirror (Hassan, 2026-12-30): merchant-side updates to this
       // account's warranties/claims/transfers appear instantly. Merge
       // is union-only with tombstones, so nothing local is wiped and
@@ -836,6 +867,13 @@ export default function App() {
                   deliveryStatus: cloud.deliveryStatus ?? w.deliveryStatus,
                   serviceHistory: cloud.serviceHistory ?? w.serviceHistory,
                   auditLog: cloud.auditLog ?? w.auditLog,
+                  storeConfirmed: cloud.storeConfirmed ?? w.storeConfirmed,
+                  confirmedByMerchantName: cloud.confirmedByMerchantName ?? w.confirmedByMerchantName,
+                  confirmedByMerchantUid: cloud.confirmedByMerchantUid ?? w.confirmedByMerchantUid,
+                  confirmedAt: cloud.confirmedAt ?? w.confirmedAt,
+                  confirmationRequestCode: cloud.confirmationRequestCode ?? w.confirmationRequestCode,
+                  confirmationStatus: cloud.confirmationStatus ?? w.confirmationStatus,
+                  confirmationRejectionReason: cloud.confirmationRejectionReason ?? w.confirmationRejectionReason,
                 };
               });
             if (JSON.stringify(merged) !== JSON.stringify(warrantiesRef.current)) setWarranties(merged);
@@ -944,6 +982,7 @@ export default function App() {
       unsubscribeClaims?.();
       unsubscribeMaintenance?.();
       unsubscribeLive?.();
+      unsubscribeConfirm?.();
     };
   }, [portalSession?.accountId]);
 
@@ -2562,16 +2601,62 @@ export default function App() {
       const token = await publishPublicVerification(uid, {
         store: warranty.store,
         product: warranty.product,
-        status: status.label,
+        status: `${status.label} · ${VERIFICATION_LABELS[verificationLevel(warranty)][isEn ? 'en' : 'ar']}`.slice(0, 40),
         expiryDate: status.endDateIso,
         brand: warranty.brand,
-        zatcaVerified: warranty.verifiedStore === true || warranty.verificationStatus === 'verified',
+        zatcaVerified: verificationLevel(warranty) === 'zatca',
       });
       const url = `${getSiteBaseUrl()}?verify=${token}`;
       await navigator.clipboard?.writeText(url).catch(() => undefined);
       showToast(isEn ? 'Public verification link copied (no personal data).' : 'نُسخ رابط التحقق العام (دون أي بيانات شخصية).');
     } catch {
       showToast(isEn ? 'Could not publish the verification link yet.' : 'تعذّر نشر رابط التحقق حالياً.', 'error');
+    }
+  };
+
+
+  const handleRequestStoreConfirmation = async (
+    warranty: Warranty
+  ): Promise<{ code: string; url: string } | null> => {
+    const uid = portalSession?.accountId;
+    if (!uid) {
+      showToast(isEn ? 'Sign in first to request store confirmation.' : 'سجّل دخولك أولاً لطلب تأكيد المتجر.', 'error');
+      return null;
+    }
+    try {
+      const request = await createManualConfirmRequest(uid, warranty);
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === warranty.id
+            ? {
+                ...w,
+                confirmationStatus: 'pending' as const,
+                confirmationRequestCode: request.code,
+                confirmationRequestedAt: request.createdAt,
+                confirmationRejectionReason: undefined,
+              }
+            : w
+        )
+      );
+      showToast(
+        isEn
+          ? 'Confirmation request created; send the link to the store.'
+          : 'أُنشئ طلب التأكيد، أرسل الرابط للمتجر.'
+      );
+      return { code: request.code, url: merchantConfirmUrl(request.code) };
+    } catch (error) {
+      const code = (error as { code?: string })?.code || '';
+      showToast(
+        code === 'permission-denied'
+          ? isEn
+            ? 'Confirmation requests are not enabled on the server yet.'
+            : 'طلبات التأكيد لم تُفعَّل على الخادم بعد، جرّب بعد قليل.'
+          : isEn
+            ? 'Could not create the confirmation request. Check your connection.'
+            : 'تعذّر إنشاء طلب التأكيد، تحقق من الاتصال وحاول مجدداً.',
+        'error'
+      );
+      return null;
     }
   };
 
@@ -3545,6 +3630,7 @@ export default function App() {
           void handleShareOrPrintWarranty(warranty, status, receipt)
         }
         onSharePublicVerification={(warranty, status) => void handleSharePublicVerification(warranty, status)}
+        onRequestStoreConfirmation={handleRequestStoreConfirmation}
       />
       )}
 

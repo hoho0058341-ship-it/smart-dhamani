@@ -37,6 +37,10 @@ import { ProductThumbnail } from './CategoryIcon';
 import { ReplyTemplateChips } from './ReplyTemplateChips';
 import { appendTemplateText, SERVICE_FAULT_TEMPLATES } from '../utils/claimReplyTemplates';
 import { useLanguage } from '../i18n';
+import QRCode from 'qrcode';
+import { VerificationBadge } from './VerificationBadge';
+import { canRequestStoreConfirmation, verificationLevel, VERIFICATION_LABELS } from '../utils/verificationLevel';
+import { normalizePhone } from '../utils/acceptPhone';
 
 interface WarrantyDetailModalProps {
   warranty: Warranty | null;
@@ -55,6 +59,9 @@ interface WarrantyDetailModalProps {
     receipt: ReceiptAttachment | null
   ) => void;
   onSharePublicVerification?: (warranty: Warranty, status: WarrantyStatusInfo) => void;
+  onRequestStoreConfirmation?: (
+    warranty: Warranty
+  ) => Promise<{ code: string; url: string } | null>;
 }
 
 export function WarrantyDetailModal({
@@ -70,6 +77,7 @@ export function WarrantyDetailModal({
   onDeleteServiceRecord,
   onShareOrPrint,
   onSharePublicVerification,
+  onRequestStoreConfirmation,
 }: WarrantyDetailModalProps) {
   const {
     t,
@@ -95,6 +103,9 @@ export function WarrantyDetailModal({
   const [serviceFault, setServiceFault] = useState('');
   const [serviceStatus, setServiceStatus] = useState<ServiceRecordStatus>('in_repair');
   const [serviceError, setServiceError] = useState('');
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [confirmLink, setConfirmLink] = useState<{ code: string; url: string } | null>(null);
+  const [confirmQr, setConfirmQr] = useState('');
 
   useEffect(() => {
     setCopiedField(null);
@@ -104,6 +115,8 @@ export function WarrantyDetailModal({
     setServiceError('');
     setServiceDate(getTodayISODate());
     setServiceStatus('in_repair');
+    setConfirmLink(null);
+    setConfirmQr('');
     if (!warranty) {
       setLoadedReceipt(null);
       return;
@@ -230,12 +243,7 @@ export function WarrantyDetailModal({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="truncate text-[17px] font-bold text-[#0f4c2c]">{warranty.product}</h3>
-                {warranty.verifiedStore && (
-                  <span className="inline-flex shrink-0 items-center gap-1 text-[12px] font-bold text-[#1b6b3e]">
-                    <BadgeCheck className="h-4 w-4" />
-                    <span>{t.warranties.verifiedStoreBadge}</span>
-                  </span>
-                )}
+<VerificationBadge warranty={warranty} />
               </div>
               <p className="mt-0.5 text-[13px] text-[#5d786a]">
                 {warranty.brand} · {warranty.store}
@@ -333,16 +341,119 @@ export function WarrantyDetailModal({
               )}
             </div>
           ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#b7dcc6] bg-[#e8f5ee] px-3.5 py-2.5 text-[12px] font-bold text-[#0f4c2c]">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4.5 w-4.5 shrink-0 text-[#1b6b3e]" />
-                <span>{t.verification.verified}</span>
+            <div className="mt-4 rounded-xl border border-[#dcebe2] bg-[#f7fbf8] px-3.5 py-2.5 text-[12px] font-bold text-[#0f4c2c]">
+              <div className="flex flex-wrap items-center gap-2">
+                <VerificationBadge warranty={warranty} />
+                <span className="text-[11.5px] font-semibold leading-relaxed text-[#3f5c4d]">
+                  {verificationLevel(warranty) === 'zatca'
+                    ? lang === 'ar'
+                      ? 'بيانات الفاتورة مقروءة من باركود ZATCA ومقفلة ضد التعديل.'
+                      : 'Invoice data decoded from the ZATCA QR and locked.'
+                    : verificationLevel(warranty) === 'merchant'
+                      ? lang === 'ar'
+                        ? `أكّدته المنشأة${warranty.confirmedByMerchantName ? ` (${warranty.confirmedByMerchantName})` : ''} وبياناته الأساسية مقفلة.`
+                        : 'Confirmed by the establishment; core data is locked.'
+                      : verificationLevel(warranty) === 'document'
+                        ? lang === 'ar'
+                          ? 'أدخلته بنفسك مع صورة فاتورة مرفقة على جهازك؛ هذا ليس توثيقاً رسمياً من المتجر.'
+                          : 'Entered by you with an invoice photo on your device; not official store verification.'
+                        : lang === 'ar'
+                          ? 'أدخلته بنفسك يدوياً؛ لم يؤكده المتجر بعد.'
+                          : 'Entered manually by you; the store has not confirmed it yet.'}
+                </span>
               </div>
-              <span className="text-[11px] font-semibold text-[#155a34]">
-                {warranty.zatcaSignaturePresent
-                  ? t.verification.signaturePresent
-                  : t.verification.signatureMissing}
-              </span>
+            </div>
+          )}
+
+
+          {/* Store confirmation for manual warranties */}
+          {(canRequestStoreConfirmation(warranty) ||
+            warranty.confirmationStatus === 'pending' ||
+            warranty.confirmationStatus === 'rejected' ||
+            warranty.confirmationStatus === 'blocked') && (
+            <div className="mt-3 rounded-xl border border-[#e8c38e] bg-[#fffaf2] p-3.5">
+              <p className="text-[13px] font-extrabold text-[#7a5b06]">
+                {lang === 'ar' ? 'تأكيد المتجر لهذا الضمان' : 'Store confirmation'}
+              </p>
+              {warranty.confirmationStatus === 'pending' && !confirmLink ? (
+                <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[#5d4a12]">
+                  {lang === 'ar'
+                    ? 'طلب التأكيد مُرسل وبانتظار قرار المتجر (قبول / رفض). يصلك القرار هنا فور صدوره، والرابط صالح 24 ساعة من إنشائه.'
+                    : 'Confirmation request sent; awaiting the store decision. The link is valid for 24 hours.'}
+                </p>
+              ) : null}
+              {(warranty.confirmationStatus === 'rejected' ||
+                warranty.confirmationStatus === 'blocked') && (
+                <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[#7a2323]">
+                  {lang === 'ar' ? 'قرار المتجر: ' : 'Store decision: '}
+                  {warranty.confirmationRejectionReason ||
+                    (lang === 'ar' ? 'لم يقبل المتجر تأكيد الضمان.' : 'The store did not confirm this warranty.')}
+                  {lang === 'ar' ? ' صحّح البيانات ثم اطلب التأكيد من جديد.' : ''}
+                </p>
+              )}
+              {canRequestStoreConfirmation(warranty) && onRequestStoreConfirmation && (
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={async () => {
+                    setConfirmBusy(true);
+                    try {
+                      const link = await onRequestStoreConfirmation(warranty);
+                      if (link) {
+                        setConfirmLink(link);
+                        try {
+                          setConfirmQr(await QRCode.toDataURL(link.url, { width: 220, margin: 1 }));
+                        } catch { setConfirmQr(''); }
+                      }
+                    } finally {
+                      setConfirmBusy(false);
+                    }
+                  }}
+                  className="mt-2.5 w-full rounded-xl bg-[#0f4c2c] px-4 py-2.5 text-[13px] font-extrabold text-white disabled:opacity-60"
+                >
+                  {confirmBusy
+                    ? lang === 'ar' ? 'جارٍ إنشاء الطلب…' : 'Creating request…'
+                    : lang === 'ar' ? 'طلب تأكيد المتجر' : 'Request store confirmation'}
+                </button>
+              )}
+              {confirmLink && (
+                <div className="mt-3 space-y-2.5">
+                  <p className="text-[12px] font-semibold leading-relaxed text-[#5d4a12]">
+                    {lang === 'ar'
+                      ? 'أُنشئ الطلب ووصل تنبيهه داخل تطبيق المنشآت إن طابق رقمه الضريبي أو جواله بيانات المتجر. أرسل الرابط واتساب أيضاً، وهو صالح 24 ساعة ولقرار واحد فقط.'
+                      : 'Request created. Send the link to the store too; valid 24 hours, one decision only.'}
+                  </p>
+                  {confirmQr && (
+                    <img src={confirmQr} alt="QR" className="mx-auto h-40 w-40 rounded-xl border border-[#e8c38e] bg-white p-1" />
+                  )}
+                  <div className="grid grid-cols-1 gap-2 min-[431px]:grid-cols-2">
+                    {normalizePhone(warranty.storePhone) ? (
+                      <a
+                        href={`https://wa.me/${normalizePhone(warranty.storePhone).replace('+', '')}?text=${encodeURIComponent(
+                          lang === 'ar'
+                            ? `السلام عليكم، عندي ضمان مسجل يدوياً لمنتج (${warranty.product}) فاتورة (${warranty.invoice || '—'}) وأطلب تأكيدكم له في تطبيق ضماني الذكي للمنشآت. رابط المراجعة والقبول/الرفض (صالح 24 ساعة): ${confirmLink.url}`
+                            : `Hello, please review and confirm my manually recorded warranty (${warranty.product}), invoice (${warranty.invoice || '—'}): ${confirmLink.url}`
+                        )}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="rounded-xl bg-[#1b6b3e] px-4 py-2.5 text-center text-[13px] font-extrabold text-white"
+                      >
+                        {lang === 'ar' ? 'إرسال واتساب للمتجر' : 'WhatsApp the store'}
+                      </a>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => void navigator.clipboard?.writeText(confirmLink.url).catch(() => undefined)}
+                      className="rounded-xl border border-[#d4a63a] bg-white px-4 py-2.5 text-[13px] font-extrabold text-[#7a5b06]"
+                    >
+                      {lang === 'ar' ? 'نسخ رابط التأكيد' : 'Copy confirmation link'}
+                    </button>
+                  </div>
+                  <p className="break-all text-center font-mono text-[11px] text-[#5d6b63]" dir="ltr">
+                    {confirmLink.code}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

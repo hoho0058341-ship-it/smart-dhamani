@@ -275,6 +275,15 @@ export interface Warranty {
   merchantAddress?: string;
   /** True when issued digitally from the business portal */
   issuedByMerchant?: boolean;
+  /** Manual warranty the store later confirmed (badge: موثق من المنشأة). */
+  storeConfirmed?: boolean;
+  confirmedByMerchantName?: string;
+  confirmedByMerchantUid?: string;
+  confirmedAt?: string;
+  confirmationRequestCode?: string;
+  confirmationStatus?: 'pending' | 'accepted' | 'rejected' | 'blocked';
+  confirmationRejectionReason?: string;
+  confirmationRequestedAt?: string;
   /** Delivery status for merchant-to-consumer direct warranty linking */
   deliveryStatus?: 'delivered' | 'pending_claim' | 'claimed_via_qr';
   /** Temporary backup claim code shown to merchant for crowded cashier QR pickup */

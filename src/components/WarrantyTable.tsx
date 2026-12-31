@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { ProductThumbnail } from './CategoryIcon';
+import { VerificationBadge } from './VerificationBadge';
 import { isTransferredOut } from '../utils/warrantyLogic';
 import { isWarrantyLocked } from '../utils/warrantyLock';
 import { useLanguage } from '../i18n';
@@ -94,17 +95,7 @@ export function WarrantyTable({
                         {warranty.brand} · {formatCategory(warranty.category)}
                       </span>
                       <span className="mt-1 flex flex-wrap items-center gap-1">
-                        {isSuspicious ? (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#fceeee] px-1.5 py-0.5 text-[10px] font-bold text-[#b42318]">
-                            <ShieldAlert className="h-3 w-3" />
-                            <span>{t.verification.warningShort}</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f4c2c]">
-                            <ShieldCheck className="h-3 w-3 text-[#1b6b3e]" />
-                            <span>{t.verification.verified}</span>
-                          </span>
-                        )}
+<VerificationBadge warranty={warranty} />
                         {warranty.transferred && (
                           <span className="inline-flex items-center gap-0.5 rounded bg-[#e8f5ee] px-1.5 py-0.5 text-[10px] font-bold text-[#0f4c2c]">
                             <ArrowLeftRight className="h-2.5 w-2.5" />
@@ -143,12 +134,7 @@ export function WarrantyTable({
                 <td className="px-3 py-3 whitespace-nowrap text-[#0f2e20]">
                   <span className="inline-flex items-center gap-1">
                     <span>{warranty.store}</span>
-                    {warranty.verifiedStore && (
-                      <BadgeCheck
-                        className="h-4 w-4 shrink-0 text-[#1b6b3e]"
-                        aria-label={t.warranties.verifiedStoreBadge}
-                      />
-                    )}
+
                   </span>
                 </td>
                 <td

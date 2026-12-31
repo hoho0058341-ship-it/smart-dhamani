@@ -15,6 +15,7 @@ import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
 import { formatWarrantyUsage, getReturnWindowStatus, isTransferredOut, maskPhone } from '../utils/warrantyLogic';
 import { formatTransferDateTime } from '../utils/transferTime';
 import { ProductThumbnail } from './CategoryIcon';
+import { VerificationBadge } from './VerificationBadge';
 import { useLanguage } from '../i18n';
 
 interface WarrantyCardProps {
@@ -59,10 +60,6 @@ export function WarrantyCard({
   const StatusIcon = statusStyles.Icon;
   const returnInfo = getReturnWindowStatus(warranty);
   const hasReceipt = Boolean(warranty.receipt || warranty.receiptMeta);
-  const isSuspicious = warranty.verificationStatus === 'warning';
-  const isVerifiedInvoice =
-    warranty.verificationStatus === 'verified' ||
-    (!isSuspicious && Boolean(warranty.verifiedStore && warranty.vatNumber));
   const lifecycle = warranty.invoiceStatus || 'valid';
   const isPendingAcceptance =
     Boolean(warranty.issuedByMerchant) &&
@@ -86,18 +83,8 @@ export function WarrantyCard({
           </span>
         )}
 
-        {/* Verification / Suspicious badge */}
-        {isSuspicious ? (
-          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#fff4e6]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#a5560e] shadow-xs">
-            <ShieldAlert className="h-3.5 w-3.5 text-[#c84b4b]" />
-            <span>{t.verification.warningShort}</span>
-          </span>
-        ) : isVerifiedInvoice ? (
-          <span className="absolute top-2 start-2 inline-flex items-center gap-1 rounded-lg bg-[#e8f5ee]/95 px-2 py-1 text-[10.5px] font-extrabold text-[#0f4c2c] shadow-xs">
-            <ShieldCheck className="h-3.5 w-3.5 text-[#1b6b3e]" />
-            <span>{t.verification.verified}</span>
-          </span>
-        ) : null}
+        {/* Honest verification level badge */}
+        <VerificationBadge warranty={warranty} className="absolute top-2 start-2 shadow-xs" />
       </div>
 
       <div className="flex flex-1 flex-col p-3 min-[431px]:p-4">
@@ -109,15 +96,7 @@ export function WarrantyCard({
             >
               {warranty.product}
             </h3>
-            {warranty.verifiedStore && (
-              <span
-                className="shrink-0 text-[#1b6b3e]"
-                title={t.warranties.verifiedStoreBadge}
-                aria-label={t.warranties.verifiedStoreBadge}
-              >
-                <BadgeCheck className="h-4.5 w-4.5" strokeWidth={2.2} />
-              </span>
-            )}
+
           </div>
           <p className="mt-0.5 break-words text-[12.5px] font-medium leading-snug text-[#5d786a]">
             {warranty.brand}
@@ -203,8 +182,8 @@ export function WarrantyCard({
                         ? 'مقبول وموثّق — مُصدر من المتجر'
                         : 'Accepted & Verified — Store Issued'
                       : lang === 'ar'
-                        ? 'ضمان رقمي معتمد مُصدر من المتجر'
-                        : 'Verified Digital Warranty Issued by Store'}
+                        ? 'وارد من المتجر — بانتظار تأكيد القبول'
+                        : 'From the store — awaiting acceptance'}
               </span>
             </div>
             {isRejected && warranty.consumerRejectionReason && (

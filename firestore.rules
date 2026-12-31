@@ -151,6 +151,7 @@ service cloud.firestore {
         || resource.data.get('transferred', false) == true
         || resource.data.get('transferredOut', false) == true
         || resource.data.get('issuedByMerchant', false) == true
+        || resource.data.get('storeConfirmed', false) == true
         || resource.data.get('verificationStatus', '') == 'verified';
     }
     function coreUnchanged(field) {
@@ -191,6 +192,11 @@ service cloud.firestore {
         && coreUnchanged('issuedByStaffId')
         && coreUnchanged('issuedByRole')
         && coreUnchanged('zatcaLocked')
+        && coreUnchanged('storeConfirmed')
+        && coreUnchanged('confirmedByMerchantName')
+        && coreUnchanged('confirmedByMerchantUid')
+        && coreUnchanged('confirmedAt')
+        && coreUnchanged('confirmationRequestCode')
         && coreUnchanged('warrantyDays');
     }
     // قبول المستهلك لضمان صادر من التاجر: أضيق استثناء من قاعدة
@@ -261,7 +267,17 @@ service cloud.firestore {
         && (resource.data.get('tokenUsed', false) != true
             || data().get('tokenUsed', false) == true)
         && (resource.data.get('transferredOut', false) != true
-            || (coreUnchanged('notes') && coreUnchanged('serviceHistory'))));
+            || (coreUnchanged('notes') && coreUnchanged('serviceHistory')))
+        // شارة «موثق من المنشأة» لضمان يدوي لا تُمنح ذاتياً: الانتقال
+        // إلى storeConfirmed يتطلب طلب تأكيد مقبولاً فعلاً من متجر،
+        // يطابق صاحب الضمان ومعرّفه ورمز الطلب.
+        && (resource.data.get('storeConfirmed', false) == true
+            || data().get('storeConfirmed', false) != true
+            || (data().confirmationRequestCode is string
+                && exists(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode))
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.status == 'accepted'
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.consumerUid == uid
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.warrantyId == warrantyId)));
     }
 
     // ---------- أكواد نقل الضمان ----------
@@ -616,6 +632,102 @@ service cloud.firestore {
         && maintenanceProof();
       allow delete: if signedIn()
         && resource.data.consumerUid == request.auth.uid;
+    }
+
+
+    // ---------- طلبات تأكيد الفواتير اليدوية ----------
+    // manualConfirmRequests/{code}: ينشئها العميل لضمانه اليدوي،
+    // والرمز الطويل هو السر. يقرأها صاحبها، والمنشأة التي يطابق
+    // رقمها الضريبي أو جوالها المسجل في ملفها هدف الطلب (إشعار داخل
+    // تطبيق المنشآت)، ومن يعرف الرمز من المسجلين (get فقط). القرار
+    // مرة واحدة قبل الانتهاء، وحقول القرار فقط، ولا تعديل للحمولة.
+    function merchantProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function confirmTargetMatches() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && ((resource.data.get('targetVat', '') != ''
+              && merchantProfile().get('vatDigits', '') == resource.data.targetVat)
+            || (resource.data.get('targetPhoneNormalized', '') != ''
+              && merchantProfile().get('phoneNormalized', '') == resource.data.targetPhoneNormalized));
+    }
+    function confirmBlocked(targetVat, targetPhone) {
+      return (targetVat != ''
+          && exists(/databases/$(database)/documents/manualConfirmBlocks/$('vat:' + targetVat + '__' + request.auth.uid)))
+        || (targetPhone != ''
+          && exists(/databases/$(database)/documents/manualConfirmBlocks/$('phone:' + targetPhone + '__' + request.auth.uid)));
+    }
+    match /manualConfirmRequests/{code} {
+      allow get: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || confirmTargetMatches()
+            || code.size() >= 12);
+      allow list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || confirmTargetMatches());
+      allow create: if signedIn()
+        && data().consumerUid == request.auth.uid
+        && data().code == code
+        && code.size() >= 12
+        && data().status == 'pending'
+        && data().size() <= 14
+        && data().keys().hasOnly(['code', 'consumerUid', 'warrantyId', 'status',
+             'targetVat', 'targetPhoneNormalized', 'targetStoreName',
+             'payload', 'createdAt', 'expiresAt'])
+        && optString('warrantyId', 200)
+        && optString('targetVat', 15)
+        && optString('targetPhoneNormalized', 40)
+        && optString('targetStoreName', 300)
+        && data().payload is map
+        && data().payload.size() <= 20
+        && data().expiresAt is timestamp
+        && data().expiresAt > request.time
+        && data().expiresAt <= request.time + duration.value(2, 'd')
+        && data().createdAt is timestamp
+        && !confirmBlocked(data().get('targetVat', ''),
+                           data().get('targetPhoneNormalized', ''));
+      allow update: if signedIn()
+        && request.auth.uid != resource.data.consumerUid
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt
+        && data().status in ['accepted', 'rejected', 'blocked']
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'decidedByUid', 'decidedByName',
+                  'decidedAt', 'decisionReason'])
+        && data().decidedByUid == request.auth.uid
+        && optString('decidedByName', 300)
+        && optString('decisionReason', 1000)
+        && data().decidedAt is timestamp;
+      allow delete: if signedIn() && resource.data.consumerUid == request.auth.uid;
+    }
+
+    // manualConfirmBlocks/{key__consumerUid}: حظر منشأة لعميل من طلبات
+    // تأكيد جديدة لها وحدها. المفتاح vat:<digits> أو phone:<+9665..>
+    // ويجب أن يطابق ملف المنشأة الحاظرة. يقرأه الحاظر والعميل المحظور،
+    // والحذف (فك الحظر) للحاظر فقط.
+    match /manualConfirmBlocks/{blockId} {
+      allow get, list: if signedIn()
+        && (resource.data.merchantUid == request.auth.uid
+            || resource.data.consumerUid == request.auth.uid);
+      allow create: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().consumerUid is string
+        && data().consumerUid.size() >= 1
+        && data().consumerUid.size() <= 128
+        && data().consumerUid != request.auth.uid
+        && data().size() <= 8
+        && data().keys().hasOnly(['merchantUid', 'merchantName', 'consumerUid',
+             'blockKey', 'reason', 'createdAt'])
+        && optString('merchantName', 300)
+        && optString('reason', 1000)
+        && optDateLike('createdAt')
+        && blockId == data().blockKey + '__' + data().consumerUid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (data().blockKey == 'vat:' + merchantProfile().get('vatDigits', 'x')
+            || data().blockKey == 'phone:' + merchantProfile().get('phoneNormalized', 'x'));
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
     }
 
     // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).

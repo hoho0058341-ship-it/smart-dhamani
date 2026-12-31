@@ -36,18 +36,21 @@ const STRING_CAPS: Record<string, number> = {
   merchantId: 128, merchantReply: 2000, technicalReply: 2000, merchantStatus: 40,
   issuedByName: 200, issuedByStaffId: 100, issuedByRole: 60,
   status: 40, acceptedBy: 128, claimToken: 100, claimChannel: 20,
-  acceptedPhoneNormalized: 40,
+  acceptedPhoneNormalized: 40, confirmedByMerchantName: 300,
+  confirmedByMerchantUid: 128, confirmationRequestCode: 100,
+  confirmationStatus: 40, confirmationRejectionReason: 500,
 };
 
 const BOOL_FIELDS = new Set([
   'returnReminderEnabled', 'verifiedStore', 'issuedByMerchant',
-  'transferred', 'transferredOut', 'claimed', 'zatcaLocked', 'notificationsEnabled', 'zatcaSignaturePresent', 'tokenUsed',
+  'transferred', 'transferredOut', 'claimed', 'zatcaLocked', 'notificationsEnabled', 'zatcaSignaturePresent', 'tokenUsed', 'storeConfirmed',
 ]);
 
 const DATE_FIELDS = new Set([
   'purchase', 'createdAt', 'updatedAt', 'invoiceTime', 'expiresAt',
   'claimedAt', 'transferredOutAt', 'pendingTransferExpiresAt', 'claimExpiresAt',
-  'consumerDecisionAt', 'hiddenFromConsumerAt', 'acceptedAt',
+  'consumerDecisionAt', 'hiddenFromConsumerAt', 'acceptedAt', 'confirmedAt',
+  'confirmationRequestedAt',
 ]);
 
 const LIST_CAPS: Record<string, number> = {

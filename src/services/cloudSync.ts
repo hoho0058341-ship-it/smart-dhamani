@@ -74,6 +74,7 @@ const LOCKED_MUTABLE_FIELDS = [
   'transferredOut', 'transferredOutAt', 'transferredToName',
   'transferredToPhone', 'transferReference', 'status', 'acceptedBy',
   'acceptedAt', 'claimToken', 'tokenUsed', 'claimChannel',
+  'confirmationStatus', 'confirmationRejectionReason', 'confirmationRequestedAt',
 ] as const;
 
 export interface SyncResult {
