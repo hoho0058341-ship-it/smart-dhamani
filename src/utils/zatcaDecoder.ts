@@ -70,6 +70,16 @@ export interface ExtractedWarrantyDraft {
   extractedFields?: string[];
   /** Warranty months came from printed invoice text (OCR), not the user. */
   monthsFromInvoice?: boolean;
+  /* Merchant declaration carried in an SD1 payload (contract fields). */
+  productCondition?: 'new' | 'used_under_warranty';
+  conditionNotes?: string;
+  merchantDeclarationAccepted?: boolean;
+  merchantDeclarationVersion?: string;
+  merchantHasSerialNumber?: boolean;
+  merchantDeclarationText?: string;
+  merchantAcceptedAt?: string;
+  merchantAcceptedByUid?: string;
+  platformDisclaimerAccepted?: boolean;
 }
 
 function base64ToBytes(base64: string): Uint8Array {

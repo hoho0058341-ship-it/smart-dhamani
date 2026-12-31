@@ -158,3 +158,63 @@ test('accepted issued copy carries issuer identity and burned token', async () =
   assert.equal(copy.claimToken, 'DHM-ISS-2026-ABCD2345');
   assert.equal(copy.claimChannel, 'manual');
 });
+
+test('sender and recipient declarations both survive a peer transfer', async () => {
+  const { buildSharedTransferDoc } = await import('./transferClaim');
+  const { buildSenderDeclarationFields, buildCustomerDeclarationFields } = await import('./declaration');
+  const sender = buildSenderDeclarationFields({
+    source: snapshot, uid: 'uid-sender', nowIso: '2026-12-31T01:00:00.000Z',
+  });
+  const doc = buildSharedTransferDoc({ ...record, ...sender }, 'uid-sender');
+  const snap = doc.warrantySnapshot as Record<string, unknown>;
+  assert.equal(snap.senderDeclarationAccepted, true);
+  assert.equal(snap.senderAcceptedByUid, 'uid-sender');
+  assert.ok(String(snap.senderDeclarationText).includes('إخلاء مسؤولية المنصة'));
+  // Top-level key list stays exactly what the rules allow.
+  assert.deepEqual(Object.keys(doc).sort(), [
+    'claimed', 'code', 'createdAt', 'docHash', 'expiresAt', 'fromOwner',
+    'fromUid', 'id', 'originalInvoiceFingerprint', 'status', 'warrantyId',
+    'warrantySnapshot',
+  ]);
+  const recipient = buildCustomerDeclarationFields({
+    type: 'peer_to_peer', source: snapshot, uid: 'uid-buyer',
+    phone: '0501234567', nowIso: '2026-12-31T02:00:00.000Z',
+  });
+  const copy = buildTransferredWarranty(
+    { ...record, ...sender, warrantySnapshot: snap as unknown as Warranty },
+    'المشتري', '2026-12-31T02:00:00.000Z', 'w-new', 'note', 'link', recipient
+  );
+  assert.equal(copy.senderDeclarationAccepted, true);
+  assert.equal(copy.declarationAccepted, true);
+  assert.equal(copy.declarationType, 'peer_to_peer');
+  assert.equal(copy.acceptedByUid, 'uid-buyer');
+  assert.notEqual(copy.senderDeclarationText, undefined);
+});
+
+test('accepted issued copy keeps merchant declaration and adds customer one', async () => {
+  const { buildAcceptedIssuedWarranty } = await import('./transferClaim');
+  const { buildCustomerDeclarationFields } = await import('./declaration');
+  const issued = {
+    ...record,
+    code: 'DHM-ISS-2026-ABCD2345',
+    warrantySnapshot: {
+      ...record.warrantySnapshot,
+      issuedByMerchant: true,
+      productCondition: 'new' as const,
+      merchantDeclarationAccepted: true,
+      merchantDeclarationText: 'نص إقرار المنشأة',
+      merchantAcceptedByUid: 'm-1',
+    },
+  };
+  const declaration = buildCustomerDeclarationFields({
+    type: 'merchant_to_customer', source: issued.warrantySnapshot,
+    uid: 'uid-customer', phone: '0501234567', nowIso: '2026-12-31T03:00:00.000Z',
+  });
+  const copy = buildAcceptedIssuedWarranty(
+    issued, '0501234567', '2026-12-31T03:00:00.000Z', 'w-iss-3', 'link', declaration
+  );
+  assert.equal(copy.merchantDeclarationText, 'نص إقرار المنشأة');
+  assert.equal(copy.productCondition, 'new');
+  assert.equal(copy.declarationAccepted, true);
+  assert.equal(copy.acceptedByPhone, '0501234567');
+});

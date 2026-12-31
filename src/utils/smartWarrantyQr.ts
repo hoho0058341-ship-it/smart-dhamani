@@ -7,6 +7,11 @@ export interface SmartWarrantyData {
   sellerName: string; vatNumber?: string; phone?: string; issuedAt: string;
   merchantCR?: string; city?: string; address?: string;
   serialNumber?: string; quantity?: number; taxAmount?: string;
+  productCondition?: 'new' | 'used_under_warranty'; conditionNotes?: string;
+  merchantDeclarationAccepted?: boolean; merchantDeclarationVersion?: string;
+  merchantHasSerialNumber?: boolean; merchantDeclarationText?: string;
+  merchantAcceptedAt?: string; merchantAcceptedByUid?: string;
+  platformDisclaimerAccepted?: boolean;
 }
 /** Default warranty terms (consumer-protection wording), prefilled and editable. */
 export const DEFAULT_WARRANTY_TERMS_AR='أي عطل خلال مدة الضمان يُصلح أو يُستبدل أو يُسترجع مجاناً وفق نظام حماية المستهلك.';
@@ -27,12 +32,30 @@ export function encodeSmartWarrantyQr(d:SmartWarrantyData):string{
 export function decodeSmartWarrantyQr(text:string):SmartWarrantyData|null{
   const t=text.trim(); if(!t.startsWith('SD1:'))return null;
   try{const o=JSON.parse(t.slice(4)); if(!o||typeof o!=='object')return null;
-    const d:SmartWarrantyData={invoiceNo:s(o.inv,60),productName:s(o.p,120),partNumber:s(o.pn,60)||undefined,brand:s(o.b,60)||undefined,warrantyMonths:num(o.m),warrantyDays:num(o.d),terms:s(o.t,160)||undefined,total:s(o.tot,20)||undefined,sellerName:s(o.s,120),vatNumber:s(o.v,15)||undefined,phone:s(o.ph,20)||undefined,issuedAt:s(o.at,25),merchantCR:s(o.cr,20)||undefined,city:s(o.ci,60)||undefined,address:s(o.ad,120)||undefined,serialNumber:s(o.sn,60)||undefined,quantity:num(o.q),taxAmount:s(o.tax,20)||undefined};
+    const d:SmartWarrantyData={invoiceNo:s(o.inv,60),productName:s(o.p,120),partNumber:s(o.pn,60)||undefined,brand:s(o.b,60)||undefined,warrantyMonths:num(o.m),warrantyDays:num(o.d),terms:s(o.t,160)||undefined,total:s(o.tot,20)||undefined,sellerName:s(o.s,120),vatNumber:s(o.v,15)||undefined,phone:s(o.ph,20)||undefined,issuedAt:s(o.at,25),merchantCR:s(o.cr,20)||undefined,city:s(o.ci,60)||undefined,address:s(o.ad,120)||undefined,serialNumber:s(o.sn,60)||undefined,quantity:num(o.q),taxAmount:s(o.tax,20)||undefined,
+      // Merchant declaration contract fields, literal names when present.
+      productCondition:o.productCondition==='new'||o.productCondition==='used_under_warranty'?o.productCondition:undefined,
+      conditionNotes:s(o.conditionNotes,1000)||undefined,
+      merchantDeclarationAccepted:o.merchantDeclarationAccepted===true?true:undefined,
+      merchantDeclarationVersion:s(o.merchantDeclarationVersion,20)||undefined,
+      merchantHasSerialNumber:typeof o.merchantHasSerialNumber==='boolean'?o.merchantHasSerialNumber:undefined,
+      merchantDeclarationText:s(o.merchantDeclarationText,4000)||undefined,
+      merchantAcceptedAt:s(o.merchantAcceptedAt,64)||undefined,
+      merchantAcceptedByUid:s(o.merchantAcceptedByUid,128)||undefined,
+      platformDisclaimerAccepted:o.platformDisclaimerAccepted===true?true:undefined};
     return d.productName&&d.sellerName?d:null;
   }catch{return null;}
 }
 export function buildDraftFromSmartQr(d:SmartWarrantyData):ExtractedWarrantyDraft{
   const date=/^\d{4}-\d{2}-\d{2}/.exec(d.issuedAt)?.[0]||'';
   const time=/T(\d{2}:\d{2})/.exec(d.issuedAt)?.[1];
-  return {store:d.sellerName,branch:'',product:d.productName,brand:d.brand||'',months:d.warrantyMonths?String(d.warrantyMonths):'',warrantyDays:d.warrantyDays,price:formatAmountEn(d.total),purchase:date,invoiceTime:time,invoice:d.invoiceNo,serialNumber:d.serialNumber||'',partNumber:d.partNumber||'',storePhone:d.phone||'',terms:d.terms||'',vatAmount:d.taxAmount,category:'أخرى',verifiedStore:false,source:'smart_qr',vatNumber:d.vatNumber,merchantCR:d.merchantCR,merchantCity:d.city,merchantAddress:d.address,verificationStatus:'verified',verificationIssues:[]};
+  return {store:d.sellerName,branch:'',product:d.productName,brand:d.brand||'',months:d.warrantyMonths?String(d.warrantyMonths):'',warrantyDays:d.warrantyDays,price:formatAmountEn(d.total),purchase:date,invoiceTime:time,invoice:d.invoiceNo,serialNumber:d.serialNumber||'',partNumber:d.partNumber||'',storePhone:d.phone||'',terms:d.terms||'',vatAmount:d.taxAmount,category:'أخرى',verifiedStore:false,source:'smart_qr',vatNumber:d.vatNumber,merchantCR:d.merchantCR,merchantCity:d.city,merchantAddress:d.address,verificationStatus:'verified',verificationIssues:[],
+    productCondition:d.productCondition,conditionNotes:d.conditionNotes,
+    merchantDeclarationAccepted:d.merchantDeclarationAccepted,
+    merchantDeclarationVersion:d.merchantDeclarationVersion,
+    merchantHasSerialNumber:d.merchantHasSerialNumber,
+    merchantDeclarationText:d.merchantDeclarationText,
+    merchantAcceptedAt:d.merchantAcceptedAt,
+    merchantAcceptedByUid:d.merchantAcceptedByUid,
+    platformDisclaimerAccepted:d.platformDisclaimerAccepted};
 }

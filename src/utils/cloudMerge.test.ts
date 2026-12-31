@@ -86,3 +86,12 @@ test('soft-deleted warranty never un-hides via stale cloud copy', () => {
   const cloud = [{ id: 'w1', createdAt: '2026-12-28T07:20:00Z', updatedAt: '2026-12-29T01:00:00Z' }];
   assert.equal(mergeById(local, cloud)[0].hiddenFromConsumerAt, '2026-12-29T00:00:00Z');
 });
+
+test('merge never drops a recorded declaration via a stale copy', () => {
+  const local = [{ id: 'a', updatedAt: '2026-12-31', declarationAccepted: true, declarationText: 'نص الإقرار', merchantDeclarationText: 'نص المنشأة' }];
+  const cloud = [{ id: 'a', updatedAt: '2027-01-01' }];
+  const merged = mergeById(local as never[], cloud as never[]) as Array<Record<string, unknown>>;
+  assert.equal(merged[0].declarationAccepted, true);
+  assert.equal(merged[0].declarationText, 'نص الإقرار');
+  assert.equal(merged[0].merchantDeclarationText, 'نص المنشأة');
+});

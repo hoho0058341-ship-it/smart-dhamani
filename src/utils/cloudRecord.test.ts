@@ -90,3 +90,31 @@ test('receiptMeta never refuses a locked warranty sync (2026-12-28 regression)',
   assert.equal('receiptMeta' in shaped, false);
   assert.deepEqual(diagnoseCloudRefusal(shaped, 'warranties', cloud), []);
 });
+
+test('declaration contract fields survive cloud shaping untruncated', () => {
+  const text = 'إقرار '.repeat(150);
+  const out = cleanRecordForCloud({
+    id: 'w1',
+    productCondition: 'used_under_warranty',
+    conditionNotes: 'خدش بسيط',
+    merchantDeclarationAccepted: true,
+    merchantDeclarationText: text,
+    merchantAcceptedAt: '2026-12-31T01:00:00.000Z',
+    declarationAccepted: true,
+    declarationType: 'merchant_to_customer',
+    hasSerialNumber: false,
+    declarationText: text,
+    acceptedByUid: 'uid-1',
+    senderDeclarationAccepted: true,
+    senderDeclarationText: text,
+    senderAcceptedAt: '2026-12-31T02:00:00.000Z',
+    platformDisclaimerAccepted: true,
+  }, 'warranties');
+  assert.equal(out.productCondition, 'used_under_warranty');
+  assert.equal(out.merchantDeclarationText, text);
+  assert.equal(out.declarationText, text);
+  assert.equal(out.senderDeclarationText, text);
+  assert.equal(out.declarationAccepted, true);
+  assert.equal(out.hasSerialNumber, false);
+  assert.equal(out.platformDisclaimerAccepted, true);
+});

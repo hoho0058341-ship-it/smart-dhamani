@@ -58,6 +58,8 @@ import { runOnDeviceOcr } from '../services/onDeviceOcr';
 import { isBlacklistedOcrLine } from '../utils/ocrLineItems';
 import { findExactDuplicateInvoice, hasWarrantiesFromVat } from '../utils/storeGrouping';
 import { decodeSmartWarrantyQr, buildDraftFromSmartQr } from '../utils/smartWarrantyQr';
+import { buildCustomerDeclarationText } from '../utils/declaration';
+import { DeclarationConsent } from './DeclarationConsent';
 import { SuggestionField } from './QuickChips';
 import { CustomerQRScannerModal } from './CustomerQRScannerModal';
 import {
@@ -136,6 +138,9 @@ interface ScanInvoiceViewProps {
     extraDrafts?: ExtractedWarrantyDraft[];
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
+    /** SD1 merchant warranty: customer declaration (ب) consent + shown texts. */
+    declarationAccepted?: boolean;
+    declarationTexts?: string[];
   }) => void;
   onClaimTransfer: (code: string) => void;
   onClaimIssuedWarranty?: (rawPayload: string) => void;
@@ -189,6 +194,9 @@ export function ScanInvoiceView({
     payload: IssuedWarrantyBackupQRPayload;
   } | null>(null);
   const [returnReminderEnabled, setReturnReminderEnabled] = useState(true);
+  // SD1 legal declaration consent: never pre-checked; resets whenever the
+  // serial/invoice the text refers to changes.
+  const [declarationChecked, setDeclarationChecked] = useState(false);
   const [receipt, setReceipt] = useState<ReceiptAttachment | undefined>(undefined);
   const [validationError, setValidationError] = useState<string | null>(null);
   // Extra products on the same invoice: each becomes its own warranty card
@@ -196,6 +204,10 @@ export function ScanInvoiceView({
   const [extraProducts, setExtraProducts] = useState<
     Array<{ product: string; brand: string; serialNumber: string; partNumber: string; price?: string; extracted?: boolean }>
   >([]);
+  const declarationKey = draft?.source === 'smart_qr'
+    ? [draft.serialNumber, draft.invoice, ...extraProducts.map((x) => x.serialNumber)].join('|')
+    : '';
+  useEffect(() => { setDeclarationChecked(false); }, [declarationKey]);
   const draftRef = useRef<ExtractedWarrantyDraft | null>(null);
   const extraProductsRef = useRef(extraProducts);
   draftRef.current = draft;
@@ -886,6 +898,12 @@ export function ScanInvoiceView({
 
   const handleConfirm = () => {
     if (!draft) return;
+    if (draft.source === 'smart_qr' && !declarationChecked) {
+      setValidationError(lang === 'ar'
+        ? 'اقرأ الإقرار القانوني وفعّل الموافقة أولاً لحفظ ضمان المنشأة.'
+        : 'Read the legal declaration and tick consent first.');
+      return;
+    }
     // Every non-extracted field is optional: empty fields never block
     // saving and never raise an error; organized defaults apply instead.
     const allSerials = [draft.serialNumber, ...extraProducts.map((x) => x.serialNumber)]
@@ -992,6 +1010,11 @@ export function ScanInvoiceView({
       ),
       returnReminderEnabled,
       receipt,
+      declarationAccepted: draft.source === 'smart_qr' ? declarationChecked : undefined,
+      declarationTexts: draft.source === 'smart_qr'
+        ? [draft, ...extraProducts.map((x) => ({ ...draft, serialNumber: x.serialNumber }))]
+            .map((d) => buildCustomerDeclarationText(d))
+        : undefined,
     });
   };
 
@@ -1971,6 +1994,18 @@ export function ScanInvoiceView({
             </div>
           )}
 
+          {draft.source === 'smart_qr' && (
+            <div className="mt-4">
+              <DeclarationConsent
+                texts={[draft, ...extraProducts.map((x) => ({ ...draft, serialNumber: x.serialNumber }))]
+                  .map((d) => buildCustomerDeclarationText(d))}
+                checked={declarationChecked}
+                onChange={setDeclarationChecked}
+                isEn={lang === 'en'}
+              />
+            </div>
+          )}
+
           {validationError && (
             <p className="mt-3 text-[13px] font-bold text-[#c84b4b]">{validationError}</p>
           )}
@@ -1978,7 +2013,7 @@ export function ScanInvoiceView({
           <button
             type="button"
             onClick={handleConfirm}
-            disabled={Boolean(exactDuplicateMatch || duplicateInvoiceMatch || duplicateSerialMatch)}
+            disabled={Boolean(exactDuplicateMatch || duplicateInvoiceMatch || duplicateSerialMatch) || (draft.source === 'smart_qr' && !declarationChecked)}
             className="mt-5 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-6 text-[15px] font-bold text-white shadow-sm transition-colors hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <CheckCircle2 className="h-5 w-5" />

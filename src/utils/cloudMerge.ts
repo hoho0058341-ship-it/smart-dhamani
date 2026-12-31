@@ -1,4 +1,5 @@
 /** Pure helpers for cloud sync (unit-tested, no Firebase imports). */
+import { DECLARATION_FIELDS } from './declaration';
 
 /** Saudi VAT number: 15 digits, starts and ends with 3. */
 export function isValidSaudiVat(value: unknown): boolean {
@@ -46,6 +47,22 @@ export function mergeById<T extends WithId>(local: T[], cloud: T[]): T[] {
       || (existing as { hiddenFromConsumerAt?: string } | undefined)?.hiddenFromConsumerAt;
     if (hiddenAt && !w2.hiddenFromConsumerAt) {
       byId.set(r.id, { ...w2, hiddenFromConsumerAt: hiddenAt } as T);
+    }
+    // A recorded legal declaration never disappears through a stale copy
+    // that predates it: fill any declaration field the winner lacks.
+    const w3 = byId.get(r.id) as Record<string, unknown>;
+    const other = (winner === r ? existing : r) as Record<string, unknown> | undefined;
+    if (other) {
+      const filled: Record<string, unknown> = { ...w3 };
+      let changed = false;
+      for (const k of DECLARATION_FIELDS) {
+        if ((filled[k] === undefined || filled[k] === null) &&
+            other[k] !== undefined && other[k] !== null) {
+          filled[k] = other[k];
+          changed = true;
+        }
+      }
+      if (changed) byId.set(r.id, filled as T);
     }
   }
   return [...byId.values()];

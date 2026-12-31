@@ -117,6 +117,7 @@ import { isOfferVisibleTo, mergeOffers } from './utils/offers';
 import { mergeWithTombstones, restoreMissingFromTransfers } from './utils/cloudMerge';
 import { buildTransferredWarranty, buildAcceptedIssuedWarranty, isIssuedSnapshot, normalizeManualClaimCode, type ClaimChannel, type SharedTransferRecord } from './utils/transferClaim';
 import { formatTransferDateTime } from './utils/transferTime';
+import { buildCustomerDeclarationFields, buildSenderDeclarationFields } from './utils/declaration';
 import { sameInvoiceSiblings } from './utils/transferSelection';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
 import { SyncNowCard } from './components/SyncNowCard';
@@ -1080,7 +1081,7 @@ export default function App() {
 
   /** Build a transfer record locally; nothing is shown or saved yet. */
   const buildPendingTransfer = useCallback(
-    (warranty: Warranty): PendingTransferRecord => {
+    (warranty: Warranty, declarationText?: string): PendingTransferRecord => {
       // Cryptographic randomness: the code is the only secret guarding
       // the shared transfer doc, so Math.random() is not enough.
       const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1097,13 +1098,22 @@ export default function App() {
           invoice: warranty.invoice,
           purchase: warranty.purchase,
         });
+      const nowIso = new Date().toISOString();
       return {
         code,
+        // Sender consent (text ج) saved on the transfer record and, via
+        // buildSharedTransferDoc, inside the shared snapshot payload.
+        ...buildSenderDeclarationFields({
+          source: warranty,
+          text: declarationText,
+          uid: auth.currentUser?.uid || portalSessionRef.current?.accountId || '',
+          nowIso,
+        }),
         warrantyId: warranty.id,
         warrantySnapshot: warranty,
         fromOwner: profile.name || (lang === 'ar' ? 'المالك السابق' : 'Previous Owner'),
         originalInvoiceFingerprint: fp,
-        createdAt: new Date().toISOString(),
+        createdAt: nowIso,
         expiresAt,
         claimed: false,
       };
@@ -1177,19 +1187,31 @@ export default function App() {
     [lang, showToast, transferPublishError]
   );
 
+  const transferForceNewRef = useRef(false);
   const startTransferForProduct = useCallback(
-    (warranty: Warranty) => {
+    (warranty: Warranty, declarationText?: string) => {
       const existing = pendingTransfers.find(
         (r) =>
           r.warrantyId === warranty.id &&
           !r.claimed &&
           new Date(r.expiresAt).getTime() > Date.now()
       );
-      // Even an existing (possibly pre-update) code is republished and
-      // confirmed before it is shown again. Creating/showing a code
-      // never hides or moves any card; only buyer acceptance does,
-      // and then only this chosen product.
-      void publishAndShowTransfer(existing ?? buildPendingTransfer(warranty), warranty);
+      // A live code is reused only when it already carries the sender
+      // declaration; a pre-declaration (or explicitly regenerated) code
+      // is cancelled first so no transfer exists without consent saved.
+      if (existing && !transferForceNewRef.current && existing.senderDeclarationAccepted) {
+        void publishAndShowTransfer(existing, warranty);
+        return;
+      }
+      transferForceNewRef.current = false;
+      void (async () => {
+        if (existing) {
+          const uid = auth.currentUser?.uid;
+          if (uid) await cancelTransferCode(uid, existing.code).catch(() => undefined);
+          setPendingTransfers((prev) => prev.filter((r) => r.code !== existing.code));
+        }
+        await publishAndShowTransfer(buildPendingTransfer(warranty, declarationText), warranty);
+      })();
     },
     [pendingTransfers, buildPendingTransfer, publishAndShowTransfer]
   );
@@ -1201,23 +1223,21 @@ export default function App() {
       const siblings = sameInvoiceSiblings(warrantiesRef.current, warranty);
       setTransferSiblings(siblings);
       setTransferSelectedId(warranty.id);
-      if (siblings.length > 1) {
-        // Choose exactly one product first; no code is created yet.
-        setTransferModalWarrantyId(warranty.id);
-        setTransferModalRecord(null);
-        return;
-      }
-      startTransferForProduct(warranty);
+      // Declaration phase first (text ج + mandatory consent); no code is
+      // created or shown until the sender agrees.
+      transferForceNewRef.current = false;
+      setTransferModalWarrantyId(warranty.id);
+      setTransferModalRecord(null);
     },
-    [startTransferForProduct, transferPublishing]
+    [transferPublishing]
   );
 
-  const handleConfirmTransferSelection = useCallback(() => {
+  const handleConfirmTransferSelection = useCallback((declarationText?: string) => {
     const chosen =
       warrantiesRef.current.find((w) => w.id === transferSelectedId) ??
       transferSiblings[0];
     if (!chosen || transferPublishing) return;
-    startTransferForProduct(chosen);
+    startTransferForProduct(chosen, declarationText);
   }, [transferSelectedId, transferSiblings, startTransferForProduct, transferPublishing]);
 
   const handleCancelTransfer = useCallback(
@@ -1257,18 +1277,15 @@ export default function App() {
   const handleRegenerateTransfer = useCallback(
     (warranty: Warranty) => {
       if (transferPublishing) return;
-      // Kill the old code first so two live codes never exist.
-      const old = transferModalRecord;
-      const uid = auth.currentUser?.uid;
-      void (async () => {
-        if (old && uid) {
-          await cancelTransferCode(uid, old.code).catch(() => undefined);
-          setPendingTransfers((prev) => prev.filter((r) => r.code !== old.code));
-        }
-        void publishAndShowTransfer(buildPendingTransfer(warranty), warranty);
-      })();
+      // A new code is a new transfer creation: fresh declaration consent
+      // first, then the old code is cancelled and a new one published.
+      transferForceNewRef.current = true;
+      setTransferSiblings([warranty]);
+      setTransferSelectedId(warranty.id);
+      setTransferModalRecord(null);
+      setTransferModalWarrantyId(warranty.id);
     },
-    [buildPendingTransfer, publishAndShowTransfer, transferPublishing, transferModalRecord]
+    [transferPublishing]
   );
 
   const handleRedeemTransfer = useCallback(
@@ -1865,12 +1882,21 @@ export default function App() {
     extraDrafts?: ExtractedWarrantyDraft[];
     returnReminderEnabled: boolean;
     receipt?: ReceiptAttachment;
+    declarationAccepted?: boolean;
+    declarationTexts?: string[];
   }) => {
+    // SD1 merchant warranty: no save without the customer declaration.
+    if (payload.draft.source === 'smart_qr' && !payload.declarationAccepted) {
+      showToast(lang === 'ar'
+        ? 'اقرأ الإقرار القانوني وفعّل الموافقة أولاً لحفظ ضمان المنشأة.'
+        : 'Read the legal declaration and tick consent first.', 'error');
+      return;
+    }
     // One invoice may carry several products: each draft becomes its own
     // warranty card (own serial, same store/invoice), transferable alone.
     const drafts = [payload.draft, ...(payload.extraDrafts ?? [])];
     const added: Warranty[] = [];
-    for (const draft of drafts) {
+    for (const [draftIndex, draft] of drafts.entries()) {
     const dupSerial = findDuplicateSerial([...warranties, ...added], draft.serialNumber);
     if (dupSerial) {
       handleLogSecurityAlert({
@@ -1976,6 +2002,32 @@ export default function App() {
       receiptMeta,
       returnReminderEnabled: payload.returnReminderEnabled,
       verifiedStore: draft.verifiedStore,
+      ...(draft.source === 'smart_qr'
+        ? {
+            // Merchant declaration carried in the SD1 payload, if present.
+            ...(draft.productCondition ? { productCondition: draft.productCondition } : {}),
+            ...(draft.conditionNotes ? { conditionNotes: draft.conditionNotes } : {}),
+            ...(draft.merchantDeclarationAccepted
+              ? {
+                  merchantDeclarationAccepted: true,
+                  merchantDeclarationVersion: draft.merchantDeclarationVersion,
+                  merchantHasSerialNumber: draft.merchantHasSerialNumber,
+                  merchantDeclarationText: draft.merchantDeclarationText,
+                  merchantAcceptedAt: draft.merchantAcceptedAt,
+                  merchantAcceptedByUid: draft.merchantAcceptedByUid,
+                }
+              : {}),
+            ...buildCustomerDeclarationFields({
+              type: 'merchant_to_customer',
+              source: draft,
+              text: payload.declarationTexts?.[draftIndex],
+              uid: auth.currentUser?.uid || portalSession?.accountId || '',
+              phone: portalSession?.phone || profile.phone,
+              nowIso: new Date().toISOString(),
+            }),
+            claimChannel: 'qr' as const,
+          }
+        : {}),
       zatcaLocked: draft.source === 'zatca_qr' ? true : undefined,
       createdAt: getTodayISODate(),
     };
@@ -2687,7 +2739,7 @@ export default function App() {
     setWarranties((prev) => prev.map((w) => {
       const r = w.claimCode ? byCode.get(w.claimCode) : undefined;
       if (!r) return w;
-      return { ...w, consumerAcceptanceStatus: r.decision, consumerRejectionReason: r.decision === 'rejected' ? (r.reason || w.consumerRejectionReason) : w.consumerRejectionReason, consumerDecisionAt: r.claimedAt || nowIso, updatedAt: nowIso };
+      return { ...w, ...(r.decision === 'accepted' && r.declaration ? r.declaration : {}), consumerAcceptanceStatus: r.decision, consumerRejectionReason: r.decision === 'rejected' ? (r.reason || w.consumerRejectionReason) : w.consumerRejectionReason, consumerDecisionAt: r.claimedAt || nowIso, updatedAt: nowIso };
     }));
     return results.length;
   }, []);
@@ -2900,7 +2952,7 @@ export default function App() {
   }, [pendingIssuedClaim, portalSession?.accountId, handleClaimIssuedWarranty]);
 
   const handleAcceptIncomingWarranty = useCallback(
-    async (warranty: Warranty, enteredPhone?: string) => {
+    async (warranty: Warranty, enteredPhone?: string, declarationText?: string) => {
       const phoneCheck = validateAcceptPhone({
         entered: enteredPhone,
         consumerPhone: warranty.consumerPhone,
@@ -2910,17 +2962,26 @@ export default function App() {
         showToast(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR, 'error');
         return;
       }
+      const declaration = buildCustomerDeclarationFields({
+        type: 'merchant_to_customer',
+        source: warranty,
+        text: declarationText,
+        uid: auth.currentUser?.uid || portalSession?.accountId || '',
+        phone: portalSession?.phone || profile.phone || phoneCheck.entered,
+        nowIso: new Date().toISOString(),
+      });
       if (issuedLink && warranty.id === issuedLink.warranty.id) {
         const label = profile.name || (isEn ? 'Consumer' : 'المستهلك');
         try {
-          const record = await claimSharedTransfer(issuedLink.code, label, 'accepted', undefined, phoneCheck.entered, { channel: issuedLink.channel });
-          const nowIso = new Date().toISOString();
+          const record = await claimSharedTransfer(issuedLink.code, label, 'accepted', undefined, phoneCheck.entered, { channel: issuedLink.channel, declaration });
+          const nowIso = declaration.acceptedAt;
           const copy = buildAcceptedIssuedWarranty(
             record,
             portalSession?.phone || profile.phone || '',
             nowIso,
             `w-iss-${Date.now().toString(36)}`,
-            issuedLink.channel
+            issuedLink.channel,
+            declaration
           );
           setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
           setIssuedLink(null);
@@ -2955,7 +3016,7 @@ export default function App() {
       // Banner acceptance must also write the decision to the shared
       // issued-link doc, otherwise the merchant record stays pending.
       if (warranty.claimCode) {
-        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'accepted', undefined, phoneCheck.entered, { channel: 'banner' }); }
+        try { await claimSharedTransfer(warranty.claimCode, profile.name || (isEn ? 'Consumer' : 'المستهلك'), 'accepted', undefined, phoneCheck.entered, { channel: 'banner', declaration }); }
         catch (e) {
           if ((e as {code?:string})?.code === 'transfer/phone-mismatch') {
             showToast(isEn ? PHONE_MISMATCH_EN : PHONE_MISMATCH_AR, 'error');
@@ -2964,7 +3025,7 @@ export default function App() {
           if ((e as {code?:string})?.code !== 'transfer/claimed' && (e as {code?:string})?.code !== 'transfer/own-code') { /* local decision stands; merchant refresh retries via link */ }
         }
       }
-      const accepted = acceptIncomingWarranty(warranty);
+      const accepted = acceptIncomingWarranty(warranty, declaration);
       setWarranties((prev) => prev.map((w) => (w.id === accepted.id ? accepted : w)));
       setNotificationStates((prev) => ({
         ...prev,
@@ -2981,25 +3042,34 @@ export default function App() {
           : `تم قبول ضمان «${warranty.product}» وتحديث حالته إلى «مقبول وموثّق» في ضماناتي!`
       );
     },
-    [incomingPendingWarranties.length, isEn, showToast, issuedLink, profile.name, profile.phone, portalSession?.phone]
+    [incomingPendingWarranties.length, isEn, showToast, issuedLink, profile.name, profile.phone, portalSession?.phone, portalSession?.accountId]
   );
 
   const handleAcceptTransferPreview = useCallback(
-    async (_warranty: Warranty, enteredPhone?: string) => {
+    async (_warranty: Warranty, enteredPhone?: string, declarationText?: string) => {
       if (!transferPreview) return;
       const { code, record, channel, ownerLabel, local } = transferPreview;
       const nowIso = new Date().toISOString();
+      const declaration = buildCustomerDeclarationFields({
+        type: 'peer_to_peer',
+        source: record.warrantySnapshot,
+        text: declarationText,
+        uid: auth.currentUser?.uid || portalSession?.accountId || '',
+        phone: portalSession?.phone || profile.phone,
+        nowIso,
+      });
       try {
         const claimed = local
           ? record
-          : await claimSharedTransfer(code, ownerLabel, 'accepted', undefined, enteredPhone, { channel });
+          : await claimSharedTransfer(code, ownerLabel, 'accepted', undefined, enteredPhone, { channel, declaration });
         const copy = buildTransferredWarranty(
           claimed,
           ownerLabel,
           nowIso,
           `w-tr-${Date.now().toString(36)}`,
           `${lang === 'ar' ? 'تم نقل الملكية بتاريخ' : 'Ownership transferred on'} ${formatTransferDateTime(nowIso, lang)}`,
-          channel
+          channel,
+          declaration
         );
         setWarranties((prev) => [copy, ...prev.filter((w) => w.id !== copy.id)]);
         setPendingTransfers((prev) => [
@@ -3024,7 +3094,7 @@ export default function App() {
         if (errCode === 'transfer/claimed' || errCode === 'transfer/expired') setTransferPreview(null);
       }
     },
-    [transferPreview, lang, isEn, showToast, t.transfer.redeemSuccess]
+    [transferPreview, lang, isEn, showToast, t.transfer.redeemSuccess, portalSession?.accountId, portalSession?.phone, profile.phone]
   );
 
   const handleRejectIncomingWarranty = useCallback(
@@ -3319,6 +3389,7 @@ export default function App() {
         warningThresholdDays={threshold}
         accountPhone={portalSession?.phone || profile.phone}
         phoneGate={false}
+        declarationKind="peer_to_peer"
         onAccept={handleAcceptTransferPreview}
         onReject={() => {
           // Rejecting a peer preview does not burn the sender's code.
@@ -3760,6 +3831,25 @@ export default function App() {
             <button type="button" onClick={() => setExpiredLinkPage(false)} className="mt-4 min-h-[48px] w-full rounded-xl bg-[#1b6b3e] text-[14px] font-extrabold text-white">{isEn ? 'Close' : 'إغلاق'}</button>
           </div>
         </div>
+      )}
+
+      {transferPreview && (
+      <IncomingWarrantyModal
+        open
+        warranties={[transferPreview.warranty]}
+        initialWarrantyId={transferPreview.warranty.id}
+        warningThresholdDays={threshold}
+        accountPhone={portalSession?.phone || profile.phone}
+        phoneGate={false}
+        declarationKind="peer_to_peer"
+        onAccept={handleAcceptTransferPreview}
+        onReject={() => {
+          // Rejecting a peer preview does not burn the sender's code.
+          setTransferPreview(null);
+          showToast(lang === 'ar' ? 'لم يُقبل الضمان، وبقي الكود صالحاً عند المرسل.' : 'Warranty not accepted; the code stays valid with the sender.');
+        }}
+        onClose={() => setTransferPreview(null)}
+      />
       )}
 
       {incomingModalState.open && (

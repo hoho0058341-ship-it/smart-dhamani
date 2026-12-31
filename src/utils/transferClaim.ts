@@ -1,5 +1,6 @@
 import type { PendingTransferRecord, Warranty } from '../types/warranty';
 import { normalizePhone } from './acceptPhone';
+import type { CustomerDeclarationFields } from './declaration';
 
 /** Millis from an ISO string or a Firestore Timestamp-like value. */
 export function toMillis(value: unknown): number | null {
@@ -29,6 +30,14 @@ export interface SharedTransferRecord extends PendingTransferRecord {
   tokenUsed?: boolean;
   claimChannel?: ClaimChannel;
   acceptedBy?: string;
+  /** Recipient consent written atomically with the code burn. */
+  declarationAccepted?: boolean;
+  declarationType?: 'merchant_to_customer' | 'peer_to_peer';
+  declarationVersion?: string;
+  hasSerialNumber?: boolean;
+  declarationText?: string;
+  acceptedByUid?: string;
+  acceptedByPhone?: string;
 }
 
 export type ClaimChannel = 'link' | 'qr' | 'manual' | 'banner' | 'in_app';
@@ -70,7 +79,8 @@ export function buildTransferredWarranty(
   transferredAtIso: string,
   newId: string,
   note: string,
-  channel: ClaimChannel = 'manual'
+  channel: ClaimChannel = 'manual',
+  declaration?: CustomerDeclarationFields
 ): Warranty {
   const snapshot = record.warrantySnapshot;
   const { receipt, ...rest } = snapshot as Warranty & { receipt?: unknown };
@@ -84,6 +94,22 @@ export function buildTransferredWarranty(
     tokenUsed: true,
     claimChannel: channel,
     acceptedAt: transferredAtIso,
+    // Sender consent rides in the snapshot (or on the record itself for
+    // a local transfer); recipient consent is added here under
+    // declaration* so neither overwrites the other.
+    ...(record.senderDeclarationAccepted
+      ? {
+          senderDeclarationAccepted: true,
+          senderDeclarationType: record.senderDeclarationType,
+          senderDeclarationVersion: record.senderDeclarationVersion,
+          senderHasSerialNumber: record.senderHasSerialNumber,
+          senderDeclarationText: record.senderDeclarationText,
+          senderAcceptedAt: record.senderAcceptedAt,
+          senderAcceptedByUid: record.senderAcceptedByUid,
+          platformDisclaimerAccepted: true,
+        }
+      : {}),
+    ...(declaration ?? {}),
     invoiceFingerprint: snapshot.invoiceFingerprint || record.originalInvoiceFingerprint,
     transferHistory: [
       {
@@ -139,6 +165,24 @@ export function buildSharedTransferDoc(
   if (snapshot.issuedByMerchant === true && !snapshot.merchantId) {
     snapshot.merchantId = uid;
   }
+  // Sender consent (peer transfer) travels inside the snapshot payload:
+  // the shared doc's top-level key list is fixed by the rules, and the
+  // recipient copy inherits senderDeclaration* from the snapshot.
+  const senderFields = [
+    'senderDeclarationAccepted', 'senderDeclarationType',
+    'senderDeclarationVersion', 'senderHasSerialNumber',
+    'senderDeclarationText', 'senderAcceptedAt', 'senderAcceptedByUid',
+    'platformDisclaimerAccepted',
+  ] as const;
+  for (const k of senderFields) {
+    const v = (record as unknown as Record<string, unknown>)[k];
+    if (v !== undefined && v !== null) snapshot[k] = v;
+  }
+  // Schema mirrors are re-derived on read; dropping them keeps the
+  // snapshot inside the rules' size cap now that declarations ride along.
+  for (const k of ['invoiceNumber', 'productName', 'purchaseDate', 'expiryDate', 'transferId', 'extra']) {
+    delete snapshot[k];
+  }
   delete snapshot.transferredToPhone;
   delete snapshot.transferredToName;
   delete snapshot.pendingTransferCode;
@@ -184,7 +228,8 @@ export function buildAcceptedIssuedWarranty(
   consumerPhone: string,
   nowIso: string,
   newId: string,
-  channel: ClaimChannel = 'link'
+  channel: ClaimChannel = 'link',
+  declaration?: CustomerDeclarationFields
 ): Warranty {
   const snapshot = record.warrantySnapshot;
   // ownerId on the merchant's copy names the merchant, not the consumer:
@@ -213,6 +258,9 @@ export function buildAcceptedIssuedWarranty(
     claimCode: record.code,
     status: 'accepted',
     acceptedAt: nowIso,
+    // Merchant declaration fields already ride in the snapshot spread;
+    // customer consent is added under declaration*.
+    ...(declaration ?? {}),
     claimToken: record.code,
     tokenUsed: true,
     claimChannel: channel,

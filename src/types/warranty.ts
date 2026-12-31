@@ -191,6 +191,15 @@ export interface TransferHistoryEntry {
 
 export interface PendingTransferRecord {
   code: string;
+  /** Sender consent (peer transfer text ج), kept apart from recipient's. */
+  senderDeclarationAccepted?: boolean;
+  senderDeclarationType?: 'peer_to_peer';
+  senderDeclarationVersion?: string;
+  senderHasSerialNumber?: boolean;
+  senderDeclarationText?: string;
+  senderAcceptedAt?: string;
+  senderAcceptedByUid?: string;
+  platformDisclaimerAccepted?: boolean;
   warrantyId: string;
   warrantySnapshot: Warranty;
   fromOwner: string;
@@ -347,6 +356,31 @@ export interface Warranty {
   schemaVersion?: number;
   /** Future/unknown fields preserved untouched by the adapter. */
   extra?: Record<string, unknown>;
+  /* Legal declarations (shared contract with the merchant app). */
+  productCondition?: 'new' | 'used_under_warranty';
+  conditionNotes?: string;
+  merchantDeclarationAccepted?: boolean;
+  merchantDeclarationVersion?: string;
+  merchantHasSerialNumber?: boolean;
+  merchantDeclarationText?: string;
+  /** ISO string in transferred payloads; Timestamp in merchant cloud doc. */
+  merchantAcceptedAt?: string;
+  merchantAcceptedByUid?: string;
+  declarationAccepted?: boolean;
+  declarationType?: 'merchant_to_customer' | 'peer_to_peer';
+  declarationVersion?: string;
+  hasSerialNumber?: boolean;
+  declarationText?: string;
+  acceptedByUid?: string;
+  acceptedByPhone?: string;
+  senderDeclarationAccepted?: boolean;
+  senderDeclarationType?: 'peer_to_peer';
+  senderDeclarationVersion?: string;
+  senderHasSerialNumber?: boolean;
+  senderDeclarationText?: string;
+  senderAcceptedAt?: string;
+  senderAcceptedByUid?: string;
+  platformDisclaimerAccepted?: boolean;
   createdAt: string;
 }
 

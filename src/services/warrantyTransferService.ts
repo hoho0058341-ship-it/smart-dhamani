@@ -56,6 +56,7 @@ import {
   findDuplicateSerial,
 } from '../utils/zatcaDecoder';
 import { applyOptionalDefaults, isSameInvoiceDuplicate, isUnspecifiedValue } from '../utils/quickChips';
+import type { CustomerDeclarationFields } from '../utils/declaration';
 
 export type WarrantyDeliveryStatus = 'delivered' | 'pending_claim' | 'claimed_via_qr';
 
@@ -566,10 +567,14 @@ export function syncPendingWarrantiesForConsumer(params: {
  *     consumerDecisionAt: serverTimestamp(),
  *   });
  */
-export function acceptIncomingWarranty(warranty: Warranty): Warranty {
-  const nowIso = new Date().toISOString();
+export function acceptIncomingWarranty(
+  warranty: Warranty,
+  declaration?: CustomerDeclarationFields
+): Warranty {
+  const nowIso = declaration?.acceptedAt || new Date().toISOString();
   return {
     ...warranty,
+    ...(declaration ?? {}),
     deliveryStatus: 'delivered',
     verifiedStore: true,
     consumerAcceptanceStatus: 'accepted',

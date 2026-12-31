@@ -44,3 +44,18 @@ test('SD1 carries serial, quantity and tax amount (full lifecycle payload)', () 
   const draft = buildDraftFromSmartQr(d);
   assert.equal(draft.serialNumber,'SN-998877'); assert.equal(draft.vatAmount,'32.61');
 });
+test('SD1 carries merchant declaration contract fields when present', () => {
+  const payload = 'SD1:' + JSON.stringify({
+    inv: 'INV-1', p: 'جوال', s: 'متجر', at: '2026-12-31T00:00:00.000Z',
+    productCondition: 'used_under_warranty', conditionNotes: 'مستعمل نظيف',
+    merchantDeclarationAccepted: true, merchantDeclarationVersion: 'v1.0',
+    merchantHasSerialNumber: true, merchantDeclarationText: 'نص إقرار المنشأة',
+    merchantAcceptedAt: '2026-12-31T01:00:00.000Z', merchantAcceptedByUid: 'm-1',
+    platformDisclaimerAccepted: true,
+  });
+  const d = decodeSmartWarrantyQr(payload); assert.ok(d);
+  const draft = buildDraftFromSmartQr(d);
+  assert.equal(draft.productCondition, 'used_under_warranty');
+  assert.equal(draft.merchantDeclarationText, 'نص إقرار المنشأة');
+  assert.equal(draft.merchantAcceptedByUid, 'm-1');
+});

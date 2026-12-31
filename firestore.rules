@@ -48,7 +48,7 @@ service cloud.firestore {
       // فحوص حرجة فقط: كثرة optString/optBool كانت تتجاوز حد تعبيرات
       // القواعد عند إصدار منشأة بحقول كاملة فترفض الكتابة. صلاحيات
       // الوصول والقفل في قواعد match كما هي دون تغيير.
-      return data().size() <= 80
+      return data().size() <= 120
         && optString('ownerId', 128)
         && optString('merchantId', 128)
         && optString('consumerPhone', 40)
@@ -199,6 +199,35 @@ service cloud.firestore {
         && coreUnchanged('confirmationRequestCode')
         && coreUnchanged('warrantyDays');
     }
+    // حقول الإقرار القانوني ثابتة بعد حفظها: تُملأ مرة واحدة عند
+    // الإصدار/القبول/النقل، ولا تُعدَّل ولا تُحذف بمزامنة لاحقة.
+    // (حذف المستند كله بيد مالكه قائم أصلاً في القواعد؛ الثبات هنا
+    // يمنع العبث بالنصوص والموافقات داخل مستند باقٍ.)
+    function declarationFieldsUnchanged() {
+      return coreUnchanged('productCondition')
+        && coreUnchanged('conditionNotes')
+        && coreUnchanged('merchantDeclarationAccepted')
+        && coreUnchanged('merchantDeclarationVersion')
+        && coreUnchanged('merchantHasSerialNumber')
+        && coreUnchanged('merchantDeclarationText')
+        && coreUnchanged('merchantAcceptedAt')
+        && coreUnchanged('merchantAcceptedByUid')
+        && coreUnchanged('declarationAccepted')
+        && coreUnchanged('declarationType')
+        && coreUnchanged('declarationVersion')
+        && coreUnchanged('hasSerialNumber')
+        && coreUnchanged('declarationText')
+        && coreUnchanged('acceptedByUid')
+        && coreUnchanged('acceptedByPhone')
+        && coreUnchanged('senderDeclarationAccepted')
+        && coreUnchanged('senderDeclarationType')
+        && coreUnchanged('senderDeclarationVersion')
+        && coreUnchanged('senderHasSerialNumber')
+        && coreUnchanged('senderDeclarationText')
+        && coreUnchanged('senderAcceptedAt')
+        && coreUnchanged('senderAcceptedByUid')
+        && coreUnchanged('platformDisclaimerAccepted');
+    }
     // قبول المستهلك لضمان صادر من التاجر: أضيق استثناء من قاعدة
     // المالك فقط. المستهلك المسجل (غير التاجر) يستطيع تحديث حقول
     // القبول فقط في مستند التاجر الأصلي، بشرط رمز transfers صالح
@@ -231,7 +260,19 @@ service cloud.firestore {
              'status', 'consumerAcceptanceStatus', 'acceptedBy',
              'acceptedAt', 'consumerDecisionAt', 'deliveryStatus',
              'claimToken', 'tokenUsed', 'claimChannel',
-             'acceptedPhoneNormalized', 'auditLog'])
+             'acceptedPhoneNormalized', 'auditLog',
+             'declarationAccepted', 'declarationType',
+             'declarationVersion', 'hasSerialNumber', 'declarationText',
+             'acceptedByUid', 'acceptedByPhone',
+             'platformDisclaimerAccepted'])
+        // لا قبول بلا إقرار موثق من نفس الحساب القابل.
+        && data().declarationAccepted == true
+        && data().declarationType == 'merchant_to_customer'
+        && data().declarationText is string
+        && data().declarationText.size() >= 100
+        && data().declarationText.size() <= 4000
+        && data().acceptedByUid == request.auth.uid
+        && data().platformDisclaimerAccepted == true
         && data().status == 'accepted'
         && data().consumerAcceptanceStatus == 'accepted'
         && data().acceptedBy == request.auth.uid
@@ -261,6 +302,7 @@ service cloud.firestore {
         && (!('ownerId' in data()) || data().ownerId == uid)
         && (!('ownerId' in resource.data) || resource.data.ownerId == uid)
         && (!warrantyLocked() || lockedCoreUnchanged())
+        && declarationFieldsUnchanged()
         // قبول مسجل لا يتراجع بمزامنة قديمة من جهاز التاجر.
         && (resource.data.get('consumerAcceptanceStatus', '') != 'accepted'
             || data().get('consumerAcceptanceStatus', '') == 'accepted')
@@ -284,7 +326,7 @@ service cloud.firestore {
     match /users/{uid}/transfers/{code} {
       allow read, delete: if isOwner(uid);
       allow create, update: if isOwner(uid)
-        && data().size() <= 30
+        && data().size() <= 40
         && optString('code', 100)
         && optString('warrantyId', 200)
         && optString('fromOwner', 200)
@@ -352,7 +394,16 @@ service cloud.firestore {
         && data().expiresAt <= request.time + duration.value(7, 'd')
         && (!('createdAt' in data()) || data().createdAt is timestamp)
         && data().warrantySnapshot is map
-        && data().warrantySnapshot.size() <= 80;
+        && data().warrantySnapshot.size() <= 120
+        // نقل بين فردين: إقرار الناقل (نص ج) داخل اللقطة شرط للإنشاء،
+        // وموثق بحساب الناقل نفسه. ضمان المنشأة يحمل إقرارها في اللقطة
+        // من تطبيق المنشآت ولا يُفرض هنا حتى لا ينكسر إصدارها.
+        && (data().warrantySnapshot.get('issuedByMerchant', false) == true
+            || (data().warrantySnapshot.get('senderDeclarationAccepted', false) == true
+                && data().warrantySnapshot.get('senderDeclarationType', '') == 'peer_to_peer'
+                && data().warrantySnapshot.get('senderAcceptedByUid', '') == request.auth.uid
+                && data().warrantySnapshot.get('senderDeclarationText', '') is string
+                && data().warrantySnapshot.get('senderDeclarationText', '').size() >= 100));
       allow update: if signedIn()
         && request.auth.uid != resource.data.fromUid
         && resource.data.expiresAt is timestamp
@@ -365,7 +416,24 @@ service cloud.firestore {
         && data().diff(resource.data).affectedKeys()
              .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid',
                   'claimedAt', 'tokenUsed', 'claimChannel', 'acceptedBy',
-                  'acceptedAt', 'acceptedPhoneNormalized'])
+                  'acceptedAt', 'acceptedPhoneNormalized',
+                  'declarationAccepted', 'declarationType',
+                  'declarationVersion', 'hasSerialNumber',
+                  'declarationText', 'acceptedByUid', 'acceptedByPhone',
+                  'platformDisclaimerAccepted'])
+        // القبول لا يمر دون إقرار المستلم الموثق بنفس الحساب ونوعه
+        // مطابق لمصدر الضمان؛ الرفض وحده معفى (لا إقرار عند الرفض).
+        && (data().claimedBy is string
+              && data().claimedBy.matches('^__rejected__:.*')
+            || (data().declarationAccepted == true
+                && data().declarationText is string
+                && data().declarationText.size() >= 100
+                && data().declarationText.size() <= 4000
+                && data().acceptedByUid == request.auth.uid
+                && data().platformDisclaimerAccepted == true
+                && (resource.data.warrantySnapshot.get('issuedByMerchant', false) == true
+                      ? data().declarationType == 'merchant_to_customer'
+                      : data().declarationType == 'peer_to_peer')))
         && optString('claimedBy', 200)
         && optDateLike('claimedAt')
         && (!('tokenUsed' in data()) || data().tokenUsed == true)
@@ -378,7 +446,9 @@ service cloud.firestore {
             || !('consumerPhone' in resource.data.warrantySnapshot)
             || data().get('acceptedPhoneNormalized', '')
                  == resource.data.warrantySnapshot.consumerPhone);
-      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid;
+      // الكود المحروق سجل إقرار باقٍ: الحذف للإلغاء قبل الاستلام فقط.
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid
+        && resource.data.claimed == false;
     }
 
     // ---------- التحقق العام للإعلانات ----------

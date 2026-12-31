@@ -55,6 +55,7 @@ export type { SharedMaintenanceEntry };
 
 export type { MerchantClaimUpdate };
 import { normalizePhone } from '../utils/acceptPhone';
+import type { CustomerDeclarationFields } from '../utils/declaration';
 import { adaptClaim, adaptTransfer, adaptWarranty, SCHEMA_VERSION, toCloudRecord } from '../utils/schemaAdapter';
 
 function cleanRecord<T extends Record<string, unknown>>(
@@ -75,6 +76,15 @@ const LOCKED_MUTABLE_FIELDS = [
   'transferredToPhone', 'transferReference', 'status', 'acceptedBy',
   'acceptedAt', 'claimToken', 'tokenUsed', 'claimChannel',
   'confirmationStatus', 'confirmationRejectionReason', 'confirmationRequestedAt',
+  'productCondition', 'conditionNotes', 'merchantDeclarationAccepted',
+  'merchantDeclarationVersion', 'merchantHasSerialNumber',
+  'merchantDeclarationText', 'merchantAcceptedAt', 'merchantAcceptedByUid',
+  'declarationAccepted', 'declarationType', 'declarationVersion',
+  'hasSerialNumber', 'declarationText', 'acceptedByUid', 'acceptedByPhone',
+  'senderDeclarationAccepted', 'senderDeclarationType',
+  'senderDeclarationVersion', 'senderHasSerialNumber',
+  'senderDeclarationText', 'senderAcceptedAt', 'senderAcceptedByUid',
+  'platformDisclaimerAccepted',
 ] as const;
 
 export interface SyncResult {
@@ -431,7 +441,7 @@ export async function claimSharedTransfer(
   decision: 'accepted' | 'rejected' = 'accepted',
   rejectionReason?: string,
   enteredPhone?: string,
-  options?: { channel?: ClaimChannel }
+  options?: { channel?: ClaimChannel; declaration?: CustomerDeclarationFields }
 ): Promise<SharedTransferRecord> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw codedError('auth/no-session');
@@ -471,6 +481,25 @@ export async function claimSharedTransfer(
           ? `__rejected__:${(rejectionReason || ownerLabel).trim()}`
           : ownerLabel
       ).slice(0, 200);
+      // Recipient consent is written in the SAME transaction that burns
+      // the code. acceptedAt is the serverTimestamp below (the ISO copy
+      // lives on the recipient's warranty); the legacy tier exists only
+      // until the updated rules are published, and the warranty copy
+      // still carries the full declaration fields in that case.
+      const decl = decision === 'accepted' && options?.declaration
+        ? {
+            declarationAccepted: true,
+            declarationType: options.declaration.declarationType,
+            declarationVersion: options.declaration.declarationVersion,
+            hasSerialNumber: options.declaration.hasSerialNumber,
+            declarationText: options.declaration.declarationText,
+            acceptedByUid: uid,
+            ...(options.declaration.acceptedByPhone
+              ? { acceptedByPhone: options.declaration.acceptedByPhone }
+              : {}),
+            platformDisclaimerAccepted: true,
+          }
+        : {};
       if (tier === 'legacy') {
         tx.update(ref, {
           claimed: true,
@@ -490,7 +519,7 @@ export async function claimSharedTransfer(
         tokenUsed: true,
         claimChannel: channel,
         ...(decision === 'accepted'
-          ? { acceptedBy: uid, acceptedAt: serverTimestamp(), acceptedPhoneNormalized: enteredNormalized }
+          ? { acceptedBy: uid, acceptedAt: serverTimestamp(), acceptedPhoneNormalized: enteredNormalized, ...decl }
           : {}),
       });
       // Merchant original, same transaction, acceptance only. The
@@ -514,6 +543,7 @@ export async function claimSharedTransfer(
           tokenUsed: true,
           claimChannel: channel,
           acceptedPhoneNormalized: enteredNormalized,
+          ...decl,
           auditLog: arrayUnion({
             id: `audit-accept-${code}`,
             action: 'issued_link_accepted',
@@ -711,8 +741,8 @@ export async function deleteFcmToken(uid: string, token: string): Promise<void> 
 }
 
 /** Merchant manual refresh: read issued-link outcomes (accept/reject). */
-export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string}>> {
-  const out: Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string}> = [];
+export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string;declaration?:Record<string,unknown>}>> {
+  const out: Array<{code:string;decision:'accepted'|'rejected';reason?:string;claimedAt?:string;declaration?:Record<string,unknown>}> = [];
   for (const code of codes.slice(0, 50)) {
     try {
       const snap = await getDoc(doc(db, 'transfers', code));
@@ -720,7 +750,19 @@ export async function checkIssuedLinkStatuses(codes: string[]): Promise<Array<{c
       const d = snap.data();
       if (!d.claimed && d.status !== 'claimed') continue;
       const by = typeof d.claimedBy === 'string' ? d.claimedBy : '';
-      out.push({ code, decision: by.startsWith('__rejected__:') ? 'rejected' : 'accepted', reason: by.startsWith('__rejected__:') ? by.slice('__rejected__:'.length) : undefined, claimedAt: typeof d.claimedAt === 'string' ? d.claimedAt : undefined });
+      const declaration = d.declarationAccepted === true
+        ? {
+            declarationAccepted: true,
+            declarationType: d.declarationType,
+            declarationVersion: d.declarationVersion,
+            hasSerialNumber: d.hasSerialNumber,
+            declarationText: d.declarationText,
+            acceptedByUid: d.acceptedByUid,
+            ...(typeof d.acceptedByPhone === 'string' ? { acceptedByPhone: d.acceptedByPhone } : {}),
+            platformDisclaimerAccepted: true,
+          }
+        : undefined;
+      out.push({ code, decision: by.startsWith('__rejected__:') ? 'rejected' : 'accepted', reason: by.startsWith('__rejected__:') ? by.slice('__rejected__:'.length) : undefined, claimedAt: typeof d.claimedAt === 'string' ? d.claimedAt : undefined, declaration });
     } catch { /* offline: keep local state */ }
   }
   return out;

@@ -5,6 +5,8 @@ import type { PendingTransferRecord, Warranty } from '../types/warranty';
 import { buildTransferAcceptUrl, buildWhatsAppTransferUrl } from '../utils/transferLink';
 import { formatWarrantyUsage } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
+import { buildPeerDeclarationText } from '../utils/declaration';
+import { DeclarationConsent } from './DeclarationConsent';
 
 interface GenerateTransferModalProps {
   isOpen: boolean;
@@ -14,7 +16,7 @@ interface GenerateTransferModalProps {
   siblings?: Warranty[];
   selectedWarrantyId?: string | null;
   onSelectProduct?: (warranty: Warranty) => void;
-  onConfirmSelection?: () => void;
+  onConfirmSelection?: (declarationText: string) => void;
   onCancelTransfer?: (warranty: Warranty) => void;
   onRegenerate: (warranty: Warranty) => void;
   onClose: () => void;
@@ -38,6 +40,9 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [copied, setCopied] = useState(false);
   const [waOpening, setWaOpening] = useState(false);
+  // Sender legal declaration consent: never pre-checked or remembered.
+  const [declarationChecked, setDeclarationChecked] = useState(false);
+  useEffect(() => { setDeclarationChecked(false); }, [isOpen, warranty?.id, transferRecord?.code]);
 
   useEffect(() => { setWaOpening(false); }, [isOpen, transferRecord?.code]);
 
@@ -82,17 +87,20 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15"><ArrowLeftRight className="h-5 w-5" /></span>
               <div>
                 <h3 className="text-base font-extrabold">{t.transfer.modalTitle}</h3>
-                <p className="mt-0.5 text-xs text-white/80">{ar ? 'اختر المنتج الذي تريد نقله فقط' : 'Choose the one product to transfer'}</p>
+                <p className="mt-0.5 text-xs text-white/80">{siblings.length > 1 ? (ar ? 'اختر المنتج الذي تريد نقله فقط' : 'Choose the one product to transfer') : warranty.product}</p>
               </div>
             </div>
             <button type="button" onClick={onClose} aria-label={t.nav.close} className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white"><X className="h-5 w-5" /></button>
           </div>
           <div className="max-h-[calc(100dvh-7rem)] space-y-3 overflow-y-auto p-4">
+            {siblings.length > 1 && (
             <p className="text-xs leading-relaxed text-[#3f5c4d]">
               {ar
                 ? `هذه الفاتورة فيها ${siblings.length} منتجات. سيُنشأ كود نقل للمنتج المختار فقط، وباقي المنتجات تبقى عندك سارية دون أي تغيير.`
                 : `This invoice has ${siblings.length} products. A transfer code is created for the chosen product only; the rest stay active with you.`}
             </p>
+            )}
+            {siblings.length > 1 && (
             <div className="space-y-2" role="radiogroup" aria-label={ar ? 'اختيار منتج النقل' : 'Transfer product choice'}>
               {siblings.map((item) => {
                 const selected = (selectedWarrantyId ?? warranty.id) === item.id;
@@ -117,8 +125,17 @@ export const GenerateTransferModal: React.FC<GenerateTransferModalProps> = ({
                 );
               })}
             </div>
-            <button type="button" onClick={onConfirmSelection} className="w-full rounded-xl bg-[#1b6b3e] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#155a34]">
-              {ar ? 'إنشاء كود نقل للمنتج المختار فقط' : 'Create transfer code for the chosen product only'}
+            )}
+            <DeclarationConsent
+              texts={[buildPeerDeclarationText(warranty)]}
+              checked={declarationChecked}
+              onChange={setDeclarationChecked}
+              isEn={!ar}
+            />
+            <button type="button" disabled={!declarationChecked} onClick={() => { if (declarationChecked) onConfirmSelection?.(buildPeerDeclarationText(warranty)); }} className="w-full rounded-xl bg-[#1b6b3e] px-4 py-3 text-sm font-extrabold text-white transition hover:bg-[#155a34] disabled:cursor-not-allowed disabled:opacity-40">
+              {siblings.length > 1
+                ? (ar ? 'إنشاء كود نقل للمنتج المختار فقط' : 'Create transfer code for the chosen product only')
+                : (ar ? 'موافق — إنشاء كود النقل' : 'I agree — create transfer code')}
             </button>
             <button type="button" onClick={onClose} className="w-full rounded-xl border border-[#dcebe2] bg-white px-4 py-2.5 text-sm font-bold text-[#3f5c4d] hover:bg-[#f4f7f5]">{t.nav.cancel}</button>
           </div>

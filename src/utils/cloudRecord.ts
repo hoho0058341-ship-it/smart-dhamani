@@ -15,6 +15,7 @@
  * never altered — this only shapes the cloud copy.
  */
 import { sanitizeVatNumber } from './cloudMerge';
+import { DECLARATION_FIELDS } from './declaration';
 
 const STRING_CAPS: Record<string, number> = {
   product: 300, brand: 200, store: 300, branch: 200, invoice: 200,
@@ -39,18 +40,29 @@ const STRING_CAPS: Record<string, number> = {
   acceptedPhoneNormalized: 40, confirmedByMerchantName: 300,
   confirmedByMerchantUid: 128, confirmationRequestCode: 100,
   confirmationStatus: 40, confirmationRejectionReason: 500,
+  productCondition: 40, conditionNotes: 1000,
+  merchantDeclarationVersion: 20, merchantDeclarationText: 4000,
+  merchantAcceptedByUid: 128, declarationType: 40,
+  declarationVersion: 20, declarationText: 4000,
+  acceptedByUid: 128, acceptedByPhone: 40,
+  senderDeclarationType: 40, senderDeclarationVersion: 20,
+  senderDeclarationText: 4000, senderAcceptedByUid: 128,
 };
 
 const BOOL_FIELDS = new Set([
   'returnReminderEnabled', 'verifiedStore', 'issuedByMerchant',
   'transferred', 'transferredOut', 'claimed', 'zatcaLocked', 'notificationsEnabled', 'zatcaSignaturePresent', 'tokenUsed', 'storeConfirmed',
+  'merchantDeclarationAccepted', 'merchantHasSerialNumber',
+  'declarationAccepted', 'hasSerialNumber',
+  'senderDeclarationAccepted', 'senderHasSerialNumber',
+  'platformDisclaimerAccepted',
 ]);
 
 const DATE_FIELDS = new Set([
   'purchase', 'createdAt', 'updatedAt', 'invoiceTime', 'expiresAt',
   'claimedAt', 'transferredOutAt', 'pendingTransferExpiresAt', 'claimExpiresAt',
   'consumerDecisionAt', 'hiddenFromConsumerAt', 'acceptedAt', 'confirmedAt',
-  'confirmationRequestedAt',
+  'confirmationRequestedAt', 'merchantAcceptedAt', 'senderAcceptedAt',
 ]);
 
 const LIST_CAPS: Record<string, number> = {
@@ -183,11 +195,18 @@ export function cleanRecordForCloud<T extends Record<string, unknown>>(
     const shapedUnknown = shapeUnknown(value);
     if (shapedUnknown !== undefined) out[key] = shapedUnknown;
   }
-  // Rules cap document field count (80 warranties / 60 claims).
-  const cap = collection === 'claims' ? 60 : 80;
+  // Rules cap document field count (120 warranties / 60 claims).
+  // Declaration contract fields are never the ones dropped: they move
+  // to the front before the cap is applied.
+  const cap = collection === 'claims' ? 60 : 120;
   const keys = Object.keys(out);
   if (keys.length > cap) {
-    for (const k of keys.slice(cap)) delete out[k];
+    const priority = new Set<string>(DECLARATION_FIELDS as unknown as string[]);
+    const ordered = [
+      ...keys.filter((k) => priority.has(k)),
+      ...keys.filter((k) => !priority.has(k)),
+    ];
+    for (const k of ordered.slice(cap)) delete out[k];
   }
   return out;
 }
@@ -240,7 +259,7 @@ export function diagnoseCloudRefusal(
 ): string[] {
   const merged: Record<string, unknown> = { ...(cloud ?? {}), ...shaped };
   const bad: string[] = [];
-  const cap = collection === 'claims' ? 60 : 80;
+  const cap = collection === 'claims' ? 60 : 120;
   if (Object.keys(merged).length > cap) bad.push('عدد الحقول');
   for (const [k, max] of Object.entries(RULE_STRING_CAPS)) {
     const v = merged[k];

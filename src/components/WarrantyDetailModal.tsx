@@ -41,6 +41,7 @@ import QRCode from 'qrcode';
 import { VerificationBadge } from './VerificationBadge';
 import { canRequestStoreConfirmation, verificationLevel, VERIFICATION_LABELS } from '../utils/verificationLevel';
 import { normalizePhone } from '../utils/acceptPhone';
+import { DeclarationTextModal } from './DeclarationConsent';
 
 interface WarrantyDetailModalProps {
   warranty: Warranty | null;
@@ -106,6 +107,7 @@ export function WarrantyDetailModal({
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [confirmLink, setConfirmLink] = useState<{ code: string; url: string } | null>(null);
   const [confirmQr, setConfirmQr] = useState('');
+  const [declarationView, setDeclarationView] = useState<{ title: string; text: string } | null>(null);
 
   useEffect(() => {
     setCopiedField(null);
@@ -117,6 +119,7 @@ export function WarrantyDetailModal({
     setServiceStatus('in_repair');
     setConfirmLink(null);
     setConfirmQr('');
+    setDeclarationView(null);
     if (!warranty) {
       setLoadedReceipt(null);
       return;
@@ -636,6 +639,83 @@ export function WarrantyDetailModal({
               </div>
             )}
           </dl>
+
+
+          {/* Legal declaration status (منظومة الإقرارات) */}
+          <section className="mt-5 rounded-2xl border border-[#d4a63a]/50 bg-[#fffdf5] p-4">
+            <h4 className="flex items-center gap-2 text-[13.5px] font-extrabold text-[#0f4c2c]">
+              <ShieldCheck className="h-4 w-4 text-[#b8860b]" />
+              <span>{lang === 'ar' ? 'حالة التوثيق والإقرار' : 'Documentation & declaration status'}</span>
+            </h4>
+            <div className="mt-2.5 space-y-2 text-[12.5px] leading-relaxed text-[#3f5c4d]">
+              {warranty.productCondition && (
+                <p>
+                  <strong className="text-[#0f4c2c]">{lang === 'ar' ? 'حالة المنتج: ' : 'Product condition: '}</strong>
+                  {warranty.productCondition === 'used_under_warranty'
+                    ? (lang === 'ar' ? 'مستعمل بضمان ساري' : 'Used, under valid warranty')
+                    : (lang === 'ar' ? 'جديد' : 'New')}
+                  {warranty.conditionNotes ? ` — ${warranty.conditionNotes}` : ''}
+                </p>
+              )}
+              {warranty.merchantDeclarationAccepted ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-[#155a34]">
+                    ✓ {lang === 'ar' ? 'إقرار المنشأة: موثّق بتاريخ' : 'Merchant declaration documented on'}{' '}
+                    <span className="tabular-nums">{formatTransferDateTime(warranty.merchantAcceptedAt, lang === 'ar' ? 'ar' : 'en')}</span>
+                    {lang === 'ar' ? ' (بتوقيت الرياض)' : ' (Riyadh)'}
+                  </span>
+                  {warranty.merchantDeclarationText && (
+                    <button type="button" onClick={() => setDeclarationView({ title: lang === 'ar' ? 'نص إقرار المنشأة' : 'Merchant declaration text', text: warranty.merchantDeclarationText! })} className="min-h-[36px] rounded-lg border border-[#b7dcc6] bg-white px-3 text-[11.5px] font-extrabold text-[#0f4c2c] hover:bg-[#e8f5ee]">
+                      {lang === 'ar' ? 'عرض نص إقرار المنشأة' : 'View merchant declaration'}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              {warranty.senderDeclarationAccepted ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-[#155a34]">
+                    ✓ {lang === 'ar' ? 'إقرار الناقل: موثّق بتاريخ' : 'Sender declaration documented on'}{' '}
+                    <span className="tabular-nums">{formatTransferDateTime(warranty.senderAcceptedAt, lang === 'ar' ? 'ar' : 'en')}</span>
+                    {lang === 'ar' ? ' (بتوقيت الرياض)' : ' (Riyadh)'}
+                  </span>
+                  {warranty.senderDeclarationText && (
+                    <button type="button" onClick={() => setDeclarationView({ title: lang === 'ar' ? 'نص إقرار الناقل' : 'Sender declaration text', text: warranty.senderDeclarationText! })} className="min-h-[36px] rounded-lg border border-[#b7dcc6] bg-white px-3 text-[11.5px] font-extrabold text-[#0f4c2c] hover:bg-[#e8f5ee]">
+                      {lang === 'ar' ? 'عرض نص إقرار الناقل' : 'View sender declaration'}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              {warranty.declarationAccepted ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-[#155a34]">
+                    ✓ {lang === 'ar' ? 'إقرار العميل/المستلم: موثّق بتاريخ' : 'Customer/recipient declaration documented on'}{' '}
+                    <span className="tabular-nums">{formatTransferDateTime(warranty.acceptedAt, lang === 'ar' ? 'ar' : 'en')}</span>
+                    {lang === 'ar' ? ' (بتوقيت الرياض)' : ' (Riyadh)'}
+                  </span>
+                  {warranty.declarationText && (
+                    <button type="button" onClick={() => setDeclarationView({ title: lang === 'ar' ? 'نص إقرار العميل/المستلم' : 'Customer/recipient declaration text', text: warranty.declarationText! })} className="min-h-[36px] rounded-lg border border-[#b7dcc6] bg-white px-3 text-[11.5px] font-extrabold text-[#0f4c2c] hover:bg-[#e8f5ee]">
+                      {lang === 'ar' ? 'عرض نص الإقرار' : 'View declaration text'}
+                    </button>
+                  )}
+                </div>
+              ) : null}
+              {!warranty.merchantDeclarationAccepted && !warranty.declarationAccepted && !warranty.senderDeclarationAccepted && (
+                <p className="font-bold text-[#5d786a]">
+                  {lang === 'ar'
+                    ? 'لا يوجد إقرار موثق لهذا الضمان (صدر قبل تفعيل الإقرارات)'
+                    : 'No documented declaration for this warranty (issued before declarations were enabled)'}
+                </p>
+              )}
+            </div>
+          </section>
+          {declarationView && (
+            <DeclarationTextModal
+              title={declarationView.title}
+              text={declarationView.text}
+              isEn={lang === 'en'}
+              onClose={() => setDeclarationView(null)}
+            />
+          )}
 
           {warranty.auditLog && warranty.auditLog.length > 0 && (
             <section className="mt-5 rounded-2xl border border-[#dcebe2] bg-white p-4">

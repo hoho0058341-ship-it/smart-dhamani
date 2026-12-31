@@ -22,6 +22,8 @@ import type { Warranty } from '../types/warranty';
 import { formatWarrantyUsage, getWarrantyStatus } from '../utils/warrantyLogic';
 import { useLanguage } from '../i18n';
 import { normalizePhone, validateAcceptPhone, PHONE_MISMATCH_AR, PHONE_MISMATCH_EN } from '../utils/acceptPhone';
+import { buildCustomerDeclarationText, buildPeerDeclarationText } from '../utils/declaration';
+import { DeclarationConsent } from './DeclarationConsent';
 
 interface IncomingWarrantyModalProps {
   open: boolean;
@@ -32,7 +34,9 @@ interface IncomingWarrantyModalProps {
   accountPhone?: string;
   /** Peer-transfer preview has no registered recipient phone to gate on. */
   phoneGate?: boolean;
-  onAccept: (warranty: Warranty, enteredPhone: string) => void;
+  /** Which legal declaration gates acceptance: (ب) merchant or (ج) peer. */
+  declarationKind?: 'merchant_to_customer' | 'peer_to_peer';
+  onAccept: (warranty: Warranty, enteredPhone: string, declarationText: string) => void;
   onReject: (warranty: Warranty, reason: string) => void;
   onReturnToMerchant?: () => void;
   onClose: () => void;
@@ -69,6 +73,7 @@ export function IncomingWarrantyModal({
   canReturnToMerchant = false,
   accountPhone,
   phoneGate = true,
+  declarationKind = 'merchant_to_customer',
   onAccept,
   onReject,
   onReturnToMerchant,
@@ -84,6 +89,8 @@ export function IncomingWarrantyModal({
   const [phoneConfirmedFor, setPhoneConfirmedFor] = useState<string | null>(null);
   const [phoneError, setPhoneError] = useState('');
   const [showVerifyCode, setShowVerifyCode] = useState(false);
+  // Legal declaration consent: never pre-checked, never remembered.
+  const [declarationChecked, setDeclarationChecked] = useState(false);
 
   useEffect(() => {
     if (!open) {
@@ -110,6 +117,11 @@ export function IncomingWarrantyModal({
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, onClose]);
+
+  const activeWarrantyId = warranties[Math.min(Math.max(0, activeIndex), Math.max(0, warranties.length - 1))]?.id;
+  useEffect(() => {
+    setDeclarationChecked(false);
+  }, [open, activeWarrantyId]);
 
   const safeWarranties = Array.isArray(warranties) ? warranties.filter(Boolean) : [];
   if (!open) return null;
@@ -458,6 +470,20 @@ export function IncomingWarrantyModal({
             </div>
           )}
 
+          {/* Mandatory legal declaration (ب/ج) before acceptance */}
+          {!rejectMode && (
+            <DeclarationConsent
+              texts={[
+                declarationKind === 'peer_to_peer'
+                  ? buildPeerDeclarationText(warranty)
+                  : buildCustomerDeclarationText(warranty),
+              ]}
+              checked={declarationChecked}
+              onChange={setDeclarationChecked}
+              isEn={isEn}
+            />
+          )}
+
           {/* Decision tip */}
           {!rejectMode && (
             <div className="flex items-start gap-2 rounded-xl border border-[#e3efe8] bg-[#f4f7f5] px-3 py-2 text-[11.5px] text-[#3f5c4d]">
@@ -477,8 +503,8 @@ export function IncomingWarrantyModal({
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <button
                 type="button"
-                onClick={() => { if (!phoneGate || phoneCheck.ok) onAccept(warranty, phoneCheck.entered || normalizePhone(accountPhone)); }}
-                disabled={phoneGate && !phoneCheck.ok}
+                onClick={() => { if (declarationChecked && (!phoneGate || phoneCheck.ok)) onAccept(warranty, phoneCheck.entered || normalizePhone(accountPhone), declarationKind === 'peer_to_peer' ? buildPeerDeclarationText(warranty) : buildCustomerDeclarationText(warranty)); }}
+                disabled={!declarationChecked || (phoneGate && !phoneCheck.ok)}
                 className="flex min-h-[46px] items-center justify-center gap-2 rounded-xl bg-[#1b6b3e] px-4 text-[13.5px] font-extrabold text-white shadow-xs transition-colors hover:bg-[#155a34] disabled:opacity-40"
               >
                 <CheckCircle2 className="h-4.5 w-4.5" />
