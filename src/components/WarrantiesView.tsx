@@ -4,6 +4,7 @@ import {
   ChevronDown,
   Clock,
   Download,
+  FileText,
   LayoutGrid,
   List,
   Search,
@@ -23,6 +24,7 @@ import type {
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
+import { InvoiceViewModal } from './InvoiceViewModal';
 import { WarrantyTable } from './WarrantyTable';
 import { useLanguage } from '../i18n';
 import { groupWarrantiesByStore } from '../utils/storeGrouping';
@@ -83,6 +85,7 @@ export function WarrantiesView({
   onReviewIncoming,
 }: WarrantiesViewProps) {
   const { t, lang, formatCategory } = useLanguage();
+  const [invoiceWarranty, setInvoiceWarranty] = useState<Warranty | null>(null);
 
   const statusTabs: Array<{ id: WarrantyFilterKey | 'all'; label: string; count: number }> = [
     { id: 'all', label: lang === 'ar' ? 'الكل' : 'All', count: counts.all },
@@ -422,6 +425,14 @@ export function WarrantiesView({
                                   <Wrench className="h-4 w-4 text-[#f0cb6c]" />
                                   <span>{lang === 'ar' ? 'طلب صيانة' : 'Maintenance'}</span>
                                 </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setInvoiceWarranty(warranty)}
+                                  className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#d4a63a]/60 bg-[#fffaf2] px-3 text-[12px] font-extrabold text-[#0f4c2c] hover:bg-[#fff3d9] sm:flex-initial"
+                                >
+                                  <FileText className="h-4 w-4 text-[#a5560e]" />
+                                  <span>{lang === 'ar' ? 'عرض الفاتورة' : 'View Invoice'}</span>
+                                </button>
                                 {onStartTransfer && (
                                   <button
                                     type="button"
@@ -481,6 +492,9 @@ export function WarrantiesView({
             />
           </div>
         </>
+      )}
+      {invoiceWarranty && (
+        <InvoiceViewModal warranty={invoiceWarranty} onClose={() => setInvoiceWarranty(null)} />
       )}
     </section>
   );

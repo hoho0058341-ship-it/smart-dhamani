@@ -17,6 +17,8 @@ import { formatTransferDateTime } from '../utils/transferTime';
 import { ProductThumbnail } from './CategoryIcon';
 import { VerificationBadge } from './VerificationBadge';
 import { useLanguage } from '../i18n';
+import { useState } from 'react';
+import { InvoiceViewModal } from './InvoiceViewModal';
 
 interface WarrantyCardProps {
   warranty: Warranty;
@@ -35,6 +37,7 @@ export function WarrantyCard({
 }: WarrantyCardProps) {
   const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatWarrantyDuration, formatInvoiceStatus } =
     useLanguage();
+  const [showInvoice, setShowInvoice] = useState(false);
 
   const statusStyles = {
     active: {
@@ -300,7 +303,16 @@ export function WarrantyCard({
             </button>
           )}
         </div>
+        <button
+          type="button"
+          onClick={() => setShowInvoice(true)}
+          className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] border border-[#d4a63a]/60 bg-[#fffaf2] px-3 text-[12.5px] font-extrabold text-[#0f4c2c] hover:bg-[#fff3d9]"
+        >
+          <FileText className="h-4 w-4 text-[#a5560e]" />
+          <span>{lang === 'ar' ? 'عرض الفاتورة' : 'View Invoice'}</span>
+        </button>
       </div>
+      {showInvoice && <InvoiceViewModal warranty={warranty} onClose={() => setShowInvoice(false)} />}
     </article>
   );
 }

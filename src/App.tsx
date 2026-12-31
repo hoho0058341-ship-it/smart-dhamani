@@ -1440,15 +1440,30 @@ export default function App() {
   );
   const pendingAcceptanceTotal = incomingPendingWarranties.length + pendingInboxItems.length;
   const handleReviewIncoming = useCallback((w?: Warranty) => {
+    // v112: never fail silently. When the pending warranty only exists in
+    // the phone inbox, redeeming its code can fail (expired / own code /
+    // already claimed); the old code swallowed that error, so the
+    // «مراجعة وقبول» button looked dead. Surface the reason as a toast.
     if (!w && incomingPendingWarranties.length === 0 && pendingInboxItems[0]) {
-      void handleRedeemTransfer(pendingInboxItems[0].code, undefined, 'in_app');
+      void handleRedeemTransfer(pendingInboxItems[0].code, undefined, 'in_app').then((r) => {
+        if (!r.ok && r.error) showToast(r.error, 'error');
+      });
+      return;
+    }
+    if (!w && incomingPendingWarranties.length === 0) {
+      showToast(
+        lang === 'ar'
+          ? 'لا يوجد ضمان وارد بانتظار القبول حالياً. إذا أصدرته من حسابك كتاجر فلن يظهر لقبول نفسك، اطلب من التاجر إعادة الإرسال لرقم العميل.'
+          : 'No incoming warranty is pending acceptance right now. A warranty you issued yourself cannot be self-accepted; ask the merchant to resend it to the customer number.',
+        'error'
+      );
       return;
     }
     setIncomingModalState({
       open: true,
       initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
     });
-  }, [incomingPendingWarranties, pendingInboxItems, handleRedeemTransfer]);
+  }, [incomingPendingWarranties, pendingInboxItems, handleRedeemTransfer, showToast, lang]);
 
   const recentItems = useMemo(
     () =>
