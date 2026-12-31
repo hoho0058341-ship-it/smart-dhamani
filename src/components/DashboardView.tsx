@@ -166,9 +166,20 @@ export function DashboardView({
       onClick: () => onFilterByStatus('transferred'),
       cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
       valueClass: 'text-[#0a7a55]',
-      spanClass: 'col-span-3',
+      spanClass: 'col-span-2',
       icon: (
         <TransferIcon className="h-12 w-12" />
+      ),
+    },
+    {
+      label: lang === 'ar' ? 'بانتظار القبول' : 'Pending acceptance',
+      value: pendingAcceptanceCount,
+      onClick: () => onReviewIncoming?.(),
+      cardClass: pendingAcceptanceCount > 0 ? 'border-[#e8c38e] bg-[#fffaf2]' : 'border-[#E2EFE8] bg-[#FFFFFF]',
+      valueClass: 'text-[#c96f18]',
+      spanClass: 'col-span-2',
+      icon: (
+        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-[#fff0d9] text-[#c96f18]"><Clock className="h-7 w-7" strokeWidth={2.2} /></span>
       ),
     },
     {
@@ -177,7 +188,7 @@ export function DashboardView({
       onClick: () => onFilterByStatus('expired'),
       cardClass: 'border-[#E2EFE8] bg-[#FFFFFF]',
       valueClass: 'text-[#c84b4b]',
-      spanClass: 'col-span-3',
+      spanClass: 'col-span-2',
       icon: (
         <ExpiredIcon className="h-12 w-12" />
       ),

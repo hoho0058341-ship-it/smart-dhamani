@@ -978,6 +978,49 @@ export function subscribeOffersForConsumer(
   return () => { unsubPublic(); unsubInbox(); };
 }
 
+/* ---------- Warranty inbox (merchant -> customer by phone) ---------- */
+export interface WarrantyInboxItem {
+  id: string;
+  code: string;
+  warrantyId?: string;
+  store?: string;
+  product?: string;
+  consumerPhone?: string;
+  merchantUid?: string;
+  status?: string;
+  expiresAt?: unknown;
+}
+
+/**
+ * Live inbox of merchant warranties issued to this customer's phone.
+ * Before v109 delivery depended on the customer opening the WhatsApp
+ * link/QR/code: opening the app alone showed nothing, so issued
+ * warranties "never arrived". The merchant now also writes
+ * warrantyInbox/{phone}/items/{code} at issuance and this streams it.
+ */
+export function subscribeWarrantyInbox(
+  consumerPhone: string | undefined,
+  onItems: (items: WarrantyInboxItem[]) => void
+): () => void {
+  const inboxPhone = normalizePhone(consumerPhone);
+  if (!inboxPhone) { onItems([]); return () => undefined; }
+  return onSnapshot(
+    collection(db, 'warrantyInbox', inboxPhone, 'items'),
+    (snap) => {
+      const now = Date.now();
+      const items = snap.docs
+        .map((d) => ({ ...(d.data() as WarrantyInboxItem), id: d.id }))
+        .filter((i) => i.status !== 'claimed' && i.code)
+        .filter((i) => {
+          const exp = (i.expiresAt as { toMillis?: () => number } | undefined)?.toMillis?.();
+          return !exp || exp > now;
+        });
+      onItems(items);
+    },
+    () => { onItems([]); }
+  );
+}
+
 /* ---------- Offer redemption (استخدام / استبدال العروض) ---------- */
 
 /** This customer's redeemed offers, keyed by offerId (card state). */

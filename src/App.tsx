@@ -103,6 +103,8 @@ import {
   fetchMerchantOffers,
   fetchOffersForConsumer,
   subscribeOffersForConsumer,
+  subscribeWarrantyInbox,
+  type WarrantyInboxItem,
   fetchMyOfferRedemptions,
   publishMerchantClaim,
   subscribeMerchantClaimsForConsumer,
@@ -444,6 +446,7 @@ export default function App() {
       return /^[a-f0-9]{24,64}$/i.test(v) ? v : null;
     } catch { return null; }
   });
+  const [warrantyInboxItems, setWarrantyInboxItems] = useState<WarrantyInboxItem[]>([]);
   const [incomingModalState, setIncomingModalState] = useState<{
     open: boolean;
     initialId: string | null;
@@ -1427,6 +1430,25 @@ export default function App() {
       ),
     [visibleWarranties, portalSession?.accountId]
   );
+
+  // Inbox items not already in the visible list (by warranty id/code).
+  const pendingInboxItems = useMemo(
+    () => warrantyInboxItems.filter((i) =>
+      !visibleWarranties.some((w) => w.id === i.warrantyId || w.claimCode === i.code)
+    ),
+    [warrantyInboxItems, visibleWarranties]
+  );
+  const pendingAcceptanceTotal = incomingPendingWarranties.length + pendingInboxItems.length;
+  const handleReviewIncoming = useCallback((w?: Warranty) => {
+    if (!w && incomingPendingWarranties.length === 0 && pendingInboxItems[0]) {
+      void handleRedeemTransfer(pendingInboxItems[0].code, undefined, 'in_app');
+      return;
+    }
+    setIncomingModalState({
+      open: true,
+      initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
+    });
+  }, [incomingPendingWarranties, pendingInboxItems, handleRedeemTransfer]);
 
   const recentItems = useMemo(
     () =>
@@ -2784,6 +2806,20 @@ export default function App() {
   // the free plan — arrival is on app open / refresh, stated in the UI.
   const offersLoadedForRef = useRef<string | null>(null);
   useEffect(() => {
+    let unsubscribeInbox: (() => void) | undefined;
+    const unsubscribeInboxAuth = onAuthStateChanged(auth, (user) => {
+      unsubscribeInbox?.();
+      unsubscribeInbox = undefined;
+      if (!user) { setWarrantyInboxItems([]); return; }
+      unsubscribeInbox = subscribeWarrantyInbox(
+        portalSession?.phone || profile.phone,
+        setWarrantyInboxItems
+      );
+    });
+    return () => { unsubscribeInbox?.(); unsubscribeInboxAuth(); };
+  }, [portalSession?.phone, profile.phone]);
+
+  useEffect(() => {
     const uid = portalSession?.accountId;
     if (!uid || portalSession?.isGuest) return;
     const key = `${portalSession.role}:${uid}`;
@@ -3488,17 +3524,12 @@ export default function App() {
               onAddNew={handleOpenAddForm}
               portalSession={portalSession}
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
-              pendingAcceptanceCount={incomingPendingWarranties.length}
-              pendingStoreName={incomingPendingWarranties[0]?.store}
+              pendingAcceptanceCount={pendingAcceptanceTotal}
+              pendingStoreName={incomingPendingWarranties[0]?.store ?? pendingInboxItems[0]?.store}
               activeOffersCount={activeOffersForConsumerCount}
               canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}
-              onReviewIncoming={(w) =>
-                setIncomingModalState({
-                  open: true,
-                  initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
-                })
-              }
+              onReviewIncoming={handleReviewIncoming}
               onReturnToMerchant={handleReturnToMerchant}
               onOpenOffers={() => setActiveView('offers')}
               onOpenConsumerQR={() => setConsumerQROpen(true)}
@@ -3573,12 +3604,7 @@ export default function App() {
               rejectedCount={rejectedWarrantiesCount}
               showRejected={showRejectedWarranties}
               onToggleRejected={() => setShowRejectedWarranties((v) => !v)}
-              onReviewIncoming={(w) =>
-                setIncomingModalState({
-                  open: true,
-                  initialId: w?.id ?? incomingPendingWarranties[0]?.id ?? null,
-                })
-              }
+              onReviewIncoming={handleReviewIncoming}
             />
           )}
 

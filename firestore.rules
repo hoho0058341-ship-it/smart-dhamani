@@ -451,6 +451,36 @@ service cloud.firestore {
         && resource.data.claimed == false;
     }
 
+    // warrantyInbox/{phone}/items/{code}: صندوق وارد ضمانات المنشآت
+    // برقم جوال العميل (v109). يكتبه التاجر صاحب مستند transfers
+    // نفسه عند الإصدار، ويقرأه العميل صاحب الرقم في ملفه أو برقم
+    // موثق OTP. المحتوى حد أدنى (كود/متجر/منتج) والقبول نفسه يمر
+    // بمسار transfers والإقرار كما هو.
+    match /warrantyInbox/{phone}/items/{code} {
+      allow get, list: if signedIn()
+        && (request.auth.token.get('phone_number', '') == phone
+            || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                && get(/databases/$(database)/documents/users/$(request.auth.uid))
+                     .data.get('phoneNormalized', '') == phone));
+      allow create, update: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().code == code
+        && data().consumerPhone == phone
+        && data().size() <= 10
+        && data().keys().hasOnly(['code', 'warrantyId', 'store', 'product',
+             'consumerPhone', 'merchantUid', 'status', 'createdAt', 'expiresAt'])
+        && exists(/databases/$(database)/documents/transfers/$(code))
+        && get(/databases/$(database)/documents/transfers/$(code)).data.fromUid == request.auth.uid
+        && get(/databases/$(database)/documents/transfers/$(code))
+             .data.warrantySnapshot.get('consumerPhone', '') == phone;
+      allow delete: if signedIn()
+        && (resource.data.merchantUid == request.auth.uid
+            || request.auth.token.get('phone_number', '') == phone
+            || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+                && get(/databases/$(database)/documents/users/$(request.auth.uid))
+                     .data.get('phoneNormalized', '') == phone));
+    }
+
     // ---------- التحقق العام للإعلانات ----------
     // publicVerifications/{token}: منشأة ومنتج وحالة وانتهاء فقط —
     // لا أسماء ولا جوالات ولا بريد ولا أرقام فواتير ولا أسعار.
