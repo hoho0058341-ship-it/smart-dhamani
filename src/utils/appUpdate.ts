@@ -1,6 +1,6 @@
 // In-app update check. Bump APP_VERSION together with public/version.json
 // and the service-worker cache name on every release.
-export const APP_VERSION = 110;
+export const APP_VERSION = 111;
 export const APP_VERSION_LABEL = `v${APP_VERSION}`;
 
 import { APK_DOWNLOAD_URL, getSiteBaseUrl } from './siteUrl';
@@ -47,6 +47,68 @@ export async function fetchAvailableVersion(): Promise<VersionCheckResult> {
     return version === null ? { ok: false, reason: 'invalid' } : { ok: true, version };
   } catch {
     return { ok: false, reason: 'invalid' };
+  }
+}
+
+/**
+ * Decide the launch auto-update: reload only when a strictly newer
+ * version is published and this session has not already reloaded for
+ * that exact version (loop protection if the new bundle still cannot
+ * be fetched).
+ */
+export function shouldAutoReload(
+  available: number | null,
+  current: number,
+  triedVersion: string | null,
+): boolean {
+  return isNewerVersion(available, current) && triedVersion !== String(available);
+}
+
+const AUTO_UPDATE_TRIED_KEY = 'smart-dhamani-auto-update-tried';
+
+/**
+ * On launch, read the published version without any cache; if it is
+ * newer than this bundle, drop only the service-worker Cache Storage
+ * (never localStorage/IndexedDB, so user data and the signed-in
+ * session stay untouched) and reload once with a cache-busting
+ * parameter so a stale HTTP/WebView cache cannot serve the old page.
+ */
+export async function checkForAppUpdateOnLaunch(): Promise<void> {
+  try {
+    const result = await fetchAvailableVersion();
+    if (!result.ok) return;
+    let tried: string | null = null;
+    try {
+      tried = window.sessionStorage.getItem(AUTO_UPDATE_TRIED_KEY);
+    } catch {
+      /* sessionStorage unavailable: still allow one reload attempt */
+    }
+    if (!shouldAutoReload(result.version, APP_VERSION, tried)) return;
+    try {
+      window.sessionStorage.setItem(AUTO_UPDATE_TRIED_KEY, String(result.version));
+    } catch {
+      /* ignore */
+    }
+    try {
+      if ('caches' in window) {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      }
+    } catch {
+      /* cache cleanup is best-effort; the reload below still runs */
+    }
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration?.();
+      await registration?.update?.();
+      registration?.waiting?.postMessage({ type: 'SKIP_WAITING' });
+    } catch {
+      /* ignore */
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set('sd_v', String(result.version));
+    window.location.replace(url.toString());
+  } catch {
+    /* update check must never block opening the app */
   }
 }
 

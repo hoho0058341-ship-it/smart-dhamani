@@ -4,6 +4,11 @@ import { LanguageProvider } from './i18n.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 import { ARABIC_DIGITS_RE, toEnglishDigits } from './utils/englishDigits';
+import { checkForAppUpdateOnLaunch } from './utils/appUpdate';
+
+// Self-update on launch: if a newer version is published, clear the
+// stale service-worker cache and reload once (data/session untouched).
+if (import.meta.env.PROD) void checkForAppUpdateOnLaunch();
 
 // All numerals in the app are English digits (1234567890): convert
 // Arabic-Indic digits as they are typed/pasted into any field (never in
