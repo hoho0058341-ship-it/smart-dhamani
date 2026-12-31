@@ -47,6 +47,8 @@ export interface PortalSession {
   fullName?: string;
   email?: string;
   phone?: string;
+  /** True when the phone is claimed by another account (one number = one account). */
+  phoneConflict?: boolean;
   city?: string;
   merchantName?: string;
   merchantCR?: string;

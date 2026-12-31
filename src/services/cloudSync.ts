@@ -55,6 +55,7 @@ export type { SharedMaintenanceEntry };
 
 export type { MerchantClaimUpdate };
 import { normalizePhone } from '../utils/acceptPhone';
+import { buildPhoneRegistryDoc, decidePhoneClaim } from '../utils/phoneRegistry';
 import type { CustomerDeclarationFields } from '../utils/declaration';
 import { adaptClaim, adaptTransfer, adaptWarranty, SCHEMA_VERSION, toCloudRecord } from '../utils/schemaAdapter';
 
@@ -105,9 +106,73 @@ function assertOwner(uid: string): void {
   }
 }
 
-export async function saveUserProfile(session: PortalSession, merchant?: { vatNumber?: string; city?: string; address?: string; contactPhone?: string }): Promise<void> {
-  if (!session.accountId) return;
+export interface SaveProfileResult { phoneConflict: boolean }
+
+/**
+ * Claim phoneRegistry/{+966...} for this account in a transaction
+ * (one number = one account). Returns false when another account
+ * already owns the number; the caller then saves the profile flagged
+ * phoneConflict and the number cannot receive warranties/offers.
+ * Releasing the previous number happens only when this account owns it.
+ */
+export async function claimPhoneForUser(
+  uid: string,
+  phone: string | undefined,
+  previousPhone?: string
+): Promise<boolean> {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return true;
+  const prev = normalizePhone(previousPhone);
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, 'phoneRegistry', normalized);
+    const snap = await tx.get(ref);
+    const decision = decidePhoneClaim(
+      snap.exists() ? (snap.data()?.uid as string | undefined) : undefined,
+      uid,
+      normalized
+    );
+    if (decision === 'conflict') return false;
+    tx.set(ref, { ...buildPhoneRegistryDoc(uid, normalized), updatedAt: serverTimestamp() }, { merge: true });
+    if (prev && prev !== normalized) {
+      const prevRef = doc(db, 'phoneRegistry', prev);
+      const prevSnap = await tx.get(prevRef);
+      if (prevSnap.exists() && prevSnap.data()?.uid === uid) tx.delete(prevRef);
+    }
+    return true;
+  });
+}
+
+export async function releasePhoneForUser(uid: string, phone: string | undefined): Promise<void> {
+  const normalized = normalizePhone(phone);
+  if (!normalized) return;
+  await runTransaction(db, async (tx) => {
+    const ref = doc(db, 'phoneRegistry', normalized);
+    const snap = await tx.get(ref);
+    if (snap.exists() && snap.data()?.uid === uid) tx.delete(ref);
+  }).catch(() => undefined);
+}
+
+export async function saveUserProfile(session: PortalSession, merchant?: { vatNumber?: string; city?: string; address?: string; contactPhone?: string }): Promise<SaveProfileResult> {
+  if (!session.accountId) return { phoneConflict: false };
   assertOwner(session.accountId);
+  // One number = one account: claim before saving. A legacy duplicate
+  // keeps its data; it is only flagged and blocked from receiving.
+  let phoneConflict = false;
+  const normalized = normalizePhone(session.phone);
+  if (normalized && session.role !== 'merchant' && session.role !== 'business') {
+    let previousPhone: string | undefined;
+    try {
+      const existing = await getDoc(doc(db, 'users', session.accountId));
+      previousPhone = existing.data()?.phoneNormalized as string | undefined;
+    } catch { /* claim still proceeds */ }
+    try {
+      phoneConflict = !(await claimPhoneForUser(session.accountId, normalized, previousPhone));
+    } catch {
+      // Registry rules not published yet / offline: do not block sign-in;
+      // the claim retries on the next profile save.
+      phoneConflict = false;
+    }
+  }
   await setDoc(
     doc(db, 'users', session.accountId),
     cleanRecord({
@@ -117,7 +182,7 @@ export async function saveUserProfile(session: PortalSession, merchant?: { vatNu
       merchantCR: session.merchantCR,
       branch: session.branch,
       phone: session.phone,
-      phoneNormalized: normalizePhone(session.phone) || undefined,
+      phoneNormalized: normalized || undefined,
       email: session.email,
       city: merchant?.city || session.city,
       merchantVat: merchant?.vatNumber,
@@ -127,6 +192,17 @@ export async function saveUserProfile(session: PortalSession, merchant?: { vatNu
     } as Record<string, unknown>),
     { merge: true }
   );
+  // Merge cannot remove fields: clear/set the conflict markers directly
+  // so a duplicate account loses phoneNormalized (receiving identity)
+  // and a fixed account loses the flag.
+  await setDoc(
+    doc(db, 'users', session.accountId),
+    phoneConflict
+      ? { phoneConflict: true, phoneNormalized: deleteField() }
+      : { phoneConflict: deleteField() },
+    { merge: true }
+  ).catch(() => undefined);
+  return { phoneConflict };
 }
 
 export async function loadUserProfile(uid: string): Promise<Partial<PortalSession> | null> {
@@ -869,6 +945,11 @@ export async function deleteMyCloudData(uid: string): Promise<void> {
       await deleteDoc(d.ref).catch(() => undefined);
     }
   } catch { /* collection may not be published in rules yet */ }
+  // Release the phone claim so the number can register again.
+  try {
+    const profileSnap = await getDoc(doc(db, 'users', uid));
+    await releasePhoneForUser(uid, profileSnap.data()?.phoneNormalized as string | undefined);
+  } catch { /* best-effort */ }
   await deleteDoc(doc(db, 'users', uid)).catch(() => undefined);
 }
 

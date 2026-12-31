@@ -2812,12 +2812,12 @@ export default function App() {
       unsubscribeInbox = undefined;
       if (!user) { setWarrantyInboxItems([]); return; }
       unsubscribeInbox = subscribeWarrantyInbox(
-        portalSession?.phone || profile.phone,
+        portalSession?.phoneConflict ? undefined : portalSession?.phone || profile.phone,
         setWarrantyInboxItems
       );
     });
     return () => { unsubscribeInbox?.(); unsubscribeInboxAuth(); };
-  }, [portalSession?.phone, profile.phone]);
+  }, [portalSession?.phone, portalSession?.phoneConflict, profile.phone]);
 
   useEffect(() => {
     const uid = portalSession?.accountId;
@@ -2845,7 +2845,7 @@ export default function App() {
         unsubscribeOffers = undefined;
         if (!user || user.uid !== uid) return;
         void saveUserProfile(portalSession).catch(() => undefined);
-        unsubscribeOffers = subscribeOffersForConsumer(portalSession.phone, (fetched) => {
+        unsubscribeOffers = subscribeOffersForConsumer(portalSession.phoneConflict ? undefined : portalSession.phone, (fetched) => {
           setRemoteOffers(fetched);
         });
         void fetchMyOfferRedemptions(uid)
@@ -3504,6 +3504,16 @@ export default function App() {
           </div>
 
           <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 pb-[96px] pt-4 sm:px-6 lg:px-8 lg:pb-8 lg:pt-6">
+          {activeView === 'dashboard' && portalSession?.phoneConflict && (
+            <div role="alert" className="mb-4 rounded-[20px] border border-amber-300 bg-amber-50 p-4 text-[14px] font-bold leading-relaxed text-amber-900">
+              {isEn
+                ? 'This number is linked to another account. Sign in with the original email or use a different number. Until then this account cannot receive merchant warranties or targeted offers on this number.'
+                : 'هذا الرقم مرتبط بحساب آخر، سجّل دخولك بالإيميل الأصلي أو استخدم رقماً آخر. حتى تغيّر الرقم لن يستقبل هذا الحساب ضمانات المتاجر ولا العروض الموجهة لهذا الرقم.'}
+              <button type="button" onClick={() => setActiveView('settings')} className="mt-2 block min-h-[44px] rounded-xl bg-amber-600 px-4 text-white">
+                {isEn ? 'Change my number in Settings' : 'غيّر رقمي من الإعدادات'}
+              </button>
+            </div>
+          )}
           {activeView === 'dashboard' && (
             <DashboardView
               stats={stats}
@@ -3689,7 +3699,12 @@ export default function App() {
                     city: next.city,
                   };
                   setPortalSession(session);
-                  void saveUserProfile(session).catch(() => undefined);
+                  void saveUserProfile(session).then(({ phoneConflict }) => {
+                    setPortalSession({ ...session, phoneConflict });
+                    if (phoneConflict) {
+                      showToast(isEn ? 'This number is linked to another account. Sign in with the original email or use a different number.' : 'هذا الرقم مرتبط بحساب آخر، سجّل دخولك بالإيميل الأصلي أو استخدم رقماً آخر');
+                    }
+                  }).catch(() => undefined);
                 }
                 showToast(isEn ? 'Settings saved successfully' : 'تم حفظ الإعدادات بنجاح');
               }}
@@ -3846,7 +3861,12 @@ export default function App() {
           if (portalSession?.accountId) {
             const session = { ...portalSession, phone };
             setPortalSession(session);
-            void saveUserProfile(session).catch(() => undefined);
+            void saveUserProfile(session).then(({ phoneConflict }) => {
+              setPortalSession({ ...session, phoneConflict });
+              if (phoneConflict) {
+                showToast(isEn ? 'This number is linked to another account. Sign in with the original email or use a different number.' : 'هذا الرقم مرتبط بحساب آخر، سجّل دخولك بالإيميل الأصلي أو استخدم رقماً آخر');
+              }
+            }).catch(() => undefined);
           }
         }}
         onClose={() => setConsumerQROpen(false)}

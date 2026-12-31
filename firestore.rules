@@ -116,6 +116,7 @@ service cloud.firestore {
         && optString('merchantName', 300)
         && optString('merchantCR', 32)
         && optBool('notificationsEnabled')
+        && optBool('phoneConflict')
         && (!('warningThresholdDays' in data())
             || (data().warningThresholdDays is number
                 && data().warningThresholdDays >= 0
@@ -451,6 +452,32 @@ service cloud.firestore {
         && resource.data.claimed == false;
     }
 
+    // phoneRegistry/{phone}: حجز رقم فريد (v110) — رقم واحد لحساب
+    // واحد. يُنشأ بمعاملة عند حفظ رقم الملف؛ أول حساب يحجز الرقم
+    // يملكه، ولا يستطيع حساب آخر قراءة الحجز أو سرقته أو حذفه،
+    // ولا سرد للمجموعة. التحرير/الحذف لصاحب الحجز فقط (تغيير
+    // الرقم أو حذف الحساب).
+    match /phoneRegistry/{phone} {
+      // get لمسجل يعرف الرقم أصلاً (المستند uid+phone فقط) حتى
+      // تكشف المعاملة التعارض؛ السرد ممنوع فلا تُحصى الأرقام.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && data().uid == request.auth.uid
+        && data().phone == phone
+        && phone.matches('^\\+9665[0-9]{8}$')
+        && data().size() <= 4
+        && data().keys().hasOnly(['uid', 'phone', 'updatedAt']);
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && data().uid == request.auth.uid
+        && data().phone == phone
+        && data().size() <= 4
+        && data().keys().hasOnly(['uid', 'phone', 'updatedAt']);
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
     // warrantyInbox/{phone}/items/{code}: صندوق وارد ضمانات المنشآت
     // برقم جوال العميل (v109). يكتبه التاجر صاحب مستند transfers
     // نفسه عند الإصدار، ويقرأه العميل صاحب الرقم في ملفه أو برقم
@@ -459,9 +486,15 @@ service cloud.firestore {
     match /warrantyInbox/{phone}/items/{code} {
       allow get, list: if signedIn()
         && (request.auth.token.get('phone_number', '') == phone
-            || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            || (exists(/databases/$(database)/documents/phoneRegistry/$(phone))
+                && get(/databases/$(database)/documents/phoneRegistry/$(phone))
+                     .data.uid == request.auth.uid)
+            || (!exists(/databases/$(database)/documents/phoneRegistry/$(phone))
+                && exists(/databases/$(database)/documents/users/$(request.auth.uid))
                 && get(/databases/$(database)/documents/users/$(request.auth.uid))
-                     .data.get('phoneNormalized', '') == phone));
+                     .data.get('phoneNormalized', '') == phone
+                && get(/databases/$(database)/documents/users/$(request.auth.uid))
+                     .data.get('phoneConflict', false) != true));
       allow create, update: if signedIn()
         && data().merchantUid == request.auth.uid
         && data().code == code

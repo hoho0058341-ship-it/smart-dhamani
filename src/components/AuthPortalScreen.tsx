@@ -255,7 +255,15 @@ export function AuthPortalScreen({
       loggedInAt: new Date().toISOString(),
     };
     try {
-      await saveUserProfile(session);
+      const { phoneConflict } = await saveUserProfile(session);
+      if (phoneConflict) {
+        session.phoneConflict = true;
+        setError(
+          isEn
+            ? 'This number is linked to another account. Sign in with the original email or use a different number.'
+            : 'هذا الرقم مرتبط بحساب آخر، سجّل دخولك بالإيميل الأصلي أو استخدم رقماً آخر'
+        );
+      }
     } catch {
       /* profile sync retries on next sign-in; auth itself succeeded */
     }
