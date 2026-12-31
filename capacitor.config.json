@@ -1,5 +1,1 @@
-{
-  "appId": "com.smartdhamani.app",
-  "appName": "ضماني الذكي",
-  "webDir": "dist"
-}
+{"android":{"allowMixedContent":false},"appId":"com.smartdhamani.app","appName":"ضماني الذكي","backgroundColor":"#0f5132","server":{"allowNavigation":["smart-dhamani.github.io","smart-dhamani.firebaseapp.com","accounts.google.com","apis.google.com"],"errorPath":"error.html","url":"https://smart-dhamani.github.io/smart-dhamani/"},"webDir":"shell"}
