@@ -772,8 +772,10 @@ service cloud.firestore {
     // manualConfirmRequests/{code}: ينشئها العميل لضمانه اليدوي،
     // والرمز الطويل هو السر. يقرأها صاحبها، والمنشأة التي يطابق
     // رقمها الضريبي أو جوالها المسجل في ملفها هدف الطلب (إشعار داخل
-    // تطبيق المنشآت)، ومن يعرف الرمز من المسجلين (get فقط). القرار
-    // مرة واحدة قبل الانتهاء، وحقول القرار فقط، ولا تعديل للحمولة.
+    // تطبيق المنشآت)، ومن يعرف الرمز من المسجلين (get فقط للاطلاع).
+    // القرار مقيّد بالمنشأة المستهدفة وحدها (confirmTargetMatches):
+    // معرفة الرمز لا تكفي للقرار. والقرار مرة واحدة قبل الانتهاء،
+    // وحقول القرار فقط، ولا تعديل للحمولة.
     function merchantProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
@@ -822,6 +824,7 @@ service cloud.firestore {
                            data().get('targetPhoneNormalized', ''));
       allow update: if signedIn()
         && request.auth.uid != resource.data.consumerUid
+        && confirmTargetMatches()
         && resource.data.status == 'pending'
         && resource.data.expiresAt is timestamp
         && request.time < resource.data.expiresAt
