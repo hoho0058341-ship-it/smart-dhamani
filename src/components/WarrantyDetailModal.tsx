@@ -423,7 +423,7 @@ export function WarrantyDetailModal({
                 <div className="mt-3 space-y-2.5">
                   <p className="text-[12px] font-semibold leading-relaxed text-[#5d4a12]">
                     {lang === 'ar'
-                      ? 'أُنشئ الطلب ووصل تنبيهه داخل تطبيق المنشآت إن طابق رقمه الضريبي أو جواله بيانات المتجر. أرسل الرابط واتساب أيضاً، وهو صالح 24 ساعة ولقرار واحد فقط.'
+                      ? 'تم إرسال طلب التأكيد للتاجر، ووصل تنبيهه داخل تطبيق المنشآت إن طابق رقمه الضريبي أو جواله بيانات المتجر. أرسل الرابط واتساب أيضاً، وهو صالح 24 ساعة ولقرار واحد فقط.'
                       : 'Request created. Send the link to the store too; valid 24 hours, one decision only.'}
                   </p>
                   {confirmQr && (
