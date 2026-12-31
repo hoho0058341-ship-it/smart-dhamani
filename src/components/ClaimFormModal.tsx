@@ -4,6 +4,8 @@ import { ChevronDown, MessageCircle, Paperclip, Send, Wrench, X } from 'lucide-r
 import type { ClaimTypeKey, Warranty } from '../types/warranty';
 import { CLAIM_TYPE_LABELS, getWarrantyStatus } from '../utils/warrantyLogic';
 import { MinistryActionButtons } from './MinistryActionButtons';
+import { ReplyTemplateChips } from './ReplyTemplateChips';
+import { appendTemplateText, CLAIM_ISSUE_TEMPLATES } from '../utils/claimReplyTemplates';
 import { useLanguage } from '../i18n';
 
 interface ClaimFormModalProps {
@@ -211,6 +213,14 @@ export function ClaimFormModal({
                 <label htmlFor="claimIssue" className="mb-1.5 block text-[13px] font-semibold text-[#0f4c2c]">
                   {isEn ? 'Fault / Issue Description *' : 'وصف العطل أو المشكلة *'}
                 </label>
+                <ReplyTemplateChips
+                  templates={CLAIM_ISSUE_TEMPLATES}
+                  isEn={isEn}
+                  onPick={(text) => {
+                    setIssueDescription((prev) => appendTemplateText(prev, text));
+                    if (error) setError(null);
+                  }}
+                />
                 <textarea
                   id="claimIssue"
                   rows={4}

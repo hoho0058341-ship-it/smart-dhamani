@@ -34,6 +34,8 @@ import { getReceiptFromDB } from '../utils/receiptDb';
 import { getRepeatedFaultSummary } from '../utils/zatcaDecoder';
 import { auditLogLabel } from '../utils/auditLogLabel';
 import { ProductThumbnail } from './CategoryIcon';
+import { ReplyTemplateChips } from './ReplyTemplateChips';
+import { appendTemplateText, SERVICE_FAULT_TEMPLATES } from '../utils/claimReplyTemplates';
 import { useLanguage } from '../i18n';
 
 interface WarrantyDetailModalProps {
@@ -652,6 +654,14 @@ export function WarrantyDetailModal({
                   <label className="mb-1 block text-[11px] font-bold text-[#3f5c4d]">
                     {t.serviceHistory.faultLabel}
                   </label>
+                  <ReplyTemplateChips
+                    templates={SERVICE_FAULT_TEMPLATES}
+                    isEn={lang === 'en'}
+                    onPick={(text) => {
+                      setServiceFault((prev) => appendTemplateText(prev, text));
+                      setServiceError('');
+                    }}
+                  />
                   <input
                     type="text"
                     value={serviceFault}
