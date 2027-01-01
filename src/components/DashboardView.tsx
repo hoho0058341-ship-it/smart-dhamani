@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -60,10 +62,8 @@ interface DashboardViewProps {
   pendingStoreName?: string;
   newFromStoreCount?: number;
   newFromStoreNames?: string;
-  /** «قيمة المشتريات»: sum of recorded prices across visible warranties (SAR). */
-  purchaseTotal?: number;
-  /** Warranties with no recorded price — excluded from purchaseTotal. */
-  purchaseUnpricedCount?: number;
+  /** «قيمة المشتريات»: detailed purchase-value breakdown across visible warranties. */
+  purchaseDetails?: import('../utils/purchaseTotals').PurchaseDetails;
   onAcknowledgeStoreArrivals?: () => void;
   onOpenDevicePage?: (warranty: Warranty) => void;
   activeOffersCount?: number;
@@ -103,8 +103,7 @@ export function DashboardView({
   pendingStoreName,
   newFromStoreCount = 0,
   newFromStoreNames,
-  purchaseTotal = 0,
-  purchaseUnpricedCount = 0,
+  purchaseDetails,
   onAcknowledgeStoreArrivals,
   onOpenDevicePage,
   activeOffersCount = 0,
@@ -135,6 +134,8 @@ export function DashboardView({
     formatClaimStatus,
     formatClaimType,
   } = useLanguage();
+
+  const [purchaseExpanded, setPurchaseExpanded] = useState(true);
 
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
@@ -327,30 +328,93 @@ export function DashboardView({
         ))}
       </section>
 
-      {/* قيمة المشتريات — total recorded purchase value of all saved warranties/invoices */}
-      <section
-        aria-label={lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
-        className="flex items-center gap-3 rounded-2xl border border-[#d9c98a] bg-gradient-to-b from-[#fdf9ec] to-[#f7efce] px-4 py-3.5 shadow-sm min-[431px]:px-5 min-[431px]:py-4"
-      >
-        <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0f4c2c] text-[#e9c767]">
-          <Wallet className="h-7 w-7" strokeWidth={2.1} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[12.5px] font-bold leading-tight text-[#6b5a1e]">
-            {lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
-          </span>
-          <span className="block text-[24px] font-extrabold leading-tight tabular-nums text-[#0f4c2c] min-[431px]:text-[27px]">
-            {formatSAR(purchaseTotal)}
-          </span>
-          {purchaseUnpricedCount > 0 && (
-            <span className="block text-[11px] font-medium leading-tight text-[#8a7433]">
-              {lang === 'ar'
-                ? `لا تشمل ${purchaseUnpricedCount} ${purchaseUnpricedCount === 1 ? 'ضماناً' : 'ضمانات'} بدون سعر مسجل`
-                : `Excludes ${purchaseUnpricedCount} ${purchaseUnpricedCount === 1 ? 'warranty' : 'warranties'} with no recorded price`}
+      {/* قيمة المشتريات — detailed purchase-value card (collapsible):
+          corrected total, counted warranties, average, this month,
+          largest purchase, and exclusions split by reason. */}
+      {purchaseDetails && (
+        <section
+          aria-label={lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
+          className="rounded-2xl border border-[#d9c98a] bg-gradient-to-b from-[#fdf9ec] to-[#f7efce] px-4 py-3.5 shadow-sm min-[431px]:px-5 min-[431px]:py-4"
+        >
+          <button
+            type="button"
+            onClick={() => setPurchaseExpanded((v) => !v)}
+            aria-expanded={purchaseExpanded}
+            className="flex w-full items-center gap-3 text-start"
+          >
+            <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0f4c2c] text-[#e9c767]">
+              <Wallet className="h-7 w-7" strokeWidth={2.1} />
             </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[12.5px] font-bold leading-tight text-[#6b5a1e]">
+                {lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
+              </span>
+              <span className="block text-[24px] font-extrabold leading-tight tabular-nums text-[#0f4c2c] min-[431px]:text-[27px]">
+                {formatSAR(purchaseDetails.total)}
+              </span>
+            </span>
+            <ChevronDown
+              className={`h-5 w-5 shrink-0 text-[#8a7433] transition-transform ${purchaseExpanded ? 'rotate-180' : ''}`}
+              strokeWidth={2.2}
+            />
+          </button>
+          {purchaseExpanded && (
+            <div className="mt-3 space-y-1.5 border-t border-[#e4d69a] pt-3 text-[13px] font-medium text-[#4a3f14]">
+              <div className="flex items-center justify-between gap-2">
+                <span>{lang === 'ar' ? 'عدد الضمانات المحسوبة' : 'Counted warranties'}</span>
+                <span className="font-extrabold tabular-nums text-[#0f4c2c]">{purchaseDetails.pricedCount}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>{lang === 'ar' ? 'متوسط قيمة الشراء' : 'Average purchase'}</span>
+                <span className="font-extrabold tabular-nums text-[#0f4c2c]">{formatSAR(purchaseDetails.average)}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>{lang === 'ar' ? 'مشتريات هذا الشهر' : 'This month'}</span>
+                <span className="font-extrabold tabular-nums text-[#0f4c2c]">{formatSAR(purchaseDetails.thisMonthTotal)}</span>
+              </div>
+              {purchaseDetails.largest && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="min-w-0">
+                    {lang === 'ar' ? 'أكبر عملية شراء' : 'Largest purchase'}
+                    <span className="block truncate text-[12px] text-[#8a7433]">
+                      {[purchaseDetails.largest.product, purchaseDetails.largest.store].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-extrabold tabular-nums text-[#0f4c2c]">
+                    {formatSAR(purchaseDetails.largest.value)}
+                  </span>
+                </div>
+              )}
+              {purchaseDetails.mergedCount > 0 && (
+                <p className="text-[11.5px] leading-tight text-[#8a7433]">
+                  {lang === 'ar'
+                    ? `إجمالي فاتورة واحدة متعددة الأجهزة حُسب مرة واحدة (${purchaseDetails.mergedCount} ${purchaseDetails.mergedCount === 1 ? 'بطاقة' : 'بطاقات'} مدمجة)`
+                    : `A multi-device invoice total was counted once (${purchaseDetails.mergedCount} merged)`}
+                </p>
+              )}
+              {(purchaseDetails.noPriceCount > 0 || purchaseDetails.implausibleCount > 0) && (
+                <div className="border-t border-[#e4d69a] pt-2 text-[12px] text-[#8a7433]">
+                  <span className="font-bold">{lang === 'ar' ? 'المستبعد من المجموع:' : 'Excluded from the total:'}</span>
+                  {purchaseDetails.noPriceCount > 0 && (
+                    <span className="block">
+                      {lang === 'ar'
+                        ? `بدون سعر مسجل: ${purchaseDetails.noPriceCount}`
+                        : `No recorded price: ${purchaseDetails.noPriceCount}`}
+                    </span>
+                  )}
+                  {purchaseDetails.implausibleCount > 0 && (
+                    <span className="block">
+                      {lang === 'ar'
+                        ? `قيمة غير منطقية (تتجاوز ${formatSAR(1000000)}): ${purchaseDetails.implausibleCount}`
+                        : `Implausible value (over ${formatSAR(1000000)}): ${purchaseDetails.implausibleCount}`}
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           )}
-        </span>
-      </section>
+        </section>
+      )}
 
       {/* Main menu list */}
       <nav

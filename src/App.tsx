@@ -43,7 +43,7 @@ import {
   markTransferredOut,
   maskPhone,
 } from './utils/warrantyLogic';
-import { computePurchaseTotals } from './utils/purchaseTotals';
+import { computePurchaseDetails } from './utils/purchaseTotals';
 import {
   clearAllStoredKeys,
   createBackupPayload,
@@ -1429,10 +1429,11 @@ export default function App() {
     [visibleWarranties, threshold]
   );
 
-  // «قيمة المشتريات» — total of recorded prices on the same visible set,
-  // recomputed on every live-sync update of `warranties`.
-  const purchaseTotals = useMemo(
-    () => computePurchaseTotals(visibleWarranties),
+  // «قيمة المشتريات» — detailed purchase-value breakdown of recorded
+  // prices on the same visible set, recomputed on every live-sync
+  // update of `warranties`.
+  const purchaseDetails = useMemo(
+    () => computePurchaseDetails(visibleWarranties),
     [visibleWarranties]
   );
 
@@ -3812,8 +3813,7 @@ export default function App() {
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
               pendingAcceptanceCount={pendingAcceptanceTotal}
               pendingStoreName={incomingPendingWarranties[0]?.store ?? countableInboxEntries[0]?.check?.store ?? countableInboxEntries[0]?.item.store}
-              purchaseTotal={purchaseTotals.total}
-              purchaseUnpricedCount={purchaseTotals.unpricedCount}
+              purchaseDetails={purchaseDetails}
               newFromStoreCount={newStoreArrivals.length}
               newFromStoreNames={[...new Set(newStoreArrivals.map((w) => w.store).filter(Boolean))].join('، ')}
               onAcknowledgeStoreArrivals={handleAcknowledgeStoreArrivals}
