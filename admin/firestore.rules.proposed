@@ -1,0 +1,112 @@
+// =====================================================================
+// قواعد Firestore المقترحة للوحة «حسن الحربي — إدارة ضماني الذكي»
+// ⚠️ ملف مقترح فقط — لم يُرفع ولم يُطبَّق. لا يغيّر أي قاعدة حالية إلا
+// بإضافة صلاحيات الإدارة التالية عند الدمج اليدوي في firestore.rules
+// الحالي ونشره من Firebase Console بحساب حسن.
+//
+// طريقة الدمج: أضف الدوال داخل كتلة match /databases/{database}/documents
+// بجوار الدوال الحالية (signedIn / isOwner / merchantProfile)، وأضف كتل
+// match الجديدة قبل سطر «كل ما عدا ذلك مرفوض».
+// =====================================================================
+
+// ---------- دوال الإدارة ----------
+// الدور الإداري يُقرأ من مستند المستخدم نفسه users/{uid}.role
+// (قيم جديدة: 'admin' | 'reviewer' | 'investor_demo' — التطبيقات الحالية
+// تستخدم 'consumer' | 'merchant' فقط ولا تتأثر)، أو من claim مخصص admin.
+function adminProfile() {
+  return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+}
+function isAdmin() {
+  return signedIn()
+    && (request.auth.token.get('admin', false) == true
+        || (exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && adminProfile().get('role', '') == 'admin'));
+}
+function isReviewer() {
+  return signedIn()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+    && adminProfile().get('role', '') in ['admin', 'reviewer'];
+}
+function isInvestorDemo() {
+  return signedIn()
+    && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+    && adminProfile().get('role', '') in ['admin', 'investor_demo'];
+}
+// الحقول الوحيدة التي يجوز للإدارة كتابتها على مستند منشأة:
+function adminMerchantFieldsOnly() {
+  return request.resource.data.diff(resource.data).affectedKeys()
+    .hasOnly(['verified', 'verifiedAt', 'verifiedBy',
+              'proofRequested', 'proofRequestedAt',
+              'suspended', 'suspendReason', 'suspendedAt', 'suspendedBy',
+              'unsuspendedAt', 'adminNote']);
+}
+
+// ---------- قراءة المنشآت وإدارتها (تُضاف كقواعد إضافية على /users/{uid}) ----------
+// ملاحظة: القاعدة الحالية allow read: if isOwner(uid) تبقى كما هي؛
+// أضف بجانبها:
+//   allow get, list: if isReviewer()
+//        && resource.data.get('role', '') == 'merchant';
+//   allow update: if isAdmin() && adminMerchantFieldsOnly()
+//        && resource.data.get('role', '') == 'merchant';
+// وقراءة ضمانات المنشأة الأصلية لغرض العدّ والمعاينة المختصرة:
+//   داخل match /users/{uid}/warranties/{warrantyId} أضف:
+//   allow get, list: if isReviewer();
+
+// ---------- سجل تدقيق الإدارة (جديد — كتابة اللوحة فقط، لا تعديل/حذف) ----------
+match /auditLog/{entryId} {
+  allow get, list: if isAdmin();
+  allow create: if isAdmin()
+    && data().size() <= 8
+    && data().keys().hasOnly(['action', 'merchantCR', 'details', 'at', 'byRole', 'byUidMasked'])
+    && data().action in ['merchant_verified', 'merchant_suspended',
+                         'merchant_unsuspended', 'proof_requested'];
+  allow update, delete: if false;
+}
+
+// ---------- سجلات بلاغات/تعارضات الأفراد (جديدة — معرّفات مقنّعة فقط) ----------
+// تُنشأ مستقبلاً من تدفقات البلاغ داخل التطبيقات أو يدوياً من الإدارة.
+// ممنوع منعاً باتاً تضمين اسم/جوال/بريد أي فرد: consumerRef معرّف مقنّع فقط.
+match /adminReports/{reportId} {
+  allow get, list: if isAdmin();
+  allow create: if isAdmin()
+    && data().size() <= 10
+    && data().keys().hasOnly(['kind', 'serialNumber', 'invoiceRef', 'merchantCR',
+                              'merchantName', 'status', 'createdAt', 'consumerRef'])
+    && data().kind in ['duplicate_serial', 'duplicate_invoice',
+                       'suspicious_invoice', 'repeated_fault', 'consumer_report']
+    && !('consumerName' in data()) && !('consumerPhone' in data())
+    && !('consumerEmail' in data());
+  allow update: if isAdmin()
+    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+  allow delete: if false;
+}
+
+// ---------- حظر إعادة التسجيل بنفس السجل التجاري (جديد) ----------
+// تكتب اللوحة وثيقة عند تعليق منشأة، وتُحذف عند إلغاء التعليق.
+match /suspendedCRs/{crNumber} {
+  allow get, list: if isReviewer();
+  allow create, update, delete: if isAdmin();
+}
+// ولمنع إعادة التسجيل فعلياً: داخل قاعدة إنشاء /users/{uid} الحالية
+// (allow create: if isOwner(uid) && validProfile()) أضف الشرط:
+//   && !(data().get('role', '') == 'merchant'
+//        && data().get('merchantCR', '') != ''
+//        && exists(/databases/$(database)/documents/suspendedCRs/$(data().merchantCR)))
+// تنبيه أمانة: تطبيق المنشآت الحالي لا يفحص حقل suspended عند الدخول بعد؛
+// المنع أعلاه يوقف إنشاء حساب جديد بنفس السجل، وإيقاف دخول حساب قائم
+// موقوف يحتاج فحصاً مستقبلياً داخل تطبيق المنشآت (خارج نطاق هذه اللوحة
+// التي لا تعدّل التطبيقين).
+
+// ---------- حظر التأكيد اليدوي: قراءة إدارية فقط ----------
+// داخل match /manualConfirmBlocks/{blockId} الحالي أضف:
+//   allow get, list: if isAdmin();
+// (لا تغيير في قواعد الإنشاء/الحذف الحالية.)
+
+// ---------- مؤشرات المستثمر المجمعة (مستقبلية) ----------
+// حساب investor_demo يقرأ وثيقة مجمعة واحدة فقط — لا قوائم ولا تفاصيل:
+// (تُحدَّث يدوياً أو بدالة مجدولة مستقبلاً؛ اللوحة حالياً تحسب المؤشرات
+// من قراءات admin/reviewer ولا تعتمد على هذه الوثيقة.)
+match /adminStats/{docId} {
+  allow get: if isInvestorDemo();
+  allow write: if isAdmin();
+}
