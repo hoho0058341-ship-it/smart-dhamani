@@ -1,10 +1,9 @@
 /* إعدادات لوحة الإدارة — نفس مشروع Firebase الحالي (smart-dhamani).
    قيم التعريف هذه علنية (معرّفات عميل ويب) وليست أسرار خادم؛
    الحماية الفعلية من قواعد Firestore وصلاحية الدور الإداري.
-   ⚠️ apiKey: انسخه كما هو من Firebase Console ← إعدادات المشروع ← تطبيق الويب
-   (نفس القيمة المستخدمة في تطبيق الأفراد والمنشآت) قبل أول تشغيل حي. */
+   apiKey مأخوذ كما هو من إعداد تطبيق الويب المستخدم في تطبيق الأفراد المنشور. */
 window.SDM_ADMIN_FIREBASE_CONFIG = {
-  apiKey: 'PASTE_WEB_API_KEY_FROM_FIREBASE_CONSOLE',
+  apiKey: 'AIzaSyDPG6D0OL9bRq_pznAKWpk7JZbrlr1jl2M',
   authDomain: 'smart-dhamani.firebaseapp.com',
   projectId: 'smart-dhamani',
   storageBucket: 'smart-dhamani.firebasestorage.app',
