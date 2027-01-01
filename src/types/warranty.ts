@@ -254,6 +254,11 @@ export interface Warranty {
   category: WarrantyCategory;
   notes: string;
   imageUrl?: string;
+  /** Library product photo chosen/confirmed at issuance (v121): the
+      library entry id and its URL snapshot. Part of the warranty record,
+      so it travels with acceptance, transfer and claims. */
+  productImageId?: string;
+  productImageUrl?: string;
   /** Lightweight metadata stored in localStorage; file blob lives in IndexedDB */
   receiptMeta?: ReceiptMeta;
   /** Optional inline receipt only used transiently or in JSON backup payloads */

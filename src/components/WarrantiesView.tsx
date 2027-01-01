@@ -25,6 +25,9 @@ import type {
 } from '../types/warranty';
 import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
+import { ProductThumbnail } from './CategoryIcon';
+import { ownerBadgeText, ownerOrderOf } from '../utils/ownerOrder';
+import { isTransferredOut } from '../utils/warrantyLogic';
 import { InvoiceViewModal } from './InvoiceViewModal';
 import { WarrantyTable } from './WarrantyTable';
 import { useLanguage } from '../i18n';
@@ -402,6 +405,7 @@ export function WarrantiesView({
                             <article key={warranty.id} className="rounded-xl border border-[#e3efe8] bg-white p-3">
                               <button type="button" onClick={() => onOpenDetails(warranty)} className="block w-full text-start">
                                 <span className="flex flex-wrap items-center gap-2">
+                                  <ProductThumbnail warranty={warranty} compact className="h-10 w-10 shrink-0 overflow-hidden rounded-lg" />
                                   <span className="min-w-0 flex-1 truncate text-[13.5px] font-extrabold text-[#0f2e20]">{warranty.product}</span>
                                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-extrabold ${
                                     status.key === 'active'
@@ -416,6 +420,12 @@ export function WarrantiesView({
                                 {warranty.serialNumber && (
                                   <span className="mt-1 block truncate text-[11.5px] text-[#5d786a] tabular-nums" dir="ltr">
                                     {warranty.serialNumber}
+                                  </span>
+                                )}
+                                {!isTransferredOut(warranty) && (
+                                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/50">
+                                    <ShieldCheck className="h-3 w-3" />
+                                    {ownerBadgeText(ownerOrderOf(warranty), lang === 'ar' ? 'ar' : 'en')}
                                   </span>
                                 )}
                               </button>

@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Calendar, Clock, EyeOff, FileText, ShieldCheck, Store, X } from 'lucide-react';
 import { useLanguage } from '../i18n';
+import { ownerOrdinalLabel } from '../utils/ownerOrder';
 import type { InboxCheckStatus } from '../utils/pendingAcceptance';
 import { isInvalidInboxStatus } from '../utils/pendingAcceptance';
 
@@ -11,6 +12,9 @@ export interface PendingAcceptanceListEntry {
   invoice?: string;
   purchase?: string;
   status: InboxCheckStatus;
+  /** v121: product photo + ownership order after acceptance. */
+  productImageUrl?: string;
+  ownerOrder?: number;
 }
 
 interface PendingAcceptanceModalProps {
@@ -69,7 +73,16 @@ export function PendingAcceptanceModal({
         className={`rounded-2xl border p-3.5 ${invalidEntry ? 'border-[#e8e2d5] bg-[#faf8f2] opacity-90' : 'border-[#cce3d5] bg-[#f7fbf8]'}`}
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
+          {entry.productImageUrl && (
+            <img
+              src={entry.productImageUrl}
+              alt={entry.product || ''}
+              referrerPolicy="no-referrer"
+              loading="lazy"
+              className="h-12 w-12 shrink-0 rounded-xl border border-[#e3efe8] bg-white object-contain"
+            />
+          )}
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#1b6b3e]">
               <Store className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{entry.store || (isEn ? 'Store' : 'متجر')}</span>
@@ -77,6 +90,14 @@ export function PendingAcceptanceModal({
             <h3 className="mt-0.5 truncate text-[15px] font-extrabold text-[#0f4c2c]">
               {entry.product || (isEn ? 'Warranty' : 'ضمان')}
             </h3>
+            {entry.ownerOrder != null && (
+              <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/50">
+                <ShieldCheck className="h-3 w-3" />
+                {isEn
+                  ? `You will be owner #${entry.ownerOrder}`
+                  : `ستصبح المالك ${ownerOrdinalLabel(entry.ownerOrder)}`}
+              </span>
+            )}
             <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] font-semibold text-[#5d786a]">
               {entry.invoice && (
                 <span className="inline-flex items-center gap-1">

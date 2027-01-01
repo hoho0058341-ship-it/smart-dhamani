@@ -24,6 +24,9 @@ export interface InboxCheck {
   product?: string;
   invoice?: string;
   purchase?: string;
+  /** v121: product photo + ownership order the recipient will have. */
+  productImageUrl?: string;
+  ownerOrder?: number;
 }
 
 export interface PendingInboxLike {

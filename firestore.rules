@@ -452,6 +452,15 @@ service cloud.firestore {
         && resource.data.claimed == false;
     }
 
+    // config/{docId}: جداول إعدادات عامة للقراءة فقط (v121)، مثل مكتبة
+    // صور المنتجات config/productImages التي يقرأها التطبيقان لحظياً.
+    // القراءة لأي مستخدم مسجل، والكتابة ممنوعة من العملاء نهائياً:
+    // البذر والتعديل من إدارة المشروع فقط (Console/Admin).
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
     // phoneRegistry/{phone}: حجز رقم فريد (v110) — رقم واحد لحساب
     // واحد. يُنشأ بمعاملة عند حفظ رقم الملف؛ أول حساب يحجز الرقم
     // يملكه، ولا يستطيع حساب آخر قراءة الحجز أو سرقته أو حذفه،

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Armchair, Car, Package, Refrigerator, Smartphone } from 'lucide-react';
 import type { Warranty, WarrantyCategory } from '../types/warranty';
 import { getReceiptFromDB } from '../utils/receiptDb';
+import { resolveWarrantyProductImage, useProductImageLibraryRevision } from '../utils/productImages';
 
 export function getCategoryIcon(category: WarrantyCategory) {
   switch (category) {
@@ -19,7 +20,10 @@ export function getCategoryIcon(category: WarrantyCategory) {
 }
 
 interface ProductThumbnailProps {
-  warranty: Pick<Warranty, 'id' | 'product' | 'category' | 'imageUrl' | 'receipt' | 'receiptMeta'>;
+  warranty: Pick<
+    Warranty,
+    'id' | 'product' | 'category' | 'imageUrl' | 'receipt' | 'receiptMeta' | 'productImageId' | 'productImageUrl'
+  >;
   className?: string;
   compact?: boolean;
 }
@@ -30,11 +34,21 @@ export function ProductThumbnail({
   compact = false,
 }: ProductThumbnailProps) {
   const [imgFailed, setImgFailed] = useState(false);
+  const [productImgFailed, setProductImgFailed] = useState(false);
   const [idbImageUrl, setIdbImageUrl] = useState<string | null>(null);
   const Icon = getCategoryIcon(warranty.category);
+  useProductImageLibraryRevision();
+  // v121: an explicitly stored product photo (merchant-confirmed at
+  // issuance, or set by the customer) is the face of the card. A
+  // keyword suggestion fills the tile only when the warranty carries
+  // no photo of its own, so existing invoice-photo cards never change.
+  const resolved = resolveWarrantyProductImage(warranty);
+  const productImageUrl =
+    resolved.url && (resolved.explicit || !warranty.imageUrl) ? resolved.url : null;
 
   useEffect(() => {
     setImgFailed(false);
+    setProductImgFailed(false);
     if (warranty.imageUrl || warranty.receipt?.mimeType.startsWith('image/')) {
       setIdbImageUrl(null);
       return;
@@ -54,8 +68,10 @@ export function ProductThumbnail({
     };
   }, [warranty.id, warranty.imageUrl, warranty.receipt, warranty.receiptMeta]);
 
+  const effectiveProductUrl = productImgFailed ? null : productImageUrl;
   const imageSrc = !imgFailed
-    ? warranty.imageUrl ||
+    ? effectiveProductUrl ||
+      warranty.imageUrl ||
       (warranty.receipt?.mimeType.startsWith('image/') ? warranty.receipt.dataUrl : undefined) ||
       idbImageUrl ||
       undefined
@@ -69,7 +85,12 @@ export function ProductThumbnail({
           alt={warranty.product}
           referrerPolicy="no-referrer"
           loading="lazy"
-          onError={() => setImgFailed(true)}
+          onError={() => {
+            // A dead product-photo link falls back to the invoice photo
+            // chain instead of blanking the tile.
+            if (effectiveProductUrl && imageSrc === effectiveProductUrl) setProductImgFailed(true);
+            else setImgFailed(true);
+          }}
           className="h-full w-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.03]"
         />
       </div>

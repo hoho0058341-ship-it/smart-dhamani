@@ -44,6 +44,8 @@ import {
   maskPhone,
 } from './utils/warrantyLogic';
 import { computePurchaseDetails } from './utils/purchaseTotals';
+import { ownerOrderOf } from './utils/ownerOrder';
+import { resolveWarrantyProductImage } from './utils/productImages';
 import {
   clearAllStoredKeys,
   createBackupPayload,
@@ -1075,6 +1077,36 @@ export default function App() {
     [lang, t.invoiceStatus, showToast]
   );
 
+  const handleSetProductImage = useCallback(
+    (warrantyId: string, entry: { id: string; imageUrl: string } | null) => {
+      setWarranties((prev) =>
+        prev.map((w) =>
+          w.id === warrantyId && !isArchiveOnly(w)
+            ? appendAudit(
+                {
+                  ...w,
+                  productImageId: entry?.id,
+                  productImageUrl: entry?.imageUrl,
+                },
+                entry ? 'product_image_set' : 'product_image_removed',
+                entry?.id
+              )
+            : w
+        )
+      );
+      showToast(
+        lang === 'ar'
+          ? entry
+            ? 'تم حفظ صورة المنتج مع الضمان ✅'
+            : 'تمت إزالة صورة المنتج'
+          : entry
+            ? 'Product photo saved with the warranty ✅'
+            : 'Product photo removed'
+      );
+    },
+    [lang, showToast]
+  );
+
   const handleAddServiceRecord = useCallback(
     (warrantyId: string, record: Omit<ServiceRecord, 'id' | 'createdAt'>) => {
       const entry: ServiceRecord = {
@@ -1527,6 +1559,8 @@ export default function App() {
               product: snapshot?.product,
               invoice: snapshot?.invoice,
               purchase: snapshot?.purchase,
+              productImageUrl: snapshot ? (resolveWarrantyProductImage(snapshot).url ?? undefined) : undefined,
+              ownerOrder: snapshot ? ownerOrderOf(snapshot) : undefined,
             },
           }));
         })
@@ -1615,6 +1649,8 @@ export default function App() {
         invoice: w.invoice,
         purchase: w.purchase,
         status: 'ready' as const,
+        productImageUrl: resolveWarrantyProductImage(w).url ?? undefined,
+        ownerOrder: ownerOrderOf(w),
       })),
       ...pendingInboxEntries.map((entry) => ({
         key: `inbox:${entry.item.code}`,
@@ -1623,6 +1659,8 @@ export default function App() {
         invoice: entry.check?.invoice,
         purchase: entry.check?.purchase,
         status: entry.status,
+        productImageUrl: entry.check?.productImageUrl,
+        ownerOrder: entry.check?.ownerOrder,
       })),
     ],
     [incomingPendingWarranties, pendingInboxEntries]
@@ -4066,6 +4104,7 @@ export default function App() {
               setDevicePageId(null);
               setSelectedWarrantyId(w.id);
             }}
+            onChangeProductImage={(w, entry) => handleSetProductImage(w.id, entry)}
           />
         </DevicePageBoundary>
       )}

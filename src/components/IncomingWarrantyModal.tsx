@@ -24,6 +24,13 @@ import { useLanguage } from '../i18n';
 import { normalizePhone, validateAcceptPhone, PHONE_MISMATCH_AR, PHONE_MISMATCH_EN } from '../utils/acceptPhone';
 import { buildCustomerDeclarationText, buildPeerDeclarationText } from '../utils/declaration';
 import { DeclarationConsent } from './DeclarationConsent';
+import {
+  countCompletedTransfers,
+  ownerOrderOf,
+  ownerOrdinalLabel,
+  prospectiveOwnerOrder,
+} from '../utils/ownerOrder';
+import { resolveWarrantyProductImage, useProductImageLibraryRevision } from '../utils/productImages';
 
 interface IncomingWarrantyModalProps {
   open: boolean;
@@ -81,6 +88,7 @@ export function IncomingWarrantyModal({
 }: IncomingWarrantyModalProps) {
   const { lang, dir, isRTL, formatDate, formatDuration, formatWarrantyDuration, formatSAR, formatCategory } = useLanguage();
   const isEn = lang === 'en';
+  useProductImageLibraryRevision();
   const [activeIndex, setActiveIndex] = useState(0);
   const [rejectMode, setRejectMode] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<string>(REJECTION_PRESETS[0].id);
@@ -303,6 +311,53 @@ export function IncomingWarrantyModal({
               )}
             </div>
           </div>
+
+          {/* Product photo + ownership order (v121) — shown BEFORE the
+              buyer agrees, so a seller cannot claim to be the first
+              owner when the documented trail says otherwise. */}
+          {(() => {
+            const img = resolveWarrantyProductImage(warranty);
+            const isPeer = declarationKind === 'peer_to_peer';
+            const order = isPeer ? prospectiveOwnerOrder(warranty) : ownerOrderOf(warranty);
+            const pastTransfers = countCompletedTransfers(warranty);
+            return (
+              <>
+                {img.url && (
+                  <div className="overflow-hidden rounded-2xl border border-[#cce3d5] bg-white">
+                    <img
+                      src={img.url}
+                      alt={warranty.product}
+                      referrerPolicy="no-referrer"
+                      loading="lazy"
+                      className="h-36 w-full object-contain bg-white"
+                    />
+                  </div>
+                )}
+                <div className="flex items-start gap-2 rounded-2xl border border-[#d4a63a]/60 bg-[#fdf6e0] p-3.5 text-[12.5px] font-bold leading-relaxed text-[#8a6508]">
+                  <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#a5560e]" />
+                  <p>
+                    {isEn
+                      ? `By accepting, you will be owner #${order} of this product.`
+                      : `بقبولك هذا الضمان ستصبح المالك ${ownerOrdinalLabel(order)} لهذا المنتج.`}
+                    {pastTransfers > 0 && (
+                      <span className="mt-0.5 block font-medium">
+                        {isEn
+                          ? `Its documented trail shows ${pastTransfers} previous transfer(s) — the current holder is not the first owner.`
+                          : `سجلّه الموثّق يوضح ${pastTransfers} عملية نقل سابقة — المالك الحالي ليس المالك الأول.`}
+                      </span>
+                    )}
+                    {isPeer && pastTransfers === 0 && (
+                      <span className="mt-0.5 block font-medium">
+                        {isEn
+                          ? 'Its documented trail shows no previous transfers — the sender is its first owner.'
+                          : 'سجلّه الموثّق لا يوضح أي نقل سابق — المرسل هو مالكه الأول.'}
+                      </span>
+                    )}
+                  </p>
+                </div>
+              </>
+            );
+          })()}
 
           {/* Core verification fields */}
           <dl className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">

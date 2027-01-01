@@ -5,9 +5,12 @@ import {
   FilePlus2,
   FileText,
   History,
+  ImagePlus,
   Megaphone,
   MessageCircle,
   ReceiptText,
+  ShieldCheck,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
@@ -19,6 +22,13 @@ import {
   relatedOffersForWarranty,
 } from '../utils/deviceExtras';
 import { getTodayISODate, isTransferredOut } from '../utils/warrantyLogic';
+import { ownerBadgeText, ownerOrderOf, ownershipHistory } from '../utils/ownerOrder';
+import {
+  getProductImageSectors,
+  resolveWarrantyProductImage,
+  useProductImageLibraryRevision,
+  type ProductImageEntry,
+} from '../utils/productImages';
 import { InvoiceViewModal } from './InvoiceViewModal';
 import { VerificationBadge } from './VerificationBadge';
 import { useLanguage } from '../i18n';
@@ -33,6 +43,7 @@ interface DevicePageModalProps {
   onOpenTransfer: (warranty: Warranty) => void;
   onOpenOffers: () => void;
   onOpenDetails: (warranty: Warranty) => void;
+  onChangeProductImage?: (warranty: Warranty, entry: ProductImageEntry | null) => void;
 }
 
 /**
@@ -51,12 +62,18 @@ export function DevicePageModal({
   onOpenTransfer,
   onOpenOffers,
   onOpenDetails,
+  onChangeProductImage,
 }: DevicePageModalProps) {
   const { lang, formatDate, formatRemaining, formatSAR, formatClaimStatus, formatServiceStatus } =
     useLanguage();
   const ar = lang === 'ar';
   const [showInvoice, setShowInvoice] = useState(false);
   const [waIssue, setWaIssue] = useState('');
+  const [showImagePicker, setShowImagePicker] = useState(false);
+  useProductImageLibraryRevision();
+  const productImage = resolveWarrantyProductImage(warranty);
+  const ownerOrder = ownerOrderOf(warranty);
+  const ownership = ownershipHistory(warranty);
 
   const milestone = status.key === 'expired' ? null : expiryMilestone(status.remainDays);
   const timeline = useMemo(() => buildDeviceTimeline(warranty, claims), [warranty, claims]);
@@ -90,6 +107,10 @@ export function DevicePageModal({
                 <CalendarClock className="h-3.5 w-3.5" />
                 {formatRemaining(status)}
               </span>
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#d4a63a] px-2.5 py-1 text-[11.5px] font-extrabold text-[#0f2e20]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                {ownerBadgeText(ownerOrder, ar ? 'ar' : 'en')}
+              </span>
               <VerificationBadge warranty={warranty} />
             </div>
           </div>
@@ -112,6 +133,137 @@ export function DevicePageModal({
                 : `Expiry alert: ${status.remainDays} days left (stage ${milestone}) — ends ${formatDate(status.endDate)}`}
             </p>
           )}
+
+          {/* Product photo (v121) */}
+          <section className="mb-3 rounded-2xl border border-[#e3efe8] p-3.5">
+            <h3 className="mb-2 flex items-center gap-1.5 text-[13.5px] font-extrabold text-[#0f4c2c]">
+              <ImagePlus className="h-4 w-4 text-[#1b6b3e]" />
+              {ar ? 'صورة المنتج' : 'Product photo'}
+            </h3>
+            {productImage.url ? (
+              <div className="overflow-hidden rounded-xl border border-[#e3efe8] bg-[#f7fbf8]">
+                <img
+                  src={productImage.url}
+                  alt={warranty.product}
+                  referrerPolicy="no-referrer"
+                  loading="lazy"
+                  className="h-40 w-full object-contain bg-white"
+                />
+                <p className="px-3 py-1.5 text-[11px] font-bold text-[#5d786a]">
+                  {productImage.explicit
+                    ? ar
+                      ? 'صورة محفوظة مع هذا الضمان وتنتقل معه عند النقل.'
+                      : 'Saved with this warranty and travels with it on transfer.'
+                    : ar
+                      ? 'صورة مقترحة من مكتبة المنتجات حسب اسم المنتج.'
+                      : 'Suggested from the product library by product name.'}
+                </p>
+              </div>
+            ) : (
+              <p className="py-1 text-[12px] text-[#5d786a]">
+                {ar
+                  ? 'لا توجد صورة محفوظة لهذا المنتج بعد — اختر صورة من المكتبة لتثبيتها على الضمان.'
+                  : 'No photo saved for this product yet — pick one from the library to pin it to the warranty.'}
+              </p>
+            )}
+            {onChangeProductImage && !transferredOut && (
+              <button
+                type="button"
+                onClick={() => setShowImagePicker((v) => !v)}
+                className="mt-2.5 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-[12px] border border-[#d4a63a]/60 bg-[#fffaf2] px-3 text-[12.5px] font-extrabold text-[#0f4c2c] hover:bg-[#fff3d9]"
+              >
+                <ImagePlus className="h-4 w-4 text-[#a5560e]" />
+                {ar ? 'تغيير الصورة' : 'Change photo'}
+              </button>
+            )}
+            {showImagePicker && onChangeProductImage && (
+              <div className="mt-3 max-h-72 space-y-3 overflow-y-auto rounded-xl border border-[#e3efe8] bg-[#f7fbf8] p-2.5">
+                {getProductImageSectors().map((sector) => (
+                  <div key={sector.id}>
+                    <p className="mb-1.5 text-[11.5px] font-extrabold text-[#0f4c2c]">{sector.name}</p>
+                    <div className="grid grid-cols-4 gap-2">
+                      {sector.products.map((entry) => (
+                        <button
+                          key={entry.id}
+                          type="button"
+                          onClick={() => {
+                            onChangeProductImage(warranty, entry);
+                            setShowImagePicker(false);
+                          }}
+                          className={`overflow-hidden rounded-lg border bg-white text-center ${
+                            warranty.productImageId === entry.id
+                              ? 'border-[#d4a63a] ring-2 ring-[#d4a63a]/60'
+                              : 'border-[#e3efe8] hover:border-[#b7d6c4]'
+                          }`}
+                        >
+                          <img
+                            src={entry.imageUrl}
+                            alt={entry.name}
+                            referrerPolicy="no-referrer"
+                            loading="lazy"
+                            className="h-14 w-full object-contain bg-white"
+                          />
+                          <span className="block truncate px-1 py-1 text-[10px] font-bold text-[#0f2e20]">
+                            {entry.name}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {productImage.explicit && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onChangeProductImage(warranty, null);
+                      setShowImagePicker(false);
+                    }}
+                    className="min-h-[38px] w-full rounded-[10px] border border-[#f5c2c7] bg-[#fff5f5] px-3 text-[12px] font-bold text-[#b42318]"
+                  >
+                    {ar ? 'إزالة الصورة المحفوظة' : 'Remove saved photo'}
+                  </button>
+                )}
+              </div>
+            )}
+          </section>
+
+          {/* Ownership trail (v121): dates only — no previous-owner identities */}
+          <section className="mb-3 rounded-2xl border border-[#e3efe8] p-3.5">
+            <h3 className="mb-2 flex items-center gap-1.5 text-[13.5px] font-extrabold text-[#0f4c2c]">
+              <Users className="h-4 w-4 text-[#1b6b3e]" />
+              {ar ? 'سجل الملكية' : 'Ownership record'}
+            </h3>
+            <p className="text-[12.5px] font-bold text-[#0f2e20]">
+              {ownerBadgeText(ownerOrder, ar ? 'ar' : 'en')}
+              {ownership.length > 0 && (
+                <span className="font-medium text-[#5d786a]">
+                  {' '}
+                  · {ar ? `انتقل هذا الضمان ${ownership.length} مرة` : `transferred ${ownership.length} time(s)`}
+                </span>
+              )}
+            </p>
+            {ownership.length > 0 ? (
+              <ol className="mt-2 space-y-1.5">
+                {ownership.map((h) => (
+                  <li
+                    key={`${h.transferredAt}-${h.resultingOrder}`}
+                    className="flex items-center justify-between gap-2 rounded-lg bg-[#f7fbf8] px-2.5 py-1.5 text-[11.5px] font-bold text-[#3f5c4d]"
+                  >
+                    <span>
+                      {ar ? `الانتقال إلى المالك ${ownerBadgeText(h.resultingOrder, 'ar').replace('أنت ', '')}` : `Transfer to owner #${h.resultingOrder}`}
+                    </span>
+                    <span className="tabular-nums">{formatDate(h.transferredAt)}</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="mt-1 text-[11.5px] text-[#5d786a]">
+                {ar
+                  ? 'لم ينتقل هذا الضمان من قبل — أنت أول مالك موثّق له.'
+                  : 'This warranty was never transferred — you are its first documented owner.'}
+              </p>
+            )}
+          </section>
 
           {/* Invoice */}
           <section className="rounded-2xl border border-[#e3efe8] p-3.5">
