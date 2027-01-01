@@ -169,6 +169,7 @@ import { DashboardView } from './components/DashboardView';
 
 
 import { ConfirmModal } from './components/ConfirmModal';
+import { DevicePageBoundary } from './components/DevicePageBoundary';
 import type { PrintPayload } from './components/PrintSheet';
 import { SplashScreen } from './components/SplashScreen';
 import { BottomNav } from './components/BottomNav';
@@ -1995,6 +1996,25 @@ export default function App() {
     [warrantiesWithStatus, devicePageId]
   );
 
+  // v117: opening the device page must never fail silently. If the
+  // warranty is not in the current list (stale card after a sync), tell
+  // the user instead of setting an id that renders nothing.
+  const openDevicePage = useCallback(
+    (w: Warranty) => {
+      if (warrantiesWithStatus.some((i) => i.warranty.id === w.id)) {
+        setDevicePageId(w.id);
+      } else {
+        showToast(
+          isEn
+            ? 'Could not open the device page for this warranty. Please sync and try again.'
+            : 'تعذّر فتح صفحة الجهاز لهذا الضمان. حدّث البيانات وحاول مرة أخرى.',
+          'error'
+        );
+      }
+    },
+    [warrantiesWithStatus, isEn, showToast]
+  );
+
   const triggerPrint = useCallback((payload: PrintPayload) => {
     setPrintPayload(payload);
     window.setTimeout(() => {
@@ -3665,31 +3685,9 @@ export default function App() {
             onNotify={showToast}
             onOpenPrivacy={() => setPrivacyOpen(true)}
           />
-          {devicePageItem && (
-      <DevicePageModal
-        warranty={withMerchantMaintenance(devicePageItem.warranty, merchantMaintenance, claims)}
-        status={devicePageItem.status}
-        claims={claims}
-        offers={consumerOffers}
-        onClose={() => setDevicePageId(null)}
-        onStartClaim={(w) => {
-          setDevicePageId(null);
-          handleStartClaim(w);
-        }}
-        onOpenTransfer={(w) => {
-          setDevicePageId(null);
-          handleOpenTransferModal(w);
-        }}
-        onOpenOffers={() => {
-          setDevicePageId(null);
-          setActiveView('offers');
-        }}
-        onOpenDetails={(w) => {
-          setDevicePageId(null);
-          setSelectedWarrantyId(w.id);
-        }}
-      />
-      )}
+          {/* DevicePageModal renders in the LIVE consumer return below
+              (v117 fix) — it previously lived only in this dead branch,
+              so the «صفحة الجهاز» button silently did nothing. */}
 
       <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
           {transferPreview && (
@@ -3809,7 +3807,7 @@ export default function App() {
               newFromStoreCount={newStoreArrivals.length}
               newFromStoreNames={[...new Set(newStoreArrivals.map((w) => w.store).filter(Boolean))].join('، ')}
               onAcknowledgeStoreArrivals={handleAcknowledgeStoreArrivals}
-              onOpenDevicePage={(w) => setDevicePageId(w.id)}
+              onOpenDevicePage={openDevicePage}
               activeOffersCount={activeOffersForConsumerCount}
               canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}
@@ -3889,7 +3887,7 @@ export default function App() {
               showRejected={showRejectedWarranties}
               onToggleRejected={() => setShowRejectedWarranties((v) => !v)}
               onReviewIncoming={handleReviewIncoming}
-              onOpenDevicePage={(w) => setDevicePageId(w.id)}
+              onOpenDevicePage={openDevicePage}
             />
           )}
 
@@ -4024,6 +4022,42 @@ export default function App() {
         onSharePublicVerification={(warranty, status) => void handleSharePublicVerification(warranty, status)}
         onRequestStoreConfirmation={handleRequestStoreConfirmation}
       />
+      )}
+
+      {/* Unified device page (v115) — v117: rendered HERE in the live
+          return. In v115/v116 this block existed only inside the dead
+          `if (false as boolean)` branch above, so «صفحة الجهاز» never
+          opened from any view. The boundary guarantees a visible
+          message instead of silence if rendering ever fails. */}
+      {devicePageItem && (
+        <DevicePageBoundary
+          key={devicePageItem.warranty.id}
+          onClose={() => setDevicePageId(null)}
+        >
+          <DevicePageModal
+            warranty={withMerchantMaintenance(devicePageItem.warranty, merchantMaintenance, claims)}
+            status={devicePageItem.status}
+            claims={claims}
+            offers={consumerOffers}
+            onClose={() => setDevicePageId(null)}
+            onStartClaim={(w) => {
+              setDevicePageId(null);
+              handleStartClaim(w);
+            }}
+            onOpenTransfer={(w) => {
+              setDevicePageId(null);
+              handleOpenTransferModal(w);
+            }}
+            onOpenOffers={() => {
+              setDevicePageId(null);
+              setActiveView('offers');
+            }}
+            onOpenDetails={(w) => {
+              setDevicePageId(null);
+              setSelectedWarrantyId(w.id);
+            }}
+          />
+        </DevicePageBoundary>
       )}
 
       <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
