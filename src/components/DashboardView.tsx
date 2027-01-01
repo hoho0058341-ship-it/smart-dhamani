@@ -135,7 +135,9 @@ export function DashboardView({
     formatClaimType,
   } = useLanguage();
 
-  const [purchaseExpanded, setPurchaseExpanded] = useState(true);
+  // Collapsed by default on entry (Hassan's rule for all collapsible cards):
+  // header shows title + total; details open on tap.
+  const [purchaseExpanded, setPurchaseExpanded] = useState(false);
 
   const ArrowIcon = isRTL ? ArrowLeft : ArrowRight;
 
@@ -328,9 +330,9 @@ export function DashboardView({
         ))}
       </section>
 
-      {/* قيمة المشتريات — detailed purchase-value card (collapsible):
-          corrected total, counted warranties, average, this month,
-          largest purchase, and exclusions split by reason. */}
+      {/* قيمة المشتريات — detailed purchase-value card (collapsible, closed
+          by default on entry): corrected total, counted warranties, average,
+          this month, largest purchase, and exclusions split by reason. */}
       {purchaseDetails && (
         <section
           aria-label={lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}

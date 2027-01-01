@@ -111,7 +111,9 @@ export function ConsumerRightsView({
 }: ConsumerRightsViewProps) {
   const { t, lang } = useLanguage();
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string>('return-7');
+  // All accordion items closed by default on entry (Hassan's rule for
+  // collapsible cards); searching still force-opens matches below.
+  const [openId, setOpenId] = useState<string>('');
   const [selectedWarrantyId, setSelectedWarrantyId] = useState<string>(warranties[0]?.id ?? '');
 
   const filteredRights = useMemo(() => {

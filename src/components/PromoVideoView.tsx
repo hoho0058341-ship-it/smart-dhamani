@@ -173,7 +173,8 @@ export function PromoVideoView({ onOpenScanner }: PromoVideoViewProps) {
   const isEn = lang === 'en';
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [activeChapterId, setActiveChapterId] = useState<number>(1);
-  const [showTranscript, setShowTranscript] = useState<boolean>(true);
+  // Transcript panel closed by default on entry (same collapsible-cards rule).
+  const [showTranscript, setShowTranscript] = useState<boolean>(false);
   const [playbackError, setPlaybackError] = useState<boolean>(false);
   const [savingToGallery, setSavingToGallery] = useState<boolean>(false);
   const [saveNotice, setSaveNotice] = useState<string>('');
