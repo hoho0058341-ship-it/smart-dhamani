@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   Sparkles,
   Store,
+  Wallet,
 } from 'lucide-react';
 import type {
   Claim,
@@ -59,6 +60,10 @@ interface DashboardViewProps {
   pendingStoreName?: string;
   newFromStoreCount?: number;
   newFromStoreNames?: string;
+  /** «قيمة المشتريات»: sum of recorded prices across visible warranties (SAR). */
+  purchaseTotal?: number;
+  /** Warranties with no recorded price — excluded from purchaseTotal. */
+  purchaseUnpricedCount?: number;
   onAcknowledgeStoreArrivals?: () => void;
   onOpenDevicePage?: (warranty: Warranty) => void;
   activeOffersCount?: number;
@@ -98,6 +103,8 @@ export function DashboardView({
   pendingStoreName,
   newFromStoreCount = 0,
   newFromStoreNames,
+  purchaseTotal = 0,
+  purchaseUnpricedCount = 0,
   onAcknowledgeStoreArrivals,
   onOpenDevicePage,
   activeOffersCount = 0,
@@ -318,6 +325,31 @@ export function DashboardView({
             </span>
           </button>
         ))}
+      </section>
+
+      {/* قيمة المشتريات — total recorded purchase value of all saved warranties/invoices */}
+      <section
+        aria-label={lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
+        className="flex items-center gap-3 rounded-2xl border border-[#d9c98a] bg-gradient-to-b from-[#fdf9ec] to-[#f7efce] px-4 py-3.5 shadow-sm min-[431px]:px-5 min-[431px]:py-4"
+      >
+        <span className="icon-3d grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[#0f4c2c] text-[#e9c767]">
+          <Wallet className="h-7 w-7" strokeWidth={2.1} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[12.5px] font-bold leading-tight text-[#6b5a1e]">
+            {lang === 'ar' ? 'قيمة المشتريات' : 'Purchase value'}
+          </span>
+          <span className="block text-[24px] font-extrabold leading-tight tabular-nums text-[#0f4c2c] min-[431px]:text-[27px]">
+            {formatSAR(purchaseTotal)}
+          </span>
+          {purchaseUnpricedCount > 0 && (
+            <span className="block text-[11px] font-medium leading-tight text-[#8a7433]">
+              {lang === 'ar'
+                ? `لا تشمل ${purchaseUnpricedCount} ${purchaseUnpricedCount === 1 ? 'ضماناً' : 'ضمانات'} بدون سعر مسجل`
+                : `Excludes ${purchaseUnpricedCount} ${purchaseUnpricedCount === 1 ? 'warranty' : 'warranties'} with no recorded price`}
+            </span>
+          )}
+        </span>
       </section>
 
       {/* Main menu list */}
