@@ -458,7 +458,7 @@ export interface NotificationState {
 
 export interface NotificationItem {
   id: string; // e.g. warn:<id>, exp:<id>, ret:<id>, claim:<id>, offer:<id>, incoming:<id>
-  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer' | 'incoming_warranty' | 'transfer_out' | 'transfer_in';
+  kind: 'warning' | 'expired' | 'return_window' | 'claim' | 'offer' | 'incoming_warranty' | 'transfer_out' | 'transfer_in' | 'store_arrival';
   title: string;
   subtitle: string;
   warrantyId?: string;

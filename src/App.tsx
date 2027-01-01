@@ -129,6 +129,13 @@ import {
   type InboxCheck,
 } from './utils/pendingAcceptance';
 import { initialSyncState, syncErrorMessage, syncIndicatorLabel, type SyncState } from './utils/syncStatus';
+import {
+  computeNewStoreArrivals,
+  expiryMilestone,
+  loadSeenStoreArrivals,
+  saveSeenStoreArrivals,
+  type SeenStoreArrivals,
+} from './utils/deviceExtras';
 import { SyncNowCard } from './components/SyncNowCard';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
 import { PublicVerifyView } from './components/PublicVerifyView';
@@ -202,6 +209,7 @@ const MinistryReportModal = lazy(() => import('./components/MinistryReportModal'
 const ConsumerQRModal = lazy(() => import('./components/ConsumerQRModal').then((m) => ({ default: m.ConsumerQRModal })));
 const IncomingWarrantyModal = lazy(() => import('./components/IncomingWarrantyModal').then((m) => ({ default: m.IncomingWarrantyModal })));
 const PendingAcceptanceModal = lazy(() => import('./components/PendingAcceptanceModal').then((m) => ({ default: m.PendingAcceptanceModal })));
+const DevicePageModal = lazy(() => import('./components/DevicePageModal').then((m) => ({ default: m.DevicePageModal })));
 const PortalAuthModal = lazy(() => import('./components/PortalAuthModal').then((m) => ({ default: m.PortalAuthModal })));
 const GenerateTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.GenerateTransferModal })));
 const RedeemTransferModal = lazy(() => import('./components/TransferWarrantyModal').then((m) => ({ default: m.RedeemTransferModal })));
@@ -395,6 +403,10 @@ export default function App() {
     warrantyId?: string;
   }>({ open: false });
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [devicePageId, setDevicePageId] = useState<string | null>(null);
+  const [seenStoreArrivals, setSeenStoreArrivals] = useState<SeenStoreArrivals>(() =>
+    loadSeenStoreArrivals()
+  );
   const [confirmAction, setConfirmAction] = useState<ConfirmAction | null>(null);
   const [ministryReportContext, setMinistryReportContext] = useState<MinistryReportContext | null>(
     null
@@ -1634,6 +1646,37 @@ export default function App() {
     [claims]
   );
 
+  // v115: «وصل جديد من متجر» — merchant-issued warranties that arrived
+  // after the on-device baseline was taken are flagged on the dashboard
+  // until the consumer acknowledges them. First run only records the
+  // baseline (everything already present), so no flood of fake «new».
+  useEffect(() => {
+    if (seenStoreArrivals.baselineDone) return;
+    if (warranties.length === 0) return;
+    const next: SeenStoreArrivals = {
+      baselineDone: true,
+      ids: warranties.filter((w) => w.issuedByMerchant).map((w) => w.id),
+    };
+    saveSeenStoreArrivals(next);
+    setSeenStoreArrivals(next);
+  }, [warranties, seenStoreArrivals.baselineDone]);
+
+  const newStoreArrivals = useMemo(
+    () => computeNewStoreArrivals(warranties, seenStoreArrivals),
+    [warranties, seenStoreArrivals]
+  );
+
+  const handleAcknowledgeStoreArrivals = useCallback(() => {
+    setSeenStoreArrivals((prev) => {
+      const next: SeenStoreArrivals = {
+        baselineDone: true,
+        ids: [...new Set([...prev.ids, ...warranties.filter((w) => w.issuedByMerchant).map((w) => w.id)])],
+      };
+      saveSeenStoreArrivals(next);
+      return next;
+    });
+  }, [warranties]);
+
   const notificationItems = useMemo<NotificationItem[]>(() => {
     const items: NotificationItem[] = [];
 
@@ -1695,6 +1738,25 @@ export default function App() {
       });
     }
 
+    for (const warranty of newStoreArrivals) {
+      if (warranty.consumerAcceptanceStatus === 'pending_acceptance') continue;
+      const id = `arrival:${warranty.id}`;
+      const st = notificationStates[id] ?? {};
+      items.push({
+        id,
+        kind: 'store_arrival',
+        title: isEn
+          ? `New from a store: ${warranty.product}`
+          : `وصل جديد من متجر: ${warranty.product}`,
+        subtitle: isEn
+          ? `Issued by ${warranty.store} · Invoice ${warranty.invoice || '—'} — now saved in your warranties`
+          : `صادر من ${warranty.store} · فاتورة ${warranty.invoice || '—'} — محفوظ الآن في ضماناتك`,
+        warrantyId: warranty.id,
+        isRead: Boolean(st.read),
+        isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+      });
+    }
+
     for (const { warranty, status } of activeWarrantiesWithStatus) {
       if (warranty.consumerAcceptanceStatus === 'pending_acceptance') continue;
       if (isTransferredOut(warranty)) continue;
@@ -1721,7 +1783,27 @@ export default function App() {
         });
       }
 
-      if (status.key === 'warning') {
+      // v115: graded expiry alerts — one item per stage (30, then 14,
+      // then 3 days left), each with its own id so read/snooze state is
+      // per-stage and stages never duplicate each other.
+      const milestone = status.key === 'expired' ? null : expiryMilestone(status.remainDays);
+      if (milestone) {
+        const id = `milestone:${warranty.id}:${milestone}`;
+        const st = notificationStates[id] ?? {};
+        items.push({
+          id,
+          kind: 'warning',
+          title: isEn
+            ? `Expiry alert (${milestone} days): ${warranty.product}`
+            : `تنبيه انتهاء (${milestone} يوم): ${warranty.product}`,
+          subtitle: isEn
+            ? `${status.remainDays} day(s) left — ends ${formatDate(status.endDate)} · ${warranty.store}`
+            : `باقي ${status.remainDays} يوم — ينتهي ${formatDate(status.endDate)} · ${warranty.store}`,
+          warrantyId: warranty.id,
+          isRead: Boolean(st.read),
+          isSnoozed: Boolean(st.snoozedUntil && st.snoozedUntil > todayISO),
+        });
+      } else if (status.key === 'warning') {
         const id = `warn:${warranty.id}`;
         const st = notificationStates[id] ?? {};
         items.push({
@@ -1795,6 +1877,7 @@ export default function App() {
   }, [
     warranties,
     incomingPendingWarranties,
+    newStoreArrivals,
     activeWarrantiesWithStatus,
     openClaims,
     consumerOffers,
@@ -1905,6 +1988,11 @@ export default function App() {
   const selectedItem = useMemo(
     () => warrantiesWithStatus.find((i) => i.warranty.id === selectedWarrantyId) ?? null,
     [warrantiesWithStatus, selectedWarrantyId]
+  );
+
+  const devicePageItem = useMemo(
+    () => warrantiesWithStatus.find((i) => i.warranty.id === devicePageId) ?? null,
+    [warrantiesWithStatus, devicePageId]
   );
 
   const triggerPrint = useCallback((payload: PrintPayload) => {
@@ -3577,7 +3665,33 @@ export default function App() {
             onNotify={showToast}
             onOpenPrivacy={() => setPrivacyOpen(true)}
           />
-          <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
+          {devicePageItem && (
+      <DevicePageModal
+        warranty={withMerchantMaintenance(devicePageItem.warranty, merchantMaintenance, claims)}
+        status={devicePageItem.status}
+        claims={claims}
+        offers={consumerOffers}
+        onClose={() => setDevicePageId(null)}
+        onStartClaim={(w) => {
+          setDevicePageId(null);
+          handleStartClaim(w);
+        }}
+        onOpenTransfer={(w) => {
+          setDevicePageId(null);
+          handleOpenTransferModal(w);
+        }}
+        onOpenOffers={() => {
+          setDevicePageId(null);
+          setActiveView('offers');
+        }}
+        onOpenDetails={(w) => {
+          setDevicePageId(null);
+          setSelectedWarrantyId(w.id);
+        }}
+      />
+      )}
+
+      <PrivacyPolicyModal open={privacyOpen} onClose={() => setPrivacyOpen(false)} onDeleteAccount={handleDeleteAccount} />
           {transferPreview && (
       <IncomingWarrantyModal
         open
@@ -3692,6 +3806,10 @@ export default function App() {
               linkedMerchantWarrantiesCount={linkedMerchantWarrantiesCount}
               pendingAcceptanceCount={pendingAcceptanceTotal}
               pendingStoreName={incomingPendingWarranties[0]?.store ?? countableInboxEntries[0]?.check?.store ?? countableInboxEntries[0]?.item.store}
+              newFromStoreCount={newStoreArrivals.length}
+              newFromStoreNames={[...new Set(newStoreArrivals.map((w) => w.store).filter(Boolean))].join('، ')}
+              onAcknowledgeStoreArrivals={handleAcknowledgeStoreArrivals}
+              onOpenDevicePage={(w) => setDevicePageId(w.id)}
               activeOffersCount={activeOffersForConsumerCount}
               canReturnToMerchant={Boolean(lastMerchantSession)}
               onOpenPortal={handleOpenPortal}
@@ -3771,6 +3889,7 @@ export default function App() {
               showRejected={showRejectedWarranties}
               onToggleRejected={() => setShowRejectedWarranties((v) => !v)}
               onReviewIncoming={handleReviewIncoming}
+              onOpenDevicePage={(w) => setDevicePageId(w.id)}
             />
           )}
 

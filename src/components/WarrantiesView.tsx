@@ -55,6 +55,7 @@ interface WarrantiesViewProps {
   showRejected?: boolean;
   onToggleRejected?: () => void;
   onReviewIncoming?: (warranty?: Warranty) => void;
+  onOpenDevicePage?: (warranty: Warranty) => void;
 }
 
 export function WarrantiesView({
@@ -83,6 +84,7 @@ export function WarrantiesView({
   showRejected = false,
   onToggleRejected,
   onReviewIncoming,
+  onOpenDevicePage,
 }: WarrantiesViewProps) {
   const { t, lang, formatCategory } = useLanguage();
   const [invoiceWarranty, setInvoiceWarranty] = useState<Warranty | null>(null);
@@ -480,6 +482,7 @@ export function WarrantiesView({
                 onOpenDetails={onOpenDetails}
                 onStartClaim={onStartClaim}
                 onReviewIncoming={onReviewIncoming ? (w) => onReviewIncoming(w) : undefined}
+                onOpenDevicePage={onOpenDevicePage}
               />
             ))}
           </div>

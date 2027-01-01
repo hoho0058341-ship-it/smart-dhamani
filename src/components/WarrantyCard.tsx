@@ -9,6 +9,7 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   XCircle,
 } from 'lucide-react';
 import type { Warranty, WarrantyStatusInfo } from '../types/warranty';
@@ -26,6 +27,7 @@ interface WarrantyCardProps {
   onOpenDetails: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
   onReviewIncoming?: (warranty: Warranty) => void;
+  onOpenDevicePage?: (warranty: Warranty) => void;
 }
 
 export function WarrantyCard({
@@ -34,6 +36,7 @@ export function WarrantyCard({
   onOpenDetails,
   onStartClaim,
   onReviewIncoming,
+  onOpenDevicePage,
 }: WarrantyCardProps) {
   const { t, lang, formatDate, formatRemaining, formatSAR, formatWarrantyStatus, formatWarrantyDuration, formatInvoiceStatus } =
     useLanguage();
@@ -311,6 +314,16 @@ export function WarrantyCard({
           <FileText className="h-4 w-4 text-[#a5560e]" />
           <span>{lang === 'ar' ? 'عرض الفاتورة' : 'View Invoice'}</span>
         </button>
+        {onOpenDevicePage && (
+          <button
+            type="button"
+            onClick={() => onOpenDevicePage(warranty)}
+            className="mt-2 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[12px] bg-[#0f4c2c] px-3 text-[12.5px] font-extrabold text-white hover:bg-[#0b3e26]"
+          >
+            <Smartphone className="h-4 w-4 text-[#8fe4b8]" />
+            <span>{lang === 'ar' ? 'صفحة الجهاز' : 'Device Page'}</span>
+          </button>
+        )}
       </div>
       {showInvoice && <InvoiceViewModal warranty={warranty} onClose={() => setShowInvoice(false)} />}
     </article>

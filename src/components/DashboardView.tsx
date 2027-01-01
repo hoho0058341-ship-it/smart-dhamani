@@ -13,6 +13,7 @@ import {
   RefreshCw,
   ScanBarcode,
   ShieldCheck,
+  Sparkles,
   Store,
 } from 'lucide-react';
 import type {
@@ -56,6 +57,10 @@ interface DashboardViewProps {
   linkedMerchantWarrantiesCount?: number;
   pendingAcceptanceCount?: number;
   pendingStoreName?: string;
+  newFromStoreCount?: number;
+  newFromStoreNames?: string;
+  onAcknowledgeStoreArrivals?: () => void;
+  onOpenDevicePage?: (warranty: Warranty) => void;
   activeOffersCount?: number;
   canReturnToMerchant?: boolean;
   onOpenPortal?: (role: PortalRole) => void;
@@ -91,6 +96,10 @@ export function DashboardView({
   linkedMerchantWarrantiesCount = 0,
   pendingAcceptanceCount = 0,
   pendingStoreName,
+  newFromStoreCount = 0,
+  newFromStoreNames,
+  onAcknowledgeStoreArrivals,
+  onOpenDevicePage,
   activeOffersCount = 0,
   canReturnToMerchant = false,
   onOpenPortal,
@@ -461,6 +470,47 @@ export function DashboardView({
         </section>
       )}
 
+      {/* v115: new arrivals from stores */}
+      {newFromStoreCount > 0 && (
+        <section className="dhamani-card flex flex-wrap items-center justify-between gap-3 border border-[#d4a63a]/70 bg-[#fffaf2] px-4 py-3.5 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#a5560e] text-white">
+              <Sparkles className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-extrabold text-[#8a6508]">
+                {lang === 'ar'
+                  ? `وصل جديد من متجر (${newFromStoreCount})`
+                  : `New from a store (${newFromStoreCount})`}
+              </h2>
+              <p className="break-words text-[12px] font-medium text-[#6b5410]">
+                {lang === 'ar'
+                  ? `ضمانات/فواتير جديدة وصلتك من ${newFromStoreNames || 'متاجر مسجلة'} وانحفظت في ضماناتك.`
+                  : `New warranties/invoices arrived from ${newFromStoreNames || 'registered stores'} and were saved to your warranties.`}
+              </p>
+            </div>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={onViewAllWarranties}
+              className="inline-flex min-h-[38px] items-center rounded-xl bg-[#0f4c2c] px-3.5 text-[12.5px] font-extrabold text-white hover:bg-[#0b3e26]"
+            >
+              {lang === 'ar' ? 'عرض ضماناتي' : 'View my warranties'}
+            </button>
+            {onAcknowledgeStoreArrivals && (
+              <button
+                type="button"
+                onClick={onAcknowledgeStoreArrivals}
+                className="inline-flex min-h-[38px] items-center rounded-xl border border-[#d4a63a]/70 bg-white px-3 text-[12px] font-bold text-[#8a6508] hover:bg-[#fff3d9]"
+              >
+                {lang === 'ar' ? 'تم الاطلاع' : 'Got it'}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {/* Active Offers */}
       {onOpenOffers && activeOffersCount > 0 && (
         <section className="dhamani-card flex flex-wrap items-center justify-between gap-3 border border-[#c7e4d3] bg-[#f1faf5] px-4 py-3.5 sm:px-5">
@@ -572,6 +622,7 @@ export function DashboardView({
                 onOpenDetails={onOpenDetails}
                 onStartClaim={onStartClaim}
                 onReviewIncoming={onReviewIncoming ? (w) => onReviewIncoming(w) : undefined}
+                onOpenDevicePage={onOpenDevicePage}
               />
             ))}
           </div>
