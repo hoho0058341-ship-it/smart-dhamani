@@ -8,6 +8,7 @@ import {
   FilePlus2,
   Pencil,
   ShieldAlert,
+  Smartphone,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ interface WarrantyTableProps {
   onOpenDetails: (warranty: Warranty) => void;
   onEdit: (warranty: Warranty) => void;
   onStartClaim: (warranty: Warranty) => void;
+  onOpenDevicePage?: (warranty: Warranty) => void;
 }
 
 export function WarrantyTable({
@@ -30,6 +32,7 @@ export function WarrantyTable({
   onOpenDetails,
   onEdit,
   onStartClaim,
+  onOpenDevicePage,
 }: WarrantyTableProps) {
   const {
     t,
@@ -188,6 +191,15 @@ export function WarrantyTable({
                       className="grid h-9 w-9 place-items-center rounded-lg text-[#1b6b3e] hover:bg-[#e8f5ee]"
                     >
                       <FilePlus2 className="h-4 w-4" />
+                    </button>)}
+                    {onOpenDevicePage && (<button
+                      type="button"
+                      onClick={() => onOpenDevicePage(warranty)}
+                      aria-label={`${isEn ? 'Device Page' : 'صفحة الجهاز'} ${warranty.product}`}
+                      title={isEn ? 'Device Page' : 'صفحة الجهاز'}
+                      className="grid h-9 w-9 place-items-center rounded-lg text-[#0f4c2c] hover:bg-[#e8f5ee]"
+                    >
+                      <Smartphone className="h-4 w-4" />
                     </button>)}
                   </div>
                 </td>

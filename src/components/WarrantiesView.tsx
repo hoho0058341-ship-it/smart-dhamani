@@ -9,6 +9,7 @@ import {
   List,
   Search,
   ShieldCheck,
+  Smartphone,
   Store,
   Wrench,
   X,
@@ -446,6 +447,16 @@ export function WarrantiesView({
                                   </button>
                                 )}
                               </div>
+                              {onOpenDevicePage && (
+                                <button
+                                  type="button"
+                                  onClick={() => onOpenDevicePage(warranty)}
+                                  className="mt-2 inline-flex min-h-[42px] w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0f4c2c] px-3 text-[12px] font-extrabold text-white hover:bg-[#0b3e26]"
+                                >
+                                  <Smartphone className="h-4 w-4 text-[#8fe4b8]" />
+                                  <span>{lang === 'ar' ? 'صفحة الجهاز' : 'Device Page'}</span>
+                                </button>
+                              )}
                             </article>
                           ))}
                         </div>
@@ -467,6 +478,7 @@ export function WarrantiesView({
               onOpenDetails={onOpenDetails}
               onStartClaim={onStartClaim}
               onReviewIncoming={onReviewIncoming ? (w) => onReviewIncoming(w) : undefined}
+              onOpenDevicePage={onOpenDevicePage}
             />
           ))}
         </div>
@@ -492,6 +504,7 @@ export function WarrantiesView({
               onOpenDetails={onOpenDetails}
               onEdit={onEdit}
               onStartClaim={onStartClaim}
+              onOpenDevicePage={onOpenDevicePage}
             />
           </div>
         </>
