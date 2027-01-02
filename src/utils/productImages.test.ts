@@ -76,6 +76,65 @@ test('resolution: explicit image wins, then stored URL, then suggestion, then nu
   assert.equal(none.url, null);
 });
 
+test('short safe names resolve (keyword-audit batch 2027-01-02)', () => {
+  assert.equal(suggestProductImage('طاولة')?.id, 'dining-table');
+  assert.equal(suggestProductImage('خزانة')?.id, 'wardrobe');
+  assert.equal(suggestProductImage('عدة')?.id, 'toolbox');
+  assert.equal(suggestProductImage('لمبة')?.id, 'ceiling-light');
+  assert.equal(suggestProductImage('إضاءة')?.id, 'ceiling-light');
+  assert.equal(suggestProductImage('بي اس 5')?.id, 'game-console');
+  assert.equal(suggestProductImage('بي اس5')?.id, 'game-console');
+  assert.equal(suggestProductImage('ساعة ابل')?.id, 'smartwatch');
+  assert.equal(suggestProductImage('آبل واتش')?.id, 'smartwatch');
+  assert.equal(suggestProductImage('سماعة بلوتوث')?.id, 'wireless-earbuds');
+});
+
+test('common plural forms resolve (keyword-audit batch 2027-01-02)', () => {
+  assert.equal(suggestProductImage('ثلاجات')?.id, 'refrigerator');
+  assert.equal(suggestProductImage('شاشات')?.id, 'smart-tv');
+  assert.equal(suggestProductImage('أفران')?.id, 'oven-stove');
+  assert.equal(suggestProductImage('مكانس')?.id, 'vacuum-cleaner');
+  assert.equal(suggestProductImage('سجاد')?.id, 'carpet');
+  assert.equal(suggestProductImage('خواتم')?.id, 'gold-ring');
+  assert.equal(suggestProductImage('مصابيح')?.id, 'table-lamp');
+  assert.equal(suggestProductImage('كراسي')?.id, 'gaming-chair');
+  assert.equal(suggestProductImage('طاولات')?.id, 'dining-table');
+  assert.equal(suggestProductImage('دراجات')?.id, 'exercise-bike');
+  assert.equal(suggestProductImage('مراوح')?.id, 'ceiling-fan');
+  assert.equal(suggestProductImage('نظارات شمسية')?.id, 'sunglasses');
+  assert.equal(suggestProductImage('نظارات طبية')?.id, 'eyeglasses');
+  // Plural fix for the wrong image: «ساعات ذكية» was the luxury watch.
+  assert.equal(suggestProductImage('ساعات ذكية')?.id, 'smartwatch');
+  assert.equal(suggestProductImage('سماعات قيمنق')?.id, 'gaming-headset');
+  assert.equal(suggestProductImage('سماعات ألعاب')?.id, 'gaming-headset');
+});
+
+test('ambiguous bare names use the approved defaults (keyword-audit batch)', () => {
+  assert.equal(suggestProductImage('ساعة')?.id, 'smartwatch');
+  assert.equal(suggestProductImage('سماعة')?.id, 'wireless-earbuds');
+  assert.equal(suggestProductImage('نظارة')?.id, 'eyeglasses');
+  assert.equal(suggestProductImage('مصباح')?.id, 'table-lamp');
+  assert.equal(suggestProductImage('أباجورة')?.id, 'table-lamp');
+  // Deliberately no default: a plain chair / plain bicycle would be
+  // misrepresented by the gaming-chair / exercise-bike photos.
+  assert.equal(suggestProductImage('كرسي'), null);
+  assert.equal(suggestProductImage('دراجة'), null);
+});
+
+test('long-form guards still win over the new bare defaults', () => {
+  assert.equal(suggestProductImage('ساعة يد')?.id, 'luxury-watch');
+  assert.equal(suggestProductImage('نظارة شمسية')?.id, 'sunglasses');
+  assert.equal(suggestProductImage('مصباح أرضي')?.id, 'floor-lamp');
+  assert.equal(suggestProductImage('مكيف شباك')?.id, 'window-ac');
+  assert.equal(suggestProductImage('مكيف')?.id, 'split-ac');
+});
+
+test('Samsung: TV names resolve to the TV, phone names stay on the phone', () => {
+  assert.equal(suggestProductImage('تلفزيون سامسونج')?.id, 'smart-tv');
+  assert.equal(suggestProductImage('شاشة سامسونج')?.id, 'smart-tv');
+  assert.equal(suggestProductImage('جوال سامسونج')?.id, 'smartphone');
+});
+
 test('cloud overlay overrides a built-in entry and adds new products without an update', () => {
   setCloudProductImages([
     { id: 'washing-machine', name: 'غسالة', imageUrl: 'https://cdn.example/wm.jpg', keywords: ['غسالة'] },
