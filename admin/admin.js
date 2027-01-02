@@ -93,14 +93,8 @@
     if (state.mode === 'live' && auth && auth.currentUser) auth.signOut().catch(function () {});
     show('deniedView');
   }
-  function resolveRole(uid, profile, claims) {
-    var allow = window.SDM_ADMIN_UID_ALLOWLIST || [];
-    if (allow.indexOf(uid) >= 0) return 'admin';
-    if (claims && claims.admin === true) return 'admin';
-    var r = profile && profile.role;
-    if (r === 'admin' || r === 'reviewer' || r === 'investor_demo') return r;
-    return null;
-  }
+  /* ملاحظة: لا توجد أي طرق بديلة للدخول (لا قائمة UID إقلاعية ولا claims
+     وحدها) — بوابة adminGate أعلاه هي الطريق الوحيد في الوضع الحي. */
   function enterPanel(role, uid) {
     state.role = role; state.uid = uid;
     $('roleChip').textContent = 'الدور: ' + role;
@@ -117,6 +111,30 @@
     $('kpiSection').classList.toggle('hidden', state.role === 'reviewer');
     var ro = state.role !== 'admin';
     document.querySelectorAll('.admin-action').forEach(function (b) { b.disabled = ro; });
+  }
+
+  /* ================= بوابة الإدارة المشتركة (تشديد 2027-01-02) =================
+     الدخول للحيّ مقصور على حساب الإدارة المعتمد وحده بثلاثة عوامل مجتمعة:
+     بريد رسمي مطابق + role:"admin" في مستنده + جواله المطابق بعد التطبيع.
+     أي فشل = رفض فوري وتسجيل خروج دون تلميح أي عامل فشل. */
+  function normalizePhoneSA(v) {
+    var d = String(v == null ? '' : v).replace(/\D/g, '');
+    if (!d) return '';
+    if (d.indexOf('00966') === 0) d = d.slice(5);
+    else if (d.indexOf('966') === 0) d = d.slice(3);
+    if (d.charAt(0) === '0') d = d.slice(1);
+    return d ? '+966' + d : '';
+  }
+  function adminGate(user, profile) {
+    var a = window.SDM_ADMIN_ALLOWLIST;
+    if (!a || !user || !profile) return false;
+    if (a.uid && user.uid !== a.uid) return false;
+    var em = String(user.email || '').trim().toLowerCase();
+    if (!em || em !== String(a.email || '').trim().toLowerCase()) return false;
+    if (profile.role !== 'admin') return false;
+    var ph = normalizePhoneSA(profile.phone);
+    if (!ph || ph !== normalizePhoneSA(a.phone)) return false;
+    return true;
   }
 
   /* ================= التحميل ================= */
@@ -467,9 +485,8 @@
         user.getIdTokenResult().catch(function () { return { claims: {} }; }),
       ]).then(function (res) {
         var profile = res[0].exists ? res[0].data() : null;
-        var role = resolveRole(user.uid, profile, res[1].claims || {});
-        if (!role) { deny(); return; }
-        enterPanel(role, user.uid);
+        if (!adminGate(user, profile)) { deny(); return; }
+        enterPanel('admin', user.uid);
       }).catch(function () { deny(); });
     });
   }
