@@ -28,7 +28,7 @@ window.SDM_ADMIN_UID_ALLOWLIST = [
    uid: يُملأ بـuid حساب البريد الرسمي فور إنشائه وتعيينه مديراً؛
    ما دام فارغاً تعتمد البوابة على البريد + الجوال + الدور. */
 window.SDM_ADMIN_ALLOWLIST = {
-  uid: '',
+  uid: 'v83fL6nnSHdTWNwkQojnTO1EIal2',
   email: 'info.smartdhamani@gmail.com',
   phone: '+966544455862',
 };
