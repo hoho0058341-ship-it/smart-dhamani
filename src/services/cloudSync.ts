@@ -160,7 +160,7 @@ export async function saveUserProfile(session: PortalSession, merchant?: { vatNu
   // keeps its data; it is only flagged and blocked from receiving.
   let phoneConflict = false;
   const normalized = normalizePhone(session.phone);
-  if (normalized && session.role !== 'merchant' && session.role !== 'business') {
+  if (normalized && session.role !== 'merchant') {
     let previousPhone: string | undefined;
     try {
       const existing = await getDoc(doc(db, 'users', session.accountId));
