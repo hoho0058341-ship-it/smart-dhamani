@@ -1,7 +1,7 @@
 /* Smart Dhamani service worker: makes the website installable/full-screen
    on iPhone (Add to Home Screen) and usable offline after first visit.
    Network-first so users always get the newest version when online. */
-const CACHE = 'smart-dhamani-v123-20270102';
+const CACHE = 'smart-dhamani-v124-20270102';
 const CORE = ['./', './manifest.json', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', (event) => {
@@ -13,7 +13,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k.startsWith('smart-dhamani-')).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -23,6 +23,10 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+  // لوحة الإدارة (/admin/) لها Service Worker خاص بها بسكوب مستقل:
+  // لا تعترض أي طلب في مسارها إطلاقاً — لا تنقّل ولا ملف — وإلا خدمتها
+  // قشرة الأفراد عند فشل الشبكة فتفتح الإدارة بمحتوى الأفراد.
+  if (url.pathname.includes('/admin/') || url.pathname.endsWith('/admin')) return;
   // Update check must always read the published version, never a cached one.
   if (url.pathname.endsWith('/version.json')) return;
 

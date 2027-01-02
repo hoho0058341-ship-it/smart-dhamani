@@ -4,7 +4,7 @@
    لا تُخزَّن أي بيانات Firestore أو حسابات أو استجابات APIs إطلاقاً — البيانات دائماً من الشبكة. */
 'use strict';
 
-var CACHE = 'sdm-admin-v1';
+var CACHE = 'sdm-admin-v2';
 var SHELL = [
   './',
   './index.html',

@@ -4,10 +4,12 @@
   'use strict';
 
   /* ---------- تسجيل Service Worker بسكوب اللوحة فقط ---------- */
+  /* يُسجَّل فور تنفيذ هذا الملف (آخر سكربتات الصفحة) لا عند اكتمال load،
+     حتى يصبح SW اللوحة هو المتحكم بسكوبه بأبكر لحظة ممكنة ولا يبقى
+     تنقّل اللوحة تحت رحمة أي SW آخر أوسع سكوباً. */
   if ('serviceWorker' in navigator) {
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () { /* اللوحة تعمل بدونه */ });
-    });
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .catch(function () { /* اللوحة تعمل بدونه */ });
   }
 
   /* ---------- شاشة البداية ---------- */
