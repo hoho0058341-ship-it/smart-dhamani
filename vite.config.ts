@@ -24,6 +24,10 @@ export default defineConfig(() => {
       // v102: black background removed — in-app logo slots get the truly
       // transparent PNG (clean alpha, no black halo); icon slots get the
       // same logo composited on white.
+      // v128: new approved logo (shield emblem WITHOUT the crossed swords).
+      // logo-shield.png slots get the emblem alone; logo-full-trimmed.png
+      // slots (sidebar/splash) get the full lockup — emblem + «ضماني الذكي»
+      // typeset under it (assets/logo-lockup.png.b64).
       {
         name: 'app-icon-from-base64',
         apply: 'build',
@@ -41,6 +45,11 @@ export default defineConfig(() => {
             'utf8'
           );
           const logoPng = Buffer.from(logoB64.replace(/\s/g, ''), 'base64');
+          const lockupB64 = fs.readFileSync(
+            path.resolve(configDir, 'assets/logo-lockup.png.b64'),
+            'utf8'
+          );
+          const lockupPng = Buffer.from(lockupB64.replace(/\s/g, ''), 'base64');
           const distDir = path.resolve(configDir, 'dist');
           for (const name of [
             'icon-512.png',
@@ -52,15 +61,19 @@ export default defineConfig(() => {
           ]) {
             fs.writeFileSync(path.join(distDir, name), png);
           }
-          for (const name of ['logo-shield.png', 'logo-full-trimmed.png']) {
-            fs.writeFileSync(path.join(distDir, name), logoPng);
-          }
+          fs.writeFileSync(path.join(distDir, 'logo-shield.png'), logoPng);
+          fs.writeFileSync(path.join(distDir, 'logo-full-trimmed.png'), lockupPng);
           for (const name of ['icon-512.png', 'icon-maskable-512.png']) {
             fs.writeFileSync(path.resolve(configDir, 'public', name), png);
           }
-          for (const name of ['logo-shield.png', 'logo-full-trimmed.png']) {
-            fs.writeFileSync(path.resolve(configDir, 'public', name), logoPng);
-          }
+          fs.writeFileSync(
+            path.resolve(configDir, 'public', 'logo-shield.png'),
+            logoPng
+          );
+          fs.writeFileSync(
+            path.resolve(configDir, 'public', 'logo-full-trimmed.png'),
+            lockupPng
+          );
         },
       },
       // Copies src/assets into dist/ so root-relative URLs like
