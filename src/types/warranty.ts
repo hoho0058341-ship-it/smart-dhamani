@@ -259,6 +259,14 @@ export interface Warranty {
       so it travels with acceptance, transfer and claims. */
   productImageId?: string;
   productImageUrl?: string;
+  /** v127: what the warranty covers — a resalable product/device or a
+      service (تغيير زيت / صيانة). Chosen by the merchant at issuance and
+      saved on the warranty record, so it travels with acceptance and
+      transfer. Absent means 'product': every pre-v127 warranty (and any
+      consumer-added one) behaves exactly as before. Service warranties
+      hide the owner-order («المالك الأول/الثاني») displays — ownership
+      order is meaningless for a service. */
+  warrantyKind?: 'product' | 'service';
   /** Lightweight metadata stored in localStorage; file blob lives in IndexedDB */
   receiptMeta?: ReceiptMeta;
   /** Optional inline receipt only used transiently or in JSON backup payloads */

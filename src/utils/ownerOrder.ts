@@ -28,6 +28,26 @@ export function ownerOrderOf(warranty: Pick<Warranty, 'transferHistory'>): numbe
 }
 
 /**
+ * v127: a SERVICE warranty (تغيير زيت / صيانة — chosen by the merchant
+ * at issuance, `warrantyKind: 'service'`) has no resalable item and no
+ * ownership chain, so every owner-order display is hidden for it.
+ * Anything else — 'product', or the field absent on all pre-v127
+ * warranties — is a product and keeps the badge exactly as before.
+ */
+export function isServiceWarranty(
+  warranty: Pick<Warranty, 'warrantyKind'> | null | undefined
+): boolean {
+  return warranty?.warrantyKind === 'service';
+}
+
+/** True when the owner-order badge/section should render for this warranty. */
+export function showsOwnerOrder(
+  warranty: Pick<Warranty, 'warrantyKind'> | null | undefined
+): boolean {
+  return !isServiceWarranty(warranty);
+}
+
+/**
  * Order the recipient of an incoming peer transfer WILL have once he
  * accepts: the snapshot's own order + 1. Shown in «مراجعة وقبول»
  * before he agrees, so a seller cannot claim to be the first owner

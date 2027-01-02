@@ -119,6 +119,7 @@ export function MerchantWarrantiesTab({
   const [issueSerial, setIssueSerial] = useState('');
   const [issuePrice, setIssuePrice] = useState('');
   const [issueCategory, setIssueCategory] = useState<WarrantyCategory>('أجهزة منزلية');
+  const [issueKind, setIssueKind] = useState<'product' | 'service'>('product');
   const [issueBranch, setIssueBranch] = useState(branches[0]?.name || '');
   const [issueNotes, setIssueNotes] = useState('');
   const [issuePartNumber, setIssuePartNumber] = useState('');
@@ -212,6 +213,7 @@ export function MerchantWarrantiesTab({
         months,
         warrantyDays,
         category: issueCategory,
+        warrantyKind: issueKind,
         price: issuePrice,
         brand: issueBrand,
         serialNumber: issueSerial,
@@ -480,6 +482,26 @@ export function MerchantWarrantiesTab({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div>
+              <label htmlFor="issue-kind" className="mb-1.5 block text-[13px] font-bold text-[#0f2e20]">
+                {isEn ? 'Warranty type' : 'نوع الضمان'}
+              </label>
+              <select
+                id="issue-kind"
+                value={issueKind}
+                onChange={(e) => setIssueKind(e.target.value as 'product' | 'service')}
+                className="min-h-[44px] w-full rounded-xl border border-[#c2dccd] bg-[#f7fbf8] px-3 text-[13.5px] outline-none focus:border-[#198754] focus:bg-white"
+              >
+                <option value="product">{isEn ? 'Product / device' : 'منتج / جهاز'}</option>
+                <option value="service">{isEn ? 'Service (oil change / maintenance)' : 'خدمة (تغيير زيت / صيانة)'}</option>
+              </select>
+              <p className="mt-1 text-[11.5px] font-medium text-[#5d786a]">
+                {isEn
+                  ? 'Service warranties do not show the owner-order («first/second owner») badge.'
+                  : 'ضمان الخدمة لا يعرض خانة ترتيب المالك («المالك الأول/الثاني»).'}
+              </p>
             </div>
           </div>
 
@@ -1008,7 +1030,7 @@ export function MerchantWarrantiesTab({
 
                   <div className="mt-3 flex flex-wrap items-center justify-end gap-1.5 border-t border-[#e8f2ec] pt-2.5">
                     {w.consumerAcceptanceStatus === 'rejected' && (
-                      <button type="button" onClick={() => { setIssueStep(1); setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit(w.warrantyDays ? 'days' : 'months'); setDurationValue(String(w.warrantyDays || w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
+                      <button type="button" onClick={() => { setIssueStep(1); setCorrecting(w); setIssuePhone(w.consumerPhone || ''); setIssueProduct(w.product); setIssueBrand(w.brand || ''); setIssueInvoice(w.invoice); setIssueSerial(w.serialNumber || ''); setIssuePrice(w.price || ''); setIssueCategory(w.category); setIssueKind(w.warrantyKind === 'service' ? 'service' : 'product'); setIssueBranch(w.branch || ''); setIssueNotes(w.notes || ''); setIssuePurchase(w.purchase); setDurationUnit(w.warrantyDays ? 'days' : 'months'); setDurationValue(String(w.warrantyDays || w.months)); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl bg-[#a5560e] px-3 text-[12.5px] font-extrabold text-white min-[431px]:w-auto">
                         {isEn ? 'Correct & Resend' : 'تصحيح وإعادة إرسال'}
                       </button>
                     )}

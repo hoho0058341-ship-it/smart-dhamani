@@ -44,7 +44,7 @@ import {
   maskPhone,
 } from './utils/warrantyLogic';
 import { computePurchaseDetails } from './utils/purchaseTotals';
-import { ownerOrderOf } from './utils/ownerOrder';
+import { ownerOrderOf, showsOwnerOrder } from './utils/ownerOrder';
 import { resolveWarrantyProductImage } from './utils/productImages';
 import {
   clearAllStoredKeys,
@@ -1560,7 +1560,7 @@ export default function App() {
               invoice: snapshot?.invoice,
               purchase: snapshot?.purchase,
               productImageUrl: snapshot ? (resolveWarrantyProductImage(snapshot).url ?? undefined) : undefined,
-              ownerOrder: snapshot ? ownerOrderOf(snapshot) : undefined,
+              ownerOrder: snapshot && showsOwnerOrder(snapshot) ? ownerOrderOf(snapshot) : undefined,
             },
           }));
         })
@@ -1650,7 +1650,7 @@ export default function App() {
         purchase: w.purchase,
         status: 'ready' as const,
         productImageUrl: resolveWarrantyProductImage(w).url ?? undefined,
-        ownerOrder: ownerOrderOf(w),
+        ownerOrder: showsOwnerOrder(w) ? ownerOrderOf(w) : undefined,
       })),
       ...pendingInboxEntries.map((entry) => ({
         key: `inbox:${entry.item.code}`,

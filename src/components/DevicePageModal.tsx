@@ -22,7 +22,7 @@ import {
   relatedOffersForWarranty,
 } from '../utils/deviceExtras';
 import { getTodayISODate, isTransferredOut } from '../utils/warrantyLogic';
-import { ownerBadgeText, ownerOrderOf, ownershipHistory } from '../utils/ownerOrder';
+import { ownerBadgeText, ownerOrderOf, ownershipHistory, showsOwnerOrder } from '../utils/ownerOrder';
 import {
   getProductImageSectors,
   resolveWarrantyProductImage,
@@ -107,10 +107,12 @@ export function DevicePageModal({
                 <CalendarClock className="h-3.5 w-3.5" />
                 {formatRemaining(status)}
               </span>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#d4a63a] px-2.5 py-1 text-[11.5px] font-extrabold text-[#0f2e20]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                {ownerBadgeText(ownerOrder, ar ? 'ar' : 'en')}
-              </span>
+              {showsOwnerOrder(warranty) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#d4a63a] px-2.5 py-1 text-[11.5px] font-extrabold text-[#0f2e20]">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  {ownerBadgeText(ownerOrder, ar ? 'ar' : 'en')}
+                </span>
+              )}
               <VerificationBadge warranty={warranty} />
             </div>
           </div>
@@ -227,7 +229,9 @@ export function DevicePageModal({
             )}
           </section>
 
-          {/* Ownership trail (v121): dates only — no previous-owner identities */}
+          {/* Ownership trail (v121): dates only — no previous-owner identities.
+              v127: hidden entirely for service warranties (no ownership chain). */}
+          {showsOwnerOrder(warranty) && (
           <section className="mb-3 rounded-2xl border border-[#e3efe8] p-3.5">
             <h3 className="mb-2 flex items-center gap-1.5 text-[13.5px] font-extrabold text-[#0f4c2c]">
               <Users className="h-4 w-4 text-[#1b6b3e]" />
@@ -264,6 +268,7 @@ export function DevicePageModal({
               </p>
             )}
           </section>
+          )}
 
           {/* Invoice */}
           <section className="rounded-2xl border border-[#e3efe8] p-3.5">

@@ -17,7 +17,7 @@ import { formatWarrantyUsage, getReturnWindowStatus, isTransferredOut, maskPhone
 import { formatTransferDateTime } from '../utils/transferTime';
 import { ProductThumbnail } from './CategoryIcon';
 import { VerificationBadge } from './VerificationBadge';
-import { ownerBadgeText, ownerOrderOf } from '../utils/ownerOrder';
+import { ownerBadgeText, ownerOrderOf, showsOwnerOrder } from '../utils/ownerOrder';
 import { useLanguage } from '../i18n';
 import { useState } from 'react';
 import { InvoiceViewModal } from './InvoiceViewModal';
@@ -137,7 +137,7 @@ export function WarrantyCard({
               </span>
             )}
 
-            {!transferredOut && (
+            {!transferredOut && showsOwnerOrder(warranty) && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/50">
                 <ShieldCheck className="h-3 w-3" />
                 <span>{ownerBadgeText(ownerOrderOf(warranty), lang === 'ar' ? 'ar' : 'en')}</span>

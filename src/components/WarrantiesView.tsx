@@ -26,7 +26,7 @@ import type {
 import { WARRANTY_CATEGORIES } from '../utils/warrantyLogic';
 import { WarrantyCard } from './WarrantyCard';
 import { ProductThumbnail } from './CategoryIcon';
-import { ownerBadgeText, ownerOrderOf } from '../utils/ownerOrder';
+import { ownerBadgeText, ownerOrderOf, showsOwnerOrder } from '../utils/ownerOrder';
 import { isTransferredOut } from '../utils/warrantyLogic';
 import { InvoiceViewModal } from './InvoiceViewModal';
 import { WarrantyTable } from './WarrantyTable';
@@ -422,7 +422,7 @@ export function WarrantiesView({
                                     {warranty.serialNumber}
                                   </span>
                                 )}
-                                {!isTransferredOut(warranty) && (
+                                {!isTransferredOut(warranty) && showsOwnerOrder(warranty) && (
                                   <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/50">
                                     <ShieldCheck className="h-3 w-3" />
                                     {ownerBadgeText(ownerOrderOf(warranty), lang === 'ar' ? 'ar' : 'en')}

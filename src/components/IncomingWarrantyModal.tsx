@@ -29,6 +29,7 @@ import {
   ownerOrderOf,
   ownerOrdinalLabel,
   prospectiveOwnerOrder,
+  showsOwnerOrder,
 } from '../utils/ownerOrder';
 import { resolveWarrantyProductImage, useProductImageLibraryRevision } from '../utils/productImages';
 
@@ -320,6 +321,9 @@ export function IncomingWarrantyModal({
             const isPeer = declarationKind === 'peer_to_peer';
             const order = isPeer ? prospectiveOwnerOrder(warranty) : ownerOrderOf(warranty);
             const pastTransfers = countCompletedTransfers(warranty);
+            // v127: service warranties hide the ownership-order box —
+            // a service has no owner chain to warn about.
+            const showOwner = showsOwnerOrder(warranty);
             return (
               <>
                 {img.url && (
@@ -333,6 +337,7 @@ export function IncomingWarrantyModal({
                     />
                   </div>
                 )}
+                {showOwner && (
                 <div className="flex items-start gap-2 rounded-2xl border border-[#d4a63a]/60 bg-[#fdf6e0] p-3.5 text-[12.5px] font-bold leading-relaxed text-[#8a6508]">
                   <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#a5560e]" />
                   <p>
@@ -355,6 +360,7 @@ export function IncomingWarrantyModal({
                     )}
                   </p>
                 </div>
+                )}
               </>
             );
           })()}

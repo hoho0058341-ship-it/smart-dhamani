@@ -97,6 +97,8 @@ export interface IssueWarrantyInput {
   /** Days-based warranty (يوم واحد/أيام); takes precedence over months. */
   warrantyDays?: number;
   category: WarrantyCategory;
+  /** v127: product (default) or service — services hide owner-order. */
+  warrantyKind?: 'product' | 'service';
   price: string;
   brand: string;
   serialNumber?: string;
@@ -382,6 +384,7 @@ export function issueAndSendWarranty(params: {
     warrantyDays: input.warrantyDays && input.warrantyDays > 0 ? Math.min(3650, Math.trunc(input.warrantyDays)) : undefined,
     price: input.price.trim(),
     category: input.category,
+    warrantyKind: input.warrantyKind === 'service' ? 'service' : 'product',
     notes: input.notes?.trim() || merchantSettings.receiptFooterNote || '',
     returnReminderEnabled: merchantSettings.autoReturnWindowDays > 0,
     // Defaults are not extracted/issued data: mark unverified so the

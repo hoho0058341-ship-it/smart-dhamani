@@ -39,7 +39,7 @@ import { appendTemplateText, SERVICE_FAULT_TEMPLATES } from '../utils/claimReply
 import { useLanguage } from '../i18n';
 import QRCode from 'qrcode';
 import { VerificationBadge } from './VerificationBadge';
-import { ownerBadgeText, ownerOrderOf } from '../utils/ownerOrder';
+import { ownerBadgeText, ownerOrderOf, showsOwnerOrder } from '../utils/ownerOrder';
 import { canRequestStoreConfirmation, verificationLevel, VERIFICATION_LABELS } from '../utils/verificationLevel';
 import { normalizePhone } from '../utils/acceptPhone';
 import { DeclarationTextModal } from './DeclarationConsent';
@@ -158,6 +158,8 @@ export function WarrantyDetailModal({
 
   const returnInfo = getReturnWindowStatus(warranty);
   const ownerOrder = ownerOrderOf(warranty);
+  // v127: service warranties (warrantyKind 'service') hide the badge.
+  const showOwnerBadge = showsOwnerOrder(warranty);
   const isSuspicious = warranty.verificationStatus === 'warning';
   const lifecycle = warranty.invoiceStatus || 'valid';
   const transferredOut = isTransferredOut(warranty);
@@ -260,7 +262,7 @@ export function WarrantyDetailModal({
                   <span>{formatWarrantyStatus(status.key)}</span>
                 </span>
                 <span className="tabular-nums text-[#3f5c4d]">{formatRemaining(status)}</span>
-                {!transferredOut && (
+                {!transferredOut && showOwnerBadge && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/50">
                     <ShieldCheck className="h-3 w-3" />
                     <span>{ownerBadgeText(ownerOrder, lang === 'ar' ? 'ar' : 'en')}</span>
@@ -304,7 +306,7 @@ export function WarrantyDetailModal({
                           ? 'مقبول وموثّق'
                           : 'Accepted & Verified'}
                   </span>
-                  {!transferredOut && (
+                  {!transferredOut && showOwnerBadge && (
                     <span className="inline-flex items-center gap-1 rounded-full bg-[#fdf6e0] px-2 py-0.5 text-[10.5px] font-extrabold text-[#8a6508] ring-1 ring-[#d4a63a]/60">
                       <ShieldCheck className="h-3 w-3" />
                       <span>{ownerBadgeText(ownerOrder, lang === 'ar' ? 'ar' : 'en')}</span>

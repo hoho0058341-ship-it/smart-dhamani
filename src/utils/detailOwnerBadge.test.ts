@@ -26,8 +26,10 @@ const modalSrc = readFileSync(
 );
 
 test('details modal computes the owner order from the documented transfer record', () => {
-  assert.match(modalSrc, /import \{ ownerBadgeText, ownerOrderOf \} from '\.\.\/utils\/ownerOrder';/);
+  assert.match(modalSrc, /import \{ ownerBadgeText, ownerOrderOf, showsOwnerOrder \} from '\.\.\/utils\/ownerOrder';/);
   assert.match(modalSrc, /const ownerOrder = ownerOrderOf\(warranty\);/);
+  // v127: the badge is additionally gated on the warranty not being a service.
+  assert.match(modalSrc, /const showOwnerBadge = showsOwnerOrder\(warranty\);/);
 });
 
 test('details modal renders the owner badge next to «مقبول وموثّق» in the acceptance banner', () => {
@@ -40,8 +42,9 @@ test('details modal renders the owner badge next to «مقبول وموثّق» 
 test('details modal also renders the owner badge in the header status row', () => {
   const occurrences = modalSrc.split('ownerBadgeText(ownerOrder').length - 1;
   assert.ok(occurrences >= 2, `expected >=2 badge renders, found ${occurrences}`);
-  // Hidden once the warranty has been transferred out, matching the card.
-  assert.match(modalSrc, /\{!transferredOut && \(\s*<span className="inline-flex items-center gap-1 rounded-full bg-\[#fdf6e0\]/);
+  // Hidden once the warranty has been transferred out, matching the card;
+  // v127: also hidden for service warranties (showOwnerBadge gate).
+  assert.match(modalSrc, /\{!transferredOut && showOwnerBadge && \(\s*<span className="inline-flex items-center gap-1 rounded-full bg-\[#fdf6e0\]/);
 });
 
 test('details modal scroll area can shrink (min-h-0) and clears the footer (extra bottom padding)', () => {
