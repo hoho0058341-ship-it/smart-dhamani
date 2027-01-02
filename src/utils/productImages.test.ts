@@ -28,6 +28,21 @@ test('suggestion matches Arabic product names', () => {
   assert.equal(suggestProductImage('مكيف سبليت جري 18 وحدة')?.id, 'split-ac');
 });
 
+test('bare «مكيف» and its derivatives resolve to the split AC image', () => {
+  assert.equal(suggestProductImage('مكيف')?.id, 'split-ac');
+  assert.equal(suggestProductImage('مكيفات')?.id, 'split-ac');
+  assert.equal(suggestProductImage('تكييف')?.id, 'split-ac');
+  // Guard: the longer «مكيف شباك» keyword must still win over bare «مكيف».
+  assert.equal(suggestProductImage('مكيف شباك')?.id, 'window-ac');
+});
+
+test('warranty for a bare «مكيف» without a stored image resolves by suggestion', () => {
+  const resolved = resolveWarrantyProductImage({ product: 'مكيف' });
+  assert.equal(resolved.explicit, false);
+  assert.equal(resolved.entry?.id, 'split-ac');
+  assert.ok(resolved.url?.startsWith('https://'));
+});
+
 test('suggestion matches English names and prefers the longest keyword', () => {
   assert.equal(suggestProductImage('PlayStation 5 Slim')?.id, 'game-console');
   assert.equal(suggestProductImage('سماعة قيمنق لاسلكية')?.id, 'gaming-headset');

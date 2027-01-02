@@ -309,7 +309,7 @@ export const PRODUCT_IMAGE_SECTORS: ProductImageSector[] = [
         id: "split-ac",
         name: "مكيف سبليت",
         imageUrl: "https://www.unit-hvac.com/photo/ps177846285-7_000_to_24000_btu_h_wall_mounted_split_unit_wifi_control_r32_wall_mounted_ac_unit.jpg",
-        keywords: ["مكيف سبليت", "سبليت", "تكييف سبليت", "split ac", "air conditioner"],
+        keywords: ["مكيف سبليت", "سبليت", "تكييف سبليت", "split ac", "air conditioner", "مكيف", "مكيفات", "تكييف", "سبلت", "مكيف سبلت", "وحدة تكييف"],
       },
       {
         id: "window-ac",
