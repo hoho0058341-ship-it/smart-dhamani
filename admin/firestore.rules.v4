@@ -1,0 +1,1120 @@
+rules_version = '2';
+
+// =====================================================================
+// نسخة v4 — 2027-01-02 — مبنية على v3 المنشورة حالياً كما هي،
+// والتعديل الوحيد فيها موسوم بتعليق [توثيق التاجر قبل الإصدار — v4]:
+// التاجر لا يستطيع إنشاء ضمانات جديدة إلا إذا كان حسابه موثّقاً من
+// إدارة التطبيق (verified == true في مستند users الخاص به، وهو حقل
+// لا يكتبه إلا الإداري من اللوحة). المنع خادمي في هذه القواعد، فلا
+// يمكن تجاوزه بتعديل التطبيق أو بالكتابة المباشرة.
+// ⚠️ أثر النشر الفوري: فور نشر هذه النسخة يُمنع أي تاجر غير موثّق —
+// بما في ذلك أي حسابات تجريبية أو قائمة حالياً — من إصدار أي ضمان
+// جديد (إنشاء في warranties أو إنشاء عناصر warrantyInbox) حتى
+// يوثّقه حسن من لوحة الإدارة. لا يتأثر أي مسار آخر: إنشاء المستهلك
+// لضماناته الخاصة، قبول الضمانات، النقل، المطالبات، الصيانة،
+// العروض، التأكيد اليدوي — كلها بشروطها الحالية دون تغيير.
+// لم تُنشر هذه النسخة بعد: النشر يحتاج جلسة/موافقة حسن.
+// =====================================================================
+
+// =====================================================================
+// نسخة v2 بعد الفحص الشامل 2027-01-02 — تتضمن إصلاحات أمنية موسومة
+// بتعليق [إصلاح فحص شامل 2027-01-02]. لم تُنشر بعد: النشر يحتاج
+// جلسة/موافقة حسن كما في الجولات السابقة.
+// ملف مدمج لتفعيل لوحة الإدارة — admin/firestore.rules.merged
+// هذا الملف = قواعد الإنتاج الحالية كاملة كما هي + إضافات
+// admin/firestore.rules.proposed فقط. لم يُحذف ولم يُضعَّف أي سطر
+// من قواعد الإنتاج؛ كل الإضافات موسومة بتعليق [إضافة لوحة الإدارة].
+// النشر: من Firebase Console (قسم Rules) أو Cloud Shell بأمرين.
+// =====================================================================
+
+// ضماني الذكي — Firestore security rules
+// كل بيانات المستخدم تحت users/{uid}/... ولا يصل إليها إلا صاحبها.
+// لا توجد أي قاعدة مفتوحة: أي مسار غير مذكور هنا مرفوض افتراضياً.
+// ملاحظة: Cloud Functions تستخدم Admin SDK وتتجاوز هذه القواعد،
+// لذلك تستطيع قراءة fcmTokens وإرسال الإشعارات وحذف التوكنات الميتة.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function data() {
+      return request.resource.data;
+    }
+
+    // حقل اختياري: إن وُجد يجب أن يكون نصاً لا يتجاوز حداً معيناً.
+    function optString(field, maxLen) {
+      return !(field in data())
+        || (data()[field] is string && data()[field].size() <= maxLen);
+    }
+
+    function optBool(field) {
+      return !(field in data()) || data()[field] is bool;
+    }
+
+    // تواريخ العميل نصوص ISO / YYYY-MM-DD، لكن نقبل Timestamp أيضاً.
+    function optDateLike(field) {
+      return !(field in data())
+        || data()[field] is timestamp
+        || (data()[field] is string && data()[field].size() <= 64);
+    }
+
+    // ---------- التحقق الأساسي من شكل المستندات ----------
+    // التحقق متعمّداً خفيف: يفحص الحقول المعروفة إن وُجدت فقط،
+    // ولا يرفض حقولاً إضافية حتى لا ينكسر العميل عند إضافة حقول جديدة.
+    // الملفات (صور الفواتير/PDF) مكانها Storage لا Firestore،
+    // لذلك لا يُفترض وجود dataUrl ضخم داخل المستند.
+
+    function validWarranty() {
+      // فحوص حرجة فقط: كثرة optString/optBool كانت تتجاوز حد تعبيرات
+      // القواعد عند إصدار منشأة بحقول كاملة فترفض الكتابة. صلاحيات
+      // الوصول والقفل في قواعد match كما هي دون تغيير.
+      return data().size() <= 120
+        && optString('ownerId', 128)
+        && optString('merchantId', 128)
+        && optString('consumerPhone', 40)
+        && optString('claimToken', 100)
+        && optString('status', 40)
+        && optString('consumerAcceptanceStatus', 40)
+        && optBool('tokenUsed')
+        && optBool('zatcaLocked')
+        && (!('auditLog' in data())
+            || (data().auditLog is list && data().auditLog.size() <= 200))
+        && (!('serviceHistory' in data())
+            || (data().serviceHistory is list && data().serviceHistory.size() <= 200))
+        && (!('months' in data())
+            || (data().months is number
+                && data().months >= 0
+                && data().months <= 1200))
+        && (!('price' in data())
+            || data().price is number
+            || (data().price is string && data().price.size() <= 64));
+    }
+    function validClaim() {
+      return data().size() <= 60
+        && optString('refNumber', 100)
+        && optString('warrantyId', 200)
+        && optString('warrantyProduct', 300)
+        && optString('warrantyBrand', 200)
+        && optString('store', 300)
+        && optString('invoice', 200)
+        && optString('serialNumber', 200)
+        && optString('issueDescription', 5000)
+        && optString('contactPhone', 40)
+        && optString('vatNumber', 32)
+        && optString('invoiceNumber', 200)
+        && optString('productName', 300)
+        && optString('purchaseDate', 64)
+        && optString('expiryDate', 64)
+        && optString('transferId', 200)
+        && optString('attachmentName', 300)
+        && optString('merchantId', 128)
+        && optString('merchantReply', 2000)
+        && optString('technicalReply', 2000)
+        && optDateLike('merchantUpdatedAt')
+        && optDateLike('createdAt')
+        && optDateLike('updatedAt')
+        && (!('type' in data())
+            || data().type in ['repair', 'replacement', 'refund'])
+        && (!('status' in data())
+            || data().status in ['under_review', 'approved', 'rejected', 'completed'])
+        && (!('merchantStatus' in data())
+            || data().merchantStatus in ['new', 'inspecting',
+                 'fixed_or_replaced', 'closed', 'under_review', 'approved',
+                 'repairing', 'rejected']);
+    }
+
+    function validProfile() {
+      return data().size() <= 60
+        && optString('name', 200)
+        && optString('fullName', 200)
+        && optString('email', 320)
+        && optString('phone', 40)
+        && optString('phoneNormalized', 40)
+        && optString('city', 100)
+        && optString('avatarUrl', 2048)
+        && optString('role', 40)
+        && optString('merchantName', 300)
+        && optString('merchantCR', 32)
+        && optBool('notificationsEnabled')
+        && optBool('phoneConflict')
+        && (!('warningThresholdDays' in data())
+            || (data().warningThresholdDays is number
+                && data().warningThresholdDays >= 0
+                && data().warningThresholdDays <= 3650));
+    }
+
+    function validFcmToken() {
+      // الشكل المتوقع: { token: string, platform?: string, updatedAt?: ... }
+      // أو مستند معرّفه هو التوكن نفسه وبدون حقل token.
+      return data().size() <= 10
+        && optString('platform', 40)
+        && optString('userAgent', 512)
+        && optDateLike('updatedAt')
+        && optDateLike('createdAt')
+        && (!('token' in data())
+            || (data().token is string
+                && data().token.size() >= 10
+                && data().token.size() <= 4096));
+    }
+
+
+    // ---------- [تشديد لوحة الإدارة v3 — 2027-01-02] هوية الإداري الوحيد ----------
+    // بأمر حسن الصريح: لا يدخل الإدارة غيره، وأي أحد ثاني مرفوض.
+    // دوال الإدارة هنا مربوطة بهويته وحده بثلاثة عوامل مجتمعة:
+    //   (1) uid الحساب == adminUid()،
+    //   (2) بريد التوكن == adminEmail() (بريد المشروع الرسمي)،
+    //   (3) role في مستند users الخاص به يطابق الدور المطلوب.
+    // وبذلك حتى لو تغيّر حقل role عند أي حساب آخر (بأي طريقة) لا يكسب
+    // أي صلاحية إدارة/مراجعة/عرض مستثمر. أُزيل مسار الـclaim المنفرد
+    // (token.admin وحده لا يكفي بعد الآن).
+    // ✅ تحديث 2027-01-02: حساب بريد المشروع الرسمي صار موجوداً ومفعّلاً —
+    // أُنشئ حساب Firebase Auth بالبريد الرسمي، ومستند users الخاص به
+    // بـrole=admin ورقم جوال حسن المعتمد، وadminUid() أدناه هو uid هذا
+    // الحساب الرسمي. الخطوة التالية المقررة: نشر v3 عبر جلسة Firebase
+    // (بنفس طريقة نشر v2). بعد النشر لا يجمع العوامل الثلاثة إلا هذا
+    // الحساب وحده، وأي حساب آخر — بما فيه أي حساب شخصي — مرفوض.
+    function adminUid() { return 'v83fL6nnSHdTWNwkQojnTO1EIal2'; }
+    function adminEmail() { return 'info.smartdhamani@gmail.com'; }
+    function isAdminIdentity() {
+      return signedIn()
+        && request.auth.uid == adminUid()
+        && request.auth.token.get('email', '') == adminEmail();
+    }
+    function adminProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isAdmin() {
+      return isAdminIdentity()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && adminProfile().get('role', '') == 'admin';
+    }
+    function isReviewer() {
+      return isAdminIdentity()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && adminProfile().get('role', '') in ['admin', 'reviewer'];
+    }
+    function isInvestorDemo() {
+      return isAdminIdentity()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && adminProfile().get('role', '') in ['admin', 'investor_demo'];
+    }
+    // الحقول الوحيدة التي يجوز للإدارة كتابتها على مستند منشأة:
+    function adminMerchantFieldsOnly() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['verified', 'verifiedAt', 'verifiedBy',
+                  'proofRequested', 'proofRequestedAt',
+                  'suspended', 'suspendReason', 'suspendedAt', 'suspendedBy',
+                  'unsuspendedAt', 'adminNote']);
+    }
+    // ---------- [إصلاح فحص شامل 2027-01-02] حماية الدور وحقول الإدارة ----------
+    // ثغرة حرجة كانت قائمة: قاعدة المالك (create/update) لم تقيّد حقل
+    // role ولا حقول الإدارة، فكان أي مستخدم مسجل يستطيع رفع نفسه إلى
+    // admin بكتابة ملفه، أو توثيق/فك تعليق نفسه (verified/suspended).
+    // حقول الإدارة لا يكتبها أي عميل مشروع (تحقق من التطبيقين واللوحة)،
+    // والدور المشروع ذاتياً هو consumer/merchant فقط.
+    function adminFieldUnchanged(field) {
+      return !(field in resource.data)
+        || (field in data() && data()[field] == resource.data[field]);
+    }
+    function ownerAdminFieldsUnchanged() {
+      return adminFieldUnchanged('verified')
+        && adminFieldUnchanged('verifiedAt')
+        && adminFieldUnchanged('verifiedBy')
+        && adminFieldUnchanged('proofRequested')
+        && adminFieldUnchanged('proofRequestedAt')
+        && adminFieldUnchanged('suspended')
+        && adminFieldUnchanged('suspendReason')
+        && adminFieldUnchanged('suspendedAt')
+        && adminFieldUnchanged('suspendedBy')
+        && adminFieldUnchanged('unsuspendedAt')
+        && adminFieldUnchanged('adminNote');
+    }
+    function ownerCreateAdminFieldsAbsent() {
+      return !data().keys().hasAny(['verified', 'verifiedAt', 'verifiedBy',
+        'proofRequested', 'proofRequestedAt', 'suspended', 'suspendReason',
+        'suspendedAt', 'suspendedBy', 'unsuspendedAt', 'adminNote']);
+    }
+    // ---------- مستند المستخدم نفسه (الملف الشخصي) ----------
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      // [إضافة لوحة الإدارة] فُصل الإنشاء عن التحديث لإضافة شرط
+      // حظر إعادة التسجيل بسجل تجاري موقوف إلى الإنشاء فقط؛
+      // شرط التحديث بقي حرفياً كما هو دون أي تغيير.
+      allow create: if isOwner(uid) && validProfile()
+        // [إصلاح فحص شامل 2027-01-02] الدور الذاتي عند الإنشاء:
+        // consumer/merchant فقط، وبلا أي حقل إدارة.
+        && data().get('role', 'consumer') in ['consumer', 'merchant']
+        && ownerCreateAdminFieldsAbsent()
+        && !(data().get('role', '') == 'merchant'
+             && data().get('merchantCR', '') != ''
+             && exists(/databases/$(database)/documents/suspendedCRs/$(data().merchantCR)));
+      // [إصلاح فحص شامل 2027-01-02] تحديث المالك: الدور ثابت كما هو
+      // في المستند القائم، وحقول الإدارة ثابتة (لا توثيق/تعليق ذاتي).
+      allow update: if isOwner(uid) && validProfile()
+        && data().get('role', '') == resource.data.get('role', '')
+        && ownerAdminFieldsUnchanged();
+      // [إضافة لوحة الإدارة] قراءة المنشآت للمراجع/الإداري فقط،
+      // وكتابة حقول الإدارة فقط على مستندات المنشآت من الإداري.
+      allow get, list: if isReviewer()
+        && resource.data.get('role', '') == 'merchant';
+      allow update: if isAdmin() && adminMerchantFieldsOnly()
+        && resource.data.get('role', '') == 'merchant';
+    }
+
+    // ---------- الضمانات ----------
+    // ضمان موثّق (ZATCA) أو منقول: البيانات الأساسية مقفلة في القواعد
+    // نفسها، ولا يتغير إلا الملاحظات وسجل الصيانة وسجل التدقيق.
+    function warrantyLocked() {
+      return resource.data.get('verifiedStore', false) == true
+        || resource.data.get('zatcaLocked', false) == true
+        || resource.data.get('transferred', false) == true
+        || resource.data.get('transferredOut', false) == true
+        || resource.data.get('issuedByMerchant', false) == true
+        || resource.data.get('storeConfirmed', false) == true
+        || resource.data.get('verificationStatus', '') == 'verified';
+    }
+    function coreUnchanged(field) {
+      // A core field may be filled in once when the cloud copy does not
+      // have it yet (e.g. receiptMeta added after the first sync);
+      // changing a value that is already stored stays locked.
+      return !(field in resource.data)
+        || (field in data() && data()[field] == resource.data[field]);
+    }
+    function lockedCoreUnchanged() {
+      return coreUnchanged('product')
+        && coreUnchanged('brand')
+        && coreUnchanged('store')
+        && coreUnchanged('branch')
+        && coreUnchanged('invoice')
+        && coreUnchanged('vatNumber')
+        && coreUnchanged('vatAmount')
+        && coreUnchanged('invoiceTime')
+        && coreUnchanged('serialNumber')
+        && coreUnchanged('purchase')
+        && coreUnchanged('months')
+        && coreUnchanged('price')
+        && coreUnchanged('category')
+        && coreUnchanged('receiptMeta')
+        && coreUnchanged('imageUrl')
+        && coreUnchanged('verifiedStore')
+        && coreUnchanged('verificationStatus')
+        && coreUnchanged('transferred')
+        && coreUnchanged('storePhone')
+        && coreUnchanged('invoiceFingerprint')
+        && coreUnchanged('receiptUrl')
+        && coreUnchanged('receiptPath')
+        && coreUnchanged('consumerPhone')
+        && coreUnchanged('merchantCR')
+        && coreUnchanged('merchantId')
+        && coreUnchanged('issuedByMerchant')
+        && coreUnchanged('issuedByName')
+        && coreUnchanged('issuedByStaffId')
+        && coreUnchanged('issuedByRole')
+        && coreUnchanged('zatcaLocked')
+        && coreUnchanged('storeConfirmed')
+        && coreUnchanged('confirmedByMerchantName')
+        && coreUnchanged('confirmedByMerchantUid')
+        && coreUnchanged('confirmedAt')
+        && coreUnchanged('confirmationRequestCode')
+        && coreUnchanged('warrantyDays');
+    }
+    // حقول الإقرار القانوني ثابتة بعد حفظها: تُملأ مرة واحدة عند
+    // الإصدار/القبول/النقل، ولا تُعدَّل ولا تُحذف بمزامنة لاحقة.
+    // (حذف المستند كله بيد مالكه قائم أصلاً في القواعد؛ الثبات هنا
+    // يمنع العبث بالنصوص والموافقات داخل مستند باقٍ.)
+    function declarationFieldsUnchanged() {
+      return coreUnchanged('productCondition')
+        && coreUnchanged('conditionNotes')
+        && coreUnchanged('merchantDeclarationAccepted')
+        && coreUnchanged('merchantDeclarationVersion')
+        && coreUnchanged('merchantHasSerialNumber')
+        && coreUnchanged('merchantDeclarationText')
+        && coreUnchanged('merchantAcceptedAt')
+        && coreUnchanged('merchantAcceptedByUid')
+        && coreUnchanged('declarationAccepted')
+        && coreUnchanged('declarationType')
+        && coreUnchanged('declarationVersion')
+        && coreUnchanged('hasSerialNumber')
+        && coreUnchanged('declarationText')
+        && coreUnchanged('acceptedByUid')
+        && coreUnchanged('acceptedByPhone')
+        && coreUnchanged('senderDeclarationAccepted')
+        && coreUnchanged('senderDeclarationType')
+        && coreUnchanged('senderDeclarationVersion')
+        && coreUnchanged('senderHasSerialNumber')
+        && coreUnchanged('senderDeclarationText')
+        && coreUnchanged('senderAcceptedAt')
+        && coreUnchanged('senderAcceptedByUid')
+        && coreUnchanged('platformDisclaimerAccepted');
+    }
+    // قبول المستهلك لضمان صادر من التاجر: أضيق استثناء من قاعدة
+    // المالك فقط. المستهلك المسجل (غير التاجر) يستطيع تحديث حقول
+    // القبول فقط في مستند التاجر الأصلي، بشرط رمز transfers صالح
+    // غير مستخدم وغير منتهٍ يطابق claimCode في المستند وحساب التاجر
+    // ومعرّف الضمان، وجوال القبول مطابق لجوال المستلم في اللقطة،
+    // والقبول لم يحدث من قبل. لا قراءة ولا حذف ولا أي حقل آخر.
+    function claimTransfer(code) {
+      return get(/databases/$(database)/documents/transfers/$(code)).data;
+    }
+    function consumerAcceptanceUpdate(uid, warrantyId) {
+      return signedIn()
+        && request.auth.uid != uid
+        && resource.data.get('issuedByMerchant', false) == true
+        && resource.data.get('tokenUsed', false) != true
+        && resource.data.get('consumerAcceptanceStatus', '') != 'accepted'
+        && resource.data.claimCode is string
+        && data().claimToken == resource.data.claimCode
+        && exists(/databases/$(database)/documents/transfers/$(data().claimToken))
+        && claimTransfer(data().claimToken).fromUid == uid
+        && claimTransfer(data().claimToken).warrantyId == warrantyId
+        && claimTransfer(data().claimToken).claimed == false
+        && claimTransfer(data().claimToken).get('tokenUsed', false) != true
+        && claimTransfer(data().claimToken).expiresAt is timestamp
+        && request.time < claimTransfer(data().claimToken).expiresAt
+        && claimTransfer(data().claimToken).warrantySnapshot.issuedByMerchant == true
+        && 'consumerPhone' in claimTransfer(data().claimToken).warrantySnapshot
+        && data().acceptedPhoneNormalized
+             == claimTransfer(data().claimToken).warrantySnapshot.consumerPhone
+        && data().diff(resource.data).affectedKeys().hasOnly([
+             'status', 'consumerAcceptanceStatus', 'acceptedBy',
+             'acceptedAt', 'consumerDecisionAt', 'deliveryStatus',
+             'claimToken', 'tokenUsed', 'claimChannel',
+             'acceptedPhoneNormalized', 'auditLog',
+             'declarationAccepted', 'declarationType',
+             'declarationVersion', 'hasSerialNumber', 'declarationText',
+             'acceptedByUid', 'acceptedByPhone',
+             'platformDisclaimerAccepted'])
+        // لا قبول بلا إقرار موثق من نفس الحساب القابل.
+        && data().declarationAccepted == true
+        && data().declarationType == 'merchant_to_customer'
+        && data().declarationText is string
+        && data().declarationText.size() >= 100
+        && data().declarationText.size() <= 4000
+        && data().acceptedByUid == request.auth.uid
+        && data().platformDisclaimerAccepted == true
+        && data().status == 'accepted'
+        && data().consumerAcceptanceStatus == 'accepted'
+        && data().acceptedBy == request.auth.uid
+        && data().acceptedAt == request.time
+        && data().tokenUsed == true
+        && data().claimChannel in ['link', 'qr', 'manual', 'banner', 'in_app']
+        && optDateLike('consumerDecisionAt')
+        && data().auditLog is list
+        && data().auditLog.size()
+             == resource.data.get('auditLog', []).size() + 1
+        && data().auditLog[data().auditLog.size() - 1].action
+             == 'issued_link_accepted';
+    }
+    // ---------- [توثيق التاجر قبل الإصدار — v4] ----------
+    // طلب حسن: «التاجر ما يقدر يسوي ضمانات إلا بعد التوثيق».
+    // إصدار التاجر يمر حصرياً بإنشاء ضمان تحت حساب التاجر نفسه
+    // (مسار warranties أدناه بإنشاء المالك) وبإنشاء عنصر
+    // warrantyInbox للعميل، وكلا الإنشاءين مشروط أدناه بتوثيق
+    // المُصدِر. حقل verified لا يستطيع أي عميل كتابته أو تغييره
+    // (يكتبه الإداري فقط — انظر ownerCreateAdminFieldsAbsent
+    // وownerAdminFieldsUnchanged في قسم users)، فالمنع غير قابل
+    // للتجاوز من التطبيق. المستهلك لا يتأثر إطلاقاً: دوره
+    // consumer فلا ينطبق عليه الشرط، حتى عند إنشاء نسخته الخاصة
+    // من ضمان مقبول صادر من تاجر (نسخة القبول دور منشئها consumer).
+    function issuerProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function issuerIsMerchant() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && issuerProfile().get('role', '') == 'merchant';
+    }
+    function merchantIssuanceAllowed() {
+      return !issuerIsMerchant()
+        || issuerProfile().get('verified', false) == true;
+    }
+    match /users/{uid}/warranties/{warrantyId} {
+      // Individual warranties: only the owner (path uid, and ownerId
+      // field when present must match it). Merchant-issued copies live
+      // under the merchant until the consumer accepts via transfers/{code},
+      // then the consumer's own locked copy lives under the consumer.
+      // The single cross-account exception is consumerAcceptanceUpdate
+      // above (acceptance fields only, valid unburned token + phone).
+      // [إضافة لوحة الإدارة] قراءة ضمانات المنشأة للمراجع/الإداري
+      // لغرض العدّ والمعاينة المختصرة فقط.
+      // [إصلاح فحص شامل 2027-01-02] كانت القاعدة تفتح ضمانات كل
+      // المستخدمين (بمن فيهم المستهلكون) للمراجع؛ قُيّدت الآن
+      // بضمانات المنشآت فقط كما هو مقصود تصميمياً.
+      allow get, list: if isReviewer()
+        && exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid))
+             .data.get('role', '') == 'merchant';
+      allow read, delete: if isOwner(uid)
+        && (!('ownerId' in resource.data) || resource.data.ownerId == uid);
+      allow create: if isOwner(uid) && validWarranty()
+        && (!('ownerId' in data()) || data().ownerId == uid)
+        // [توثيق التاجر قبل الإصدار — v4] إنشاء التاجر لضمان
+        // (إصدار) مشروط بأن يكون حسابه موثّقاً من الإدارة.
+        && merchantIssuanceAllowed();
+      allow update: if consumerAcceptanceUpdate(uid, warrantyId)
+        || (isOwner(uid) && validWarranty()
+        && (!('ownerId' in data()) || data().ownerId == uid)
+        && (!('ownerId' in resource.data) || resource.data.ownerId == uid)
+        && (!warrantyLocked() || lockedCoreUnchanged())
+        && declarationFieldsUnchanged()
+        // قبول مسجل لا يتراجع بمزامنة قديمة من جهاز التاجر.
+        && (resource.data.get('consumerAcceptanceStatus', '') != 'accepted'
+            || data().get('consumerAcceptanceStatus', '') == 'accepted')
+        && (resource.data.get('tokenUsed', false) != true
+            || data().get('tokenUsed', false) == true)
+        && (resource.data.get('transferredOut', false) != true
+            || (coreUnchanged('notes') && coreUnchanged('serviceHistory')))
+        // شارة «موثق من المنشأة» لضمان يدوي لا تُمنح ذاتياً: الانتقال
+        // إلى storeConfirmed يتطلب طلب تأكيد مقبولاً فعلاً من متجر،
+        // يطابق صاحب الضمان ومعرّفه ورمز الطلب.
+        && (resource.data.get('storeConfirmed', false) == true
+            || data().get('storeConfirmed', false) != true
+            || (data().confirmationRequestCode is string
+                && exists(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode))
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.status == 'accepted'
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.consumerUid == uid
+                && get(/databases/$(database)/documents/manualConfirmRequests/$(data().confirmationRequestCode)).data.warrantyId == warrantyId)));
+    }
+
+    // ---------- أكواد نقل الضمان ----------
+    match /users/{uid}/transfers/{code} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && data().size() <= 40
+        && optString('code', 100)
+        && optString('warrantyId', 200)
+        && optString('fromOwner', 200)
+        && optString('originalInvoiceFingerprint', 300)
+        && optBool('claimed');
+    }
+
+    // ---------- المطالبات ----------
+    match /users/{uid}/claims/{claimId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validClaim();
+    }
+
+    // ---------- توكنات الإشعارات ----------
+    match /users/{uid}/fcmTokens/{tokenId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validFcmToken();
+    }
+
+    // ---------- الملف الشخصي كمجموعة فرعية (إن خزّنه العميل هكذا) ----------
+    match /users/{uid}/profile/{profileId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && validProfile();
+    }
+
+    // ---------- أي مجموعة فرعية أخرى للمستخدم نفسه ----------
+    // (إعدادات، إشعارات، عروض تاجر، فروع... إلخ)
+    // لصاحبها فقط، مع سقف لعدد الحقول. استثناء المجموعات أعلاه
+    // حتى لا تتجاوز هذه القاعدة التحقق الخاص بها
+    // (في قواعد Firestore يكفي أن تسمح قاعدة واحدة ليُسمح بالعملية).
+    match /users/{uid}/{collection}/{docId} {
+      allow read, delete: if isOwner(uid)
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile', 'transfers']);
+      allow create, update: if isOwner(uid)
+        && !(collection in ['warranties', 'claims', 'fcmTokens', 'profile', 'transfers'])
+        && data().size() <= 80;
+    }
+
+    // ---------- أكواد نقل الضمان المشتركة بين حسابين ----------
+    // transfers/{code}: ينشئها المالك المسجل، ويقرأها فقط من يعرف
+    // الكود الفريد (get بمستند واحد، لا list للمجموعة)، ويطالب بها
+    // مستلم مسجل مرة واحدة فقط بتغيير حقول المطالبة وحدها. لا تحتوي
+    // إلا بيانات الضمان المنقول اللازمة، ولا تكشف بقية بيانات المرسل.
+    match /transfers/{code} {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && data().fromUid == request.auth.uid
+        && data().code == code
+        // الكود هو السر الوحيد؛ 4 خانات قابلة للتخمين وتكشف جوال العميل.
+        && code.size() >= 12
+        && data().claimed == false
+        && data().size() <= 15
+        && data().keys().hasOnly(['code', 'id', 'warrantyId', 'warrantySnapshot',
+             'fromOwner', 'fromUid', 'originalInvoiceFingerprint',
+             'createdAt', 'expiresAt', 'claimed', 'status', 'docHash'])
+        && data().status == 'pending'
+        && optString('docHash', 300)
+        && optString('warrantyId', 200)
+        && optString('fromOwner', 200)
+        && optString('originalInvoiceFingerprint', 300)
+        // الانتهاء Timestamp حصراً حتى تفرضه القواعد بخادم الوقت؛
+        // النص كان يتجاوز فحص الانتهاء فيقبل كوداً منتهياً.
+        && data().expiresAt is timestamp
+        && data().expiresAt > request.time
+        && data().expiresAt <= request.time + duration.value(7, 'd')
+        && (!('createdAt' in data()) || data().createdAt is timestamp)
+        && data().warrantySnapshot is map
+        && data().warrantySnapshot.size() <= 120
+        // نقل بين فردين: إقرار الناقل (نص ج) داخل اللقطة شرط للإنشاء،
+        // وموثق بحساب الناقل نفسه. ضمان المنشأة يحمل إقرارها في اللقطة
+        // من تطبيق المنشآت ولا يُفرض هنا حتى لا ينكسر إصدارها.
+        && (data().warrantySnapshot.get('issuedByMerchant', false) == true
+            || (data().warrantySnapshot.get('senderDeclarationAccepted', false) == true
+                && data().warrantySnapshot.get('senderDeclarationType', '') == 'peer_to_peer'
+                && data().warrantySnapshot.get('senderAcceptedByUid', '') == request.auth.uid
+                && data().warrantySnapshot.get('senderDeclarationText', '') is string
+                && data().warrantySnapshot.get('senderDeclarationText', '').size() >= 100));
+      allow update: if signedIn()
+        && request.auth.uid != resource.data.fromUid
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt
+        && resource.data.claimed == false
+        && resource.data.get('tokenUsed', false) != true
+        && data().claimed == true
+        && data().claimedByUid == request.auth.uid
+        && data().status == 'claimed'
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['claimed', 'status', 'claimedBy', 'claimedByUid',
+                  'claimedAt', 'tokenUsed', 'claimChannel', 'acceptedBy',
+                  'acceptedAt', 'acceptedPhoneNormalized',
+                  'declarationAccepted', 'declarationType',
+                  'declarationVersion', 'hasSerialNumber',
+                  'declarationText', 'acceptedByUid', 'acceptedByPhone',
+                  'platformDisclaimerAccepted'])
+        // القبول لا يمر دون إقرار المستلم الموثق بنفس الحساب ونوعه
+        // مطابق لمصدر الضمان؛ الرفض وحده معفى (لا إقرار عند الرفض).
+        && (data().claimedBy is string
+              && data().claimedBy.matches('^__rejected__:.*')
+            || (data().declarationAccepted == true
+                && data().declarationText is string
+                && data().declarationText.size() >= 100
+                && data().declarationText.size() <= 4000
+                && data().acceptedByUid == request.auth.uid
+                && data().platformDisclaimerAccepted == true
+                && (resource.data.warrantySnapshot.get('issuedByMerchant', false) == true
+                      ? data().declarationType == 'merchant_to_customer'
+                      : data().declarationType == 'peer_to_peer')))
+        && optString('claimedBy', 200)
+        && optDateLike('claimedAt')
+        && (!('tokenUsed' in data()) || data().tokenUsed == true)
+        && (!('claimChannel' in data())
+            || data().claimChannel in ['link', 'qr', 'manual', 'banner', 'in_app'])
+        && (!('acceptedBy' in data()) || data().acceptedBy == request.auth.uid)
+        && (!('acceptedAt' in data()) || data().acceptedAt == request.time)
+        // قبول ضمان موجه لجوال محدد: المطابقة في القواعد لا في الواجهة فقط.
+        && (!('acceptedBy' in data())
+            || !('consumerPhone' in resource.data.warrantySnapshot)
+            || data().get('acceptedPhoneNormalized', '')
+                 == resource.data.warrantySnapshot.consumerPhone);
+      // الكود المحروق سجل إقرار باقٍ: الحذف للإلغاء قبل الاستلام فقط.
+      allow delete: if signedIn() && resource.data.fromUid == request.auth.uid
+        && resource.data.claimed == false;
+    }
+
+    // config/{docId}: جداول إعدادات عامة للقراءة فقط (v121)، مثل مكتبة
+    // صور المنتجات config/productImages التي يقرأها التطبيقان لحظياً.
+    // القراءة لأي مستخدم مسجل، والكتابة ممنوعة من العملاء نهائياً:
+    // البذر والتعديل من إدارة المشروع فقط (Console/Admin).
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // phoneRegistry/{phone}: حجز رقم فريد (v110) — رقم واحد لحساب
+    // واحد. يُنشأ بمعاملة عند حفظ رقم الملف؛ أول حساب يحجز الرقم
+    // يملكه، ولا يستطيع حساب آخر قراءة الحجز أو سرقته أو حذفه،
+    // ولا سرد للمجموعة. التحرير/الحذف لصاحب الحجز فقط (تغيير
+    // الرقم أو حذف الحساب).
+    match /phoneRegistry/{phone} {
+      // get لمسجل يعرف الرقم أصلاً (المستند uid+phone فقط) حتى
+      // تكشف المعاملة التعارض؛ السرد ممنوع فلا تُحصى الأرقام.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && data().uid == request.auth.uid
+        && data().phone == phone
+        && phone.matches('^\\+9665[0-9]{8}$')
+        && data().size() <= 4
+        && data().keys().hasOnly(['uid', 'phone', 'updatedAt']);
+      allow update: if signedIn()
+        && resource.data.uid == request.auth.uid
+        && data().uid == request.auth.uid
+        && data().phone == phone
+        && data().size() <= 4
+        && data().keys().hasOnly(['uid', 'phone', 'updatedAt']);
+      allow delete: if signedIn()
+        && resource.data.uid == request.auth.uid;
+    }
+
+    // warrantyInbox/{phone}/items/{code}: صندوق وارد ضمانات المنشآت
+    // برقم جوال العميل (v109). يكتبه التاجر صاحب مستند transfers
+    // نفسه عند الإصدار، ويقرأه العميل صاحب الرقم في ملفه أو برقم
+    // موثق OTP. المحتوى حد أدنى (كود/متجر/منتج) والقبول نفسه يمر
+    // بمسار transfers والإقرار كما هو.
+    match /warrantyInbox/{phone}/items/{code} {
+      // [إصلاح فحص شامل 2027-01-02] حُذف فرع «جوال الملف الشخصي»
+      // الاحتياطي: phoneNormalized حقل يكتبه صاحبه بنفسه، فكان أي
+      // حساب يكتب رقم ضحية غير مسجل في phoneRegistry فيقرأ صندوق
+      // وارداته. بقي مساران مثبتان فقط: رمز دخول هاتفي موثق OTP،
+      // أو مالك الحجز في phoneRegistry (والعميل يحجز رقمه تلقائياً
+      // عند كل حفظ ملف منذ v110).
+      allow get, list: if signedIn()
+        && (request.auth.token.get('phone_number', '') == phone
+            || (exists(/databases/$(database)/documents/phoneRegistry/$(phone))
+                && get(/databases/$(database)/documents/phoneRegistry/$(phone))
+                     .data.uid == request.auth.uid));
+      // [توثيق التاجر قبل الإصدار — v4] فُصل الإنشاء عن التحديث:
+      // الإنشاء (خطوة الإصدار) مشروط بتوثيق التاجر، والتحديث بقي
+      // بشروطه الأصلية حرفياً دون أي تغيير.
+      allow create: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().code == code
+        && data().consumerPhone == phone
+        && data().size() <= 10
+        && data().keys().hasOnly(['code', 'warrantyId', 'store', 'product',
+             'consumerPhone', 'merchantUid', 'status', 'createdAt', 'expiresAt'])
+        && exists(/databases/$(database)/documents/transfers/$(code))
+        && get(/databases/$(database)/documents/transfers/$(code)).data.fromUid == request.auth.uid
+        && get(/databases/$(database)/documents/transfers/$(code))
+             .data.warrantySnapshot.get('consumerPhone', '') == phone
+        && merchantIssuanceAllowed();
+      allow update: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().code == code
+        && data().consumerPhone == phone
+        && data().size() <= 10
+        && data().keys().hasOnly(['code', 'warrantyId', 'store', 'product',
+             'consumerPhone', 'merchantUid', 'status', 'createdAt', 'expiresAt'])
+        && exists(/databases/$(database)/documents/transfers/$(code))
+        && get(/databases/$(database)/documents/transfers/$(code)).data.fromUid == request.auth.uid
+        && get(/databases/$(database)/documents/transfers/$(code))
+             .data.warrantySnapshot.get('consumerPhone', '') == phone;
+      // [إصلاح فحص شامل 2027-01-02] حذف عناصر الصندوق بنفس
+      // المسارين المثبتين فقط (حُذف فرع جوال الملف لنفس سبب القراءة).
+      allow delete: if signedIn()
+        && (resource.data.merchantUid == request.auth.uid
+            || request.auth.token.get('phone_number', '') == phone
+            || (exists(/databases/$(database)/documents/phoneRegistry/$(phone))
+                && get(/databases/$(database)/documents/phoneRegistry/$(phone))
+                     .data.uid == request.auth.uid));
+    }
+
+    // ---------- التحقق العام للإعلانات ----------
+    // publicVerifications/{token}: منشأة ومنتج وحالة وانتهاء فقط —
+    // لا أسماء ولا جوالات ولا بريد ولا أرقام فواتير ولا أسعار.
+    // (productType/brand/zatcaVerified مفاتيح قديمة ما تزال مقبولة
+    // حتى لا تنكسر روابط/عملاء ما قبل v88، والعميل الجديد لا يكتبها.)
+    // القراءة بمستند واحد لمن يعرف الرمز العشوائي (get فقط، لا list)،
+    // والإنشاء/الحذف لصاحبها المسجل فقط، ولا تعديل بعد النشر.
+    match /publicVerifications/{token} {
+      allow get: if true;
+      allow create: if signedIn()
+        && data().ownerUid == request.auth.uid
+        && data().size() <= 8
+        && data().keys().hasOnly(['ownerUid', 'store', 'product', 'status',
+             'expiryDate', 'createdAt', 'productType', 'brand',
+             'zatcaVerified'])
+        && optString('store', 300)
+        && optString('product', 300)
+        && optString('status', 40)
+        && optString('productType', 200)
+        && optString('brand', 200)
+        && optString('expiryDate', 32)
+        && (!('zatcaVerified' in data()) || data().zatcaVerified is bool)
+        && optDateLike('createdAt');
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+    }
+
+    // ---------- عروض المنشآت المشتركة ----------
+    // offers/{id}: ينشرها التاجر المسجل (merchantUid = حسابه) فيصل
+    // العرض للعملاء المسجلين عند فتح التطبيق/التحديث (لا إشعار
+    // خادمي على الخطة المجانية). العرض العام يقرأه أي مسجل، والعرض
+    // الموجه لرقم محدد لا يقرأه من هنا إلا التاجر نفسه، ويصل العميل
+    // المستهدف عبر offerInbox أدناه حتى لا تنكشف أرقام العملاء.
+    // [إصلاح فحص شامل 2027-01-02] ناشر العرض يجب أن يكون منشأة
+    // مسجلة فعلاً وسجلها مطابق لسجل العرض؛ قبل الإصلاح كان أي حساب
+    // (حتى مستهلك) ينشر عروضاً بأي اسم منشأة وسجل — انتحال.
+    function offerCreatorIsMerchant() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+             .data.get('role', '') == 'merchant'
+        && (!('merchantCR' in data())
+            || data().merchantCR == ''
+            || get(/databases/$(database)/documents/users/$(request.auth.uid))
+                 .data.get('merchantCR', '') == data().merchantCR);
+    }
+    function validOffer() {
+      return data().size() <= 22
+        // أرقام من استخدموا الخصم مكانها مستند خاص بالتاجر، لا مستند
+        // عروض يقرأه كل مسجل.
+        && !('usedBy' in data())
+        && !('usedAt' in data())
+        && (data().targetAudience == 'specific_phone'
+            || (!('targetPhone' in data())
+                && !('targetPhoneNormalized' in data())))
+        && (!('validUntilMs' in data()) || data().validUntilMs is number)
+        && (!('redemptionCount' in data())
+            || (data().redemptionCount is int && data().redemptionCount >= 0))
+        && data().merchantUid == request.auth.uid
+        && data().targetAudience in ['all', 'expiring_soon', 'specific_phone']
+        && data().status in ['active', 'paused']
+        && optString('id', 100)
+        && optString('merchantName', 300)
+        && optString('merchantCR', 32)
+        && optString('title', 300)
+        && optString('description', 2000)
+        && optString('offerType', 40)
+        && optString('discountValue', 100)
+        && optString('promoCode', 100)
+        && optString('targetPhone', 40)
+        && optString('targetPhoneNormalized', 40)
+        && optString('category', 100)
+        && optString('validUntil', 32)
+        && optString('createdAt', 64);
+    }
+    match /offers/{offerId} {
+      allow get, list: if signedIn()
+        && (resource.data.targetAudience != 'specific_phone'
+            || resource.data.merchantUid == request.auth.uid);
+      // عدّاد المستفيدين لا يبدأ إلا من صفر ولا يزيد إلا بواحد في كل
+      // تأكيد استبدال (معاملة واحدة مع سجل offer_redemptions).
+      allow create: if signedIn() && validOffer()
+        && offerCreatorIsMerchant()
+        && data().get('redemptionCount', 0) == 0;
+      allow update: if signedIn() && validOffer()
+        && offerCreatorIsMerchant()
+        && resource.data.merchantUid == request.auth.uid
+        && (data().get('redemptionCount', 0)
+              == resource.data.get('redemptionCount', 0)
+            || data().get('redemptionCount', 0)
+              == resource.data.get('redemptionCount', 0) + 1);
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+    // offer_redemptions/{offerId__consumerId}: استخدام العميل للعرض
+    // مرة واحدة. المعرّف الحتمي يمنع الاستخدام المزدوج، ولا ينشئ
+    // السجل إلا التاجر صاحب العرض بعد مسح باركود العميل، بشرط أن
+    // العرض نشط وغير منتهٍ وكود الخصم مطابق. لا تعديل ولا حذف.
+    // يقرأه العميل صاحب الاستخدام والتاجر صاحب العرض فقط.
+    match /offer_redemptions/{redemptionId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerId == request.auth.uid
+            || resource.data.merchantUid == request.auth.uid);
+      allow create: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().size() <= 10
+        && data().keys().hasOnly(['id', 'offerId', 'merchantUid',
+             'consumerId', 'couponCode', 'discountValue', 'offerTitle',
+             'redeemedAt'])
+        && redemptionId == data().offerId + '__' + data().consumerId
+        && optString('offerId', 100)
+        && optString('consumerId', 128)
+        && optString('couponCode', 100)
+        && optString('discountValue', 100)
+        && optString('offerTitle', 300)
+        && optDateLike('redeemedAt')
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.merchantUid == request.auth.uid
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.status == 'active'
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.promoCode == data().couponCode
+        && get(/databases/$(database)/documents/offers/$(data().offerId))
+             .data.get('validUntilMs', 4102444800000)
+             >= request.time.toMillis();
+    }
+
+    // offerInbox/{phone}/offers/{id}: نسخة العرض الموجه لعميل محدد.
+    // يقرأها فقط من تحقق رقمه فعلياً عند الدخول (phone_number في
+    // رمز الدخول)، لا من كتب الرقم في ملفه بنفسه؛ وينشئها/يعدلها/
+    // يحذفها التاجر الناشر فقط.
+    match /offerInbox/{phone}/offers/{offerId} {
+      allow get, list: if signedIn()
+        && request.auth.token.get('phone_number', '') == phone;
+      allow create, update: if signedIn() && validOffer()
+        && offerCreatorIsMerchant()
+        && data().targetPhoneNormalized == phone
+        && exists(/databases/$(database)/documents/offers/$(offerId))
+        && get(/databases/$(database)/documents/offers/$(offerId))
+             .data.merchantUid == request.auth.uid
+        && get(/databases/$(database)/documents/offers/$(offerId))
+             .data.targetPhoneNormalized == phone;
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+    // ---------- مطالبات المستهلك لدى التاجر المشتركة ----------
+    // merchantClaims/{claimId}: ينشئها المستهلك صاحبها فقط موجهة إلى
+    // حساب التاجر الذي أصدر الضمان (merchantId)، فيقرأها هو والتاجر
+    // المقصود فقط. التاجر يغيّر الحالة ورده ووقت التحديث فقط، ولا
+    // يستطيع تعديل بيانات المطالبة أو حذفها؛ الحذف للمستهلك صاحبها.
+    match /merchantClaims/{claimId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || resource.data.merchantId == request.auth.uid);
+      allow create: if signedIn()
+        && data().consumerUid == request.auth.uid
+        && data().merchantId is string
+        && data().merchantId.size() >= 1
+        && data().merchantId.size() <= 128
+        && data().id == claimId
+        && data().status in ['new', 'under_review']
+        && data().type in ['repair', 'replacement', 'refund']
+        && data().size() <= 23
+        && data().keys().hasOnly(['id', 'refNumber', 'consumerUid',
+             'merchantId', 'warrantyId', 'warrantyProduct', 'warrantyBrand',
+             'store', 'invoice', 'serialNumber', 'type', 'status',
+             'issueDescription', 'contactPhone', 'createdAt', 'updatedAt',
+             'vatNumber', 'invoiceNumber', 'productName', 'purchaseDate',
+             'expiryDate', 'transferId', 'attachmentName'])
+        && data().keys().hasAll(['id', 'refNumber', 'consumerUid',
+             'merchantId', 'warrantyId', 'warrantyProduct', 'warrantyBrand',
+             'store', 'invoice', 'type', 'status', 'issueDescription',
+             'contactPhone', 'createdAt', 'updatedAt'])
+        && optString('refNumber', 100)
+        && optString('warrantyId', 200)
+        && optString('warrantyProduct', 300)
+        && optString('warrantyBrand', 200)
+        && optString('store', 300)
+        && optString('invoice', 200)
+        && optString('serialNumber', 200)
+        && optString('issueDescription', 5000)
+        && optString('contactPhone', 40)
+        && optDateLike('createdAt')
+        && optDateLike('updatedAt');
+      allow update: if signedIn()
+        && resource.data.merchantId == request.auth.uid
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'merchantReply', 'technicalReply',
+                  'updatedAt'])
+        && data().status in ['new', 'inspecting', 'fixed_or_replaced',
+             'closed', 'under_review', 'approved', 'repairing',
+             'rejected']
+        && optString('merchantReply', 2000)
+        && optString('technicalReply', 2000)
+        && optDateLike('updatedAt');
+      allow delete: if signedIn()
+        && resource.data.consumerUid == request.auth.uid;
+    }
+
+    // ---------- أرشيف صيانة التاجر المشترك ----------
+    // maintenanceRecords/{id}: سجل صيانة يضيفه التاجر (maintenance_added)
+    // فيظهر في أرشيف المستهلك لحظياً. الإنشاء للتاجر فقط وبشرط إثبات
+    // العلاقة بالمستهلك: إما ضمان صادر منه قُبل فعلاً من هذا المستهلك
+    // (acceptedBy في مستنده الأصلي، والفاتورة/المنشأة مطابقة له)، أو
+    // مطالبة merchantClaims من هذا المستهلك موجهة لهذا التاجر وبنفس
+    // الفاتورة. لا يستطيع تاجر الكتابة لمستهلك لا علاقة له به، ولا
+    // تعديل السجل بعد إنشائه؛ الحذف للمستهلك صاحب الأرشيف فقط
+    // (حذف الحساب/البيانات)، والتاجر يقرأ سجلاته هو فقط.
+    function maintenanceWarranty(merchantUid, warrantyId) {
+      return get(/databases/$(database)/documents/users/$(merchantUid)/warranties/$(warrantyId)).data;
+    }
+    function maintenanceClaim(claimId) {
+      return get(/databases/$(database)/documents/merchantClaims/$(claimId)).data;
+    }
+    function maintenanceProof() {
+      return (
+        data().warrantyId is string
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/warranties/$(data().warrantyId))
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('issuedByMerchant', false) == true
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('consumerAcceptanceStatus', '') == 'accepted'
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('acceptedBy', '') == data().consumerUid
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('invoice', '') == data().invoice
+        && maintenanceWarranty(request.auth.uid, data().warrantyId)
+             .get('store', '') == data().store
+      ) || (
+        'claimId' in data()
+        && data().claimId is string
+        && exists(/databases/$(database)/documents/merchantClaims/$(data().claimId))
+        && maintenanceClaim(data().claimId).merchantId == request.auth.uid
+        && maintenanceClaim(data().claimId).consumerUid == data().consumerUid
+        && maintenanceClaim(data().claimId).invoice == data().invoice
+      );
+    }
+    match /maintenanceRecords/{recordId} {
+      allow get, list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || resource.data.merchantId == request.auth.uid);
+      allow create: if signedIn()
+        && data().id == recordId
+        && data().merchantId == request.auth.uid
+        && data().consumerUid is string
+        && data().consumerUid.size() >= 1
+        && data().consumerUid.size() <= 128
+        && data().consumerUid != request.auth.uid
+        && data().action == 'maintenance_added'
+        && data().status in ['in_repair', 'repaired', 'replaced']
+        && data().size() <= 14
+        && data().keys().hasOnly(['id', 'action', 'merchantId',
+             'consumerUid', 'warrantyId', 'invoice', 'store', 'claimId',
+             'date', 'faultDescription', 'status', 'notes', 'createdAt'])
+        && data().keys().hasAll(['id', 'action', 'merchantId',
+             'consumerUid', 'warrantyId', 'invoice', 'store', 'date',
+             'faultDescription', 'status', 'createdAt'])
+        && optString('warrantyId', 200)
+        && optString('invoice', 200)
+        && optString('store', 300)
+        && optString('claimId', 200)
+        && optString('date', 32)
+        && optString('faultDescription', 1000)
+        && optString('notes', 2000)
+        && optDateLike('createdAt')
+        && maintenanceProof();
+      allow delete: if signedIn()
+        && resource.data.consumerUid == request.auth.uid;
+    }
+
+
+    // ---------- طلبات تأكيد الفواتير اليدوية ----------
+    // manualConfirmRequests/{code}: ينشئها العميل لضمانه اليدوي،
+    // والرمز الطويل هو السر. يقرأها صاحبها، والمنشأة التي يطابق
+    // رقمها الضريبي أو جوالها المسجل في ملفها هدف الطلب (إشعار داخل
+    // تطبيق المنشآت)، ومن يعرف الرمز من المسجلين (get فقط للاطلاع).
+    // القرار مقيّد بالمنشأة المستهدفة وحدها (confirmTargetMatches):
+    // معرفة الرمز لا تكفي للقرار. والقرار مرة واحدة قبل الانتهاء،
+    // وحقول القرار فقط، ولا تعديل للحمولة.
+    function merchantProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function confirmTargetMatches() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && ((resource.data.get('targetVat', '') != ''
+              && merchantProfile().get('vatDigits', '') == resource.data.targetVat)
+            || (resource.data.get('targetPhoneNormalized', '') != ''
+              && merchantProfile().get('phoneNormalized', '') == resource.data.targetPhoneNormalized));
+    }
+    function confirmBlocked(targetVat, targetPhone) {
+      return (targetVat != ''
+          && exists(/databases/$(database)/documents/manualConfirmBlocks/$('vat:' + targetVat + '__' + request.auth.uid)))
+        || (targetPhone != ''
+          && exists(/databases/$(database)/documents/manualConfirmBlocks/$('phone:' + targetPhone + '__' + request.auth.uid)));
+    }
+    match /manualConfirmRequests/{code} {
+      allow get: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || confirmTargetMatches()
+            || code.size() >= 12);
+      allow list: if signedIn()
+        && (resource.data.consumerUid == request.auth.uid
+            || confirmTargetMatches());
+      allow create: if signedIn()
+        && data().consumerUid == request.auth.uid
+        && data().code == code
+        && code.size() >= 12
+        && data().status == 'pending'
+        && data().size() <= 14
+        && data().keys().hasOnly(['code', 'consumerUid', 'warrantyId', 'status',
+             'targetVat', 'targetPhoneNormalized', 'targetStoreName',
+             'payload', 'createdAt', 'expiresAt'])
+        && optString('warrantyId', 200)
+        && optString('targetVat', 15)
+        && optString('targetPhoneNormalized', 40)
+        && optString('targetStoreName', 300)
+        && data().payload is map
+        && data().payload.size() <= 20
+        && data().expiresAt is timestamp
+        && data().expiresAt > request.time
+        && data().expiresAt <= request.time + duration.value(2, 'd')
+        && data().createdAt is timestamp
+        && !confirmBlocked(data().get('targetVat', ''),
+                           data().get('targetPhoneNormalized', ''));
+      allow update: if signedIn()
+        && request.auth.uid != resource.data.consumerUid
+        && confirmTargetMatches()
+        && resource.data.status == 'pending'
+        && resource.data.expiresAt is timestamp
+        && request.time < resource.data.expiresAt
+        && data().status in ['accepted', 'rejected', 'blocked']
+        && data().diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'decidedByUid', 'decidedByName',
+                  'decidedAt', 'decisionReason'])
+        && data().decidedByUid == request.auth.uid
+        && optString('decidedByName', 300)
+        && optString('decisionReason', 1000)
+        && data().decidedAt is timestamp;
+      allow delete: if signedIn() && resource.data.consumerUid == request.auth.uid;
+    }
+
+    // manualConfirmBlocks/{key__consumerUid}: حظر منشأة لعميل من طلبات
+    // تأكيد جديدة لها وحدها. المفتاح vat:<digits> أو phone:<+9665..>
+    // ويجب أن يطابق ملف المنشأة الحاظرة. يقرأه الحاظر والعميل المحظور،
+    // والحذف (فك الحظر) للحاظر فقط.
+    match /manualConfirmBlocks/{blockId} {
+      // [إضافة لوحة الإدارة] قراءة إدارية فقط لسجلات الحظر.
+      allow get, list: if isAdmin();
+      allow get, list: if signedIn()
+        && (resource.data.merchantUid == request.auth.uid
+            || resource.data.consumerUid == request.auth.uid);
+      allow create: if signedIn()
+        && data().merchantUid == request.auth.uid
+        && data().consumerUid is string
+        && data().consumerUid.size() >= 1
+        && data().consumerUid.size() <= 128
+        && data().consumerUid != request.auth.uid
+        && data().size() <= 8
+        && data().keys().hasOnly(['merchantUid', 'merchantName', 'consumerUid',
+             'blockKey', 'reason', 'createdAt'])
+        && optString('merchantName', 300)
+        && optString('reason', 1000)
+        && optDateLike('createdAt')
+        && blockId == data().blockKey + '__' + data().consumerUid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (data().blockKey == 'vat:' + merchantProfile().get('vatDigits', 'x')
+            || data().blockKey == 'phone:' + merchantProfile().get('phoneNormalized', 'x'));
+      allow delete: if signedIn() && resource.data.merchantUid == request.auth.uid;
+    }
+
+
+    // ---------- [إضافة لوحة الإدارة] سجل تدقيق الإدارة ----------
+    // جديد — كتابة اللوحة فقط، لا تعديل/حذف.
+    match /auditLog/{entryId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && data().size() <= 8
+        && data().keys().hasOnly(['action', 'merchantCR', 'details', 'at', 'byRole', 'byUidMasked'])
+        && data().action in ['merchant_verified', 'merchant_suspended',
+                             'merchant_unsuspended', 'proof_requested'];
+      allow update, delete: if false;
+    }
+
+    // ---------- [إضافة لوحة الإدارة] بلاغات/تعارضات الأفراد ----------
+    // جديدة — معرّفات مقنّعة فقط. ممنوع منعاً باتاً تضمين اسم/جوال/بريد
+    // أي فرد: consumerRef معرّف مقنّع فقط.
+    match /adminReports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && data().size() <= 10
+        && data().keys().hasOnly(['kind', 'serialNumber', 'invoiceRef', 'merchantCR',
+                                  'merchantName', 'status', 'createdAt', 'consumerRef'])
+        && data().kind in ['duplicate_serial', 'duplicate_invoice',
+                           'suspicious_invoice', 'repeated_fault', 'consumer_report']
+        && !('consumerName' in data()) && !('consumerPhone' in data())
+        && !('consumerEmail' in data());
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+    }
+
+    // ---------- [إضافة لوحة الإدارة] حظر إعادة التسجيل بنفس السجل التجاري ----------
+    // جديد. تكتب اللوحة وثيقة عند تعليق منشأة، وتُحذف عند إلغاء التعليق.
+    // ومنع إعادة التسجيل فعلياً مطبّق في شرط إنشاء /users/{uid} أعلاه.
+    // تنبيه: إيقاف دخول حساب قائم موقوف يحتاج فحصاً مستقبلياً داخل
+    // تطبيق المنشآت (غير معدَّل هنا).
+    match /suspendedCRs/{crNumber} {
+      allow get, list: if isReviewer();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // ---------- [إضافة لوحة الإدارة] مؤشرات المستثمر المجمعة (مستقبلية) ----------
+    // حساب investor_demo يقرأ وثيقة مجمعة واحدة فقط — لا قوائم ولا تفاصيل.
+    match /adminStats/{docId} {
+      allow get: if isInvestorDemo();
+      allow write: if isAdmin();
+    }
+    // كل ما عدا ذلك مرفوض (لا توجد قاعدة سماح له).
+  }
+}
